@@ -19,7 +19,14 @@ class ModalBody:
     q_factor: np.ndarray
     mass: np.ndarray        # kg
     ports: np.ndarray       # [mode, port] participation, port = 2*string + axis
-    radiation: np.ndarray   # m^2, pressure at 1 m = rho/(2 pi) sum(R q'')
+    radiation: np.ndarray   # m^2, pressure at 1 m = rho/(2 pi) sum(R q'' + 2 pi f S q')
+    quadrature: np.ndarray | None = None    # m^2, S above: part a quarter period late
+
+    @property
+    def velocity_radiation(self):
+        """Factor of q' in the radiated pressure."""
+        s = np.zeros(len(self.freq)) if self.quadrature is None else self.quadrature
+        return 2 * np.pi * self.freq * s
 
     def discretize(self, fs):
         """Trapezoidal rule with exact pole placement; positive real by design."""
@@ -44,6 +51,15 @@ class ModalBody:
         with np.errstate(divide="ignore", invalid="ignore"):
             y = cf * (1 + zi) / (1 - cv * zi + cq * zi * (t / 2) * (1 + zi) / (1 - zi))
         return y @ (self.ports[:, port_a] * self.ports[:, port_b])
+
+
+def radiated(body, f, port):
+    """Pressure at 1 m per newton on one port, at frequencies f (continuous-time modes)."""
+    w = 2 * np.pi * np.atleast_1d(np.asarray(f, dtype=float))[:, None]
+    w0 = 2 * np.pi * body.freq
+    velocity = 1j * w * body.ports[:, port] / body.mass / (w0**2 - w**2 + 1j * w * w0 / body.q_factor)
+    return AIR_DENSITY / (2 * np.pi) * np.sum(
+        velocity * (1j * w * body.radiation + body.velocity_radiation), axis=1)
 
 
 def _sin_integral(m, size, k):
@@ -109,6 +125,10 @@ class BowedBody:
     A mode moves the two feet of the bridge; the strings act on them through a rocking
     bridge. Below `plate_from`, modes are entered by hand: (frequency, Q, modal mass, bass
     foot, treble foot, radiation area). Above, they are plate modes.
+
+    The radiation areas and `radiation_trim` are set so that bowed notes have the balance of
+    recorded ones (docs/ALGORITHMS.md). The air mode radiates against the body modes: this
+    fills the gap above it and removes the sound below it, as the two flows cancel there.
     """
     length: float               # effective plate, along and across the grain
     width: float
@@ -120,6 +140,7 @@ class BowedBody:
     plates: tuple               # (thickness, density, four moduli, is_top)
     plate_from: float           # Hz
     damping_from: float         # Hz, where Q = 32; Q grows as f^0.4 (Bissinger, violins)
+    radiation_trim: tuple       # (Hz, dB) points: gain on the radiation of the plate modes
     bar: float = 0.4            # share of motion left to the feet: bass bar, soundpost
     post: float = 0.2
 
@@ -130,30 +151,34 @@ MAPLE = 650.0, (860e6, 140e6, 170e6, 230e6)
 VIOLIN = BowedBody(
     length=0.321, width=0.204, feet=((0.120, 0.087), (0.120, 0.117)),
     string_height=0.033, string_span=0.034, bridge_hill=2400.0,
-    signature=((275.0, 18.0, 0.16, 0.65, 0.10, 0.0200),     # A0, breathing
+    signature=((275.0, 18.0, 0.16, 0.65, 0.10, -0.0200),    # A0, breathing
                (407.0, 35.0, 0.20, 0.60, -0.10, 0.0008),    # CBR, radiates little
-               (475.0, 35.0, 0.16, 0.85, 0.10, 0.0090),     # B1-
-               (541.0, 35.0, 0.16, 0.90, -0.10, -0.0090)),  # B1+
+               (475.0, 35.0, 0.16, 0.85, 0.10, 0.0100),     # B1-
+               (541.0, 35.0, 0.16, 0.90, -0.10, -0.0100)),  # B1+
     plates=((2.9e-3, *SPRUCE, True), (4.0e-3, *MAPLE, False)),
-    plate_from=620.0, damping_from=500.0)
+    plate_from=620.0, damping_from=500.0,
+    radiation_trim=((620, -2), (1000, -14), (1500, -14), (2200, -3), (3200, 1), (4500, 6),
+                    (7000, 0)))
 
 CELLO = BowedBody(
     length=0.690, width=0.390, feet=((0.258, 0.157), (0.258, 0.232)),
     string_height=0.085, string_span=0.047, bridge_hill=1350.0,
-    signature=((98.0, 18.0, 0.50, 0.55, 0.10, 0.0900),      # A0, breathing
-               (144.0, 30.0, 0.60, 0.35, 0.05, 0.0150),     # top plate
+    signature=((98.0, 18.0, 0.50, 0.55, 0.10, -0.2500),     # A0, breathing
+               (144.0, 30.0, 0.60, 0.35, 0.05, 0.0200),     # top plate
                (172.0, 35.0, 0.27, 0.85, 0.00, 0.0300),     # main body mode, the wolf
-               (203.0, 30.0, 0.50, 0.50, 0.10, 0.0250),     # A1 and ring mode
-               (219.0, 30.0, 0.50, 0.55, -0.10, -0.0300),
-               (281.0, 30.0, 0.50, 0.60, -0.10, -0.0300)),
+               (203.0, 30.0, 0.50, 0.50, 0.10, 0.1200),     # A1 and ring mode
+               (219.0, 30.0, 0.50, 0.55, -0.10, 0.1050),
+               (281.0, 30.0, 0.50, 0.60, -0.10, 0.0200)),
     plates=((4.5e-3, *SPRUCE, True), (5.0e-3, *MAPLE, False)),
-    plate_from=320.0, damping_from=200.0)
+    plate_from=320.0, damping_from=200.0,
+    radiation_trim=((320, 1), (600, -7), (1000, -7), (1600, -1), (2300, 13), (3200, 5),
+                    (5000, 10)))
 
 
 def violin_like_body(string_count=4, max_freq=9000.0):
     """Published: signature frequencies (Bissinger 2008 averages), plate and bridge
-    dimensions (Woodhouse 2005). Modal masses, participations, damping and radiation areas
-    are assumed.
+    dimensions (Woodhouse 2005). Modal masses, participations and damping are assumed;
+    radiation is set on recordings.
     """
     return _bowed_body(VIOLIN, string_count, max_freq)
 
@@ -162,7 +187,7 @@ def cello_like_body(string_count=4, max_freq=6000.0):
     """Published: mode frequencies (Bynum and Rossing; Zhang and Woodhouse), bridge
     resonance and foot width (Zhang and Woodhouse), and the conductance at the main mode, about
     0.11 s/kg (Fleischer 2010), which sets its mass. Other masses, plate
-    dimensions, participations, damping and radiation areas are assumed.
+    dimensions, participations and damping are assumed; radiation is set on recordings.
     """
     return _bowed_body(CELLO, string_count, max_freq)
 
@@ -176,9 +201,9 @@ def _bowed_body(spec, string_count, max_freq):
     lever = spec.string_height / foot_spacing
     side = np.linspace(-0.5, 0.5, string_count) if string_count > 1 else np.zeros(1)
     side = side * spec.string_span / foot_spacing
-    freq, q, mass, ports, rad = [], [], [], [], []
+    freq, q, mass, ports, rad, late = [], [], [], [], [], []
 
-    def add(f, quality, m, bass, treble, area):
+    def add(f, quality, m, bass, treble, area, quadrature=0.0):
         """Mode with displacements `bass` and `treble` of the bridge feet."""
         # The rocking bridge boosts, then isolates, the body.
         x = f / spec.bridge_hill
@@ -187,9 +212,11 @@ def _bowed_body(spec, string_count, max_freq):
         row[0::2] = (bass + treble) / 2 + side * (treble - bass)
         row[1::2] = lever * (bass - treble) * hill
         freq.append(f); q.append(quality); mass.append(m); ports.append(row); rad.append(area)
+        late.append(quadrature)
 
     for mode in spec.signature:
         add(*mode)
+    trim_at, trim = np.log([f for f, _ in spec.radiation_trim]), [g for _, g in spec.radiation_trim]
     for thick, density, moduli, is_top in spec.plates:
         d1, d2, d3, d4 = (thick**3 * d for d in moduli)
         modal_mass = density * thick * a * b / 4
@@ -206,12 +233,15 @@ def _bowed_body(spec, string_count, max_freq):
                 k_air = 2 * np.pi * f / AIR_SOUND_SPEED
                 weight = (_sin_integral(m, a, k_air * np.sin(np.radians(20)))
                           * _sin_integral(n, b, k_air * np.sin(np.radians(25))))
-                area = np.abs(weight) * (1.0 if weight.real >= 0 else -1.0)
+                # The parts of a mode are at different distances from the listener, so its
+                # sound keeps a phase. The back faces away: opposite sign, half the level.
+                weight *= 10 ** (np.interp(np.log(f), trim_at, trim) / 20)
+                weight *= 1.0 if is_top else -0.5
                 add(f, 32.0 * (f / spec.damping_from) ** 0.4, modal_mass, bass, treble,
-                    area if is_top else 0.5 * area)
+                    weight.real, weight.imag)
     order = np.argsort(freq)
     return ModalBody(*(np.asarray(x, dtype=float)[order]
-                       for x in (freq, q, mass, ports, rad)))
+                       for x in (freq, q, mass, ports, rad, late)))
 
 
 def rigid_body(string_count):

@@ -129,7 +129,7 @@ def render(
     # prepared, per string
     z0, dist, far_delay, ap_coef, ap_m, loss, loss_n, period, stretch,
     # prepared, body
-    cv, cq, cf, ports, radiation, solve, drive,
+    cv, cq, cf, ports, radiation, velocity_radiation, solve, drive,
     # state
     pos, r1, l1, n2, ap_state, loss_hist, square, square_sum, smooth,
     q, v, f_old, stage, ext, u_old, fade, damper, damper_target,
@@ -195,17 +195,18 @@ def render(
         for j in range(0, ports_n, 2):
             tot += force_b[j]
         out_bridge[i] = tot
-        rad = 0.0
+        rad = late = 0.0
         for k in range(modes):
             fm = 0.0
             for j in range(ports_n):
                 fm += ports[k, j] * force_b[j]
             vn = v_hist[k] + cf[k] * fm
             rad += radiation[k] * (vn - v[k])
+            late += velocity_radiation[k] * 0.5 * (vn + v[k])
             q[k] += 0.5 * t * (vn + v[k])
             v[k] = vn
             f_old[k] = fm
-        out_body[i] = rad * fs
+        out_body[i] = rad * fs + late
         # --- strings: nut filters and contact ---------------------------------
         for s in range(ns):
             damper[s] += damp_c * (damper_target[s] - damper[s])
