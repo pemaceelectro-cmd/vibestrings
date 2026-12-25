@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "type": "string",
+  "id": "viola_d4",
+  "name": "Viola D4",
+  "description": "",
+  "provenance": "Mass from tensions of 49 to 77 N at 370 mm, inside the published ranges (typical string properties, Knut's Acoustics; Larsen Aurora). Diameter, stiffness, losses and axial stiffness assumed, from the violin and cello strings",
+  "parameters": {
+    "material": "wound",
+    "length_m": 0.37,
+    "diameter_m": 0.00072,
+    "linear_density_kg_per_m": 0.001059,
+    "bending_stiffness_n_m2": 9e-05,
+    "f0_hz": 293.6648,
+    "eta_friction": 0.0003,
+    "eta_bending": 0.2,
+    "axial_stiffness_n": 3500.0
+  }
+}

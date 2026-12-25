@@ -170,7 +170,7 @@ by the trapezoidal rule with exact pole placement.
 
 Modes come from an orthotropic plate formula plus one hand-entered air mode. No
 impulse response is used. Radiated pressure is a fixed weighted sum of modal
-accelerations and, for the violin and cello plates, velocities: the parts of a plate are at
+accelerations and, for the violin, viola and cello plates, velocities: the parts of a plate are at
 different distances from the listener, so part of its sound comes a quarter period late. The body is a plausible guitar-like set, not a measured guitar.
 
 ## Violin
@@ -211,10 +211,56 @@ of level variation near 4 Hz.
 table of cellists' bow forces was found, so these come from trials on the model. The low strings
 speak slowly: 50 to 200 ms, against 20 to 60 ms on the A string, so fast notes use a faster, lighter bow.
 
-## Radiation of the violin and cello bodies
+## Viola
+
+Strings: masses from tensions of 49 to 77 N at 370 mm, inside published ranges. Diameters, stiffness
+and losses are assumed, close to those of the violin and cello strings. `viola_like_body` is the violin
+body enlarged 1.155 times, with resonances entered at 221, 288, 346, 418, 483 and 725 Hz. They are
+fitted to the peaks in the levels of recorded viola notes (one instrument); published main air and wood
+resonances are near 230, 350 and 440 Hz.
+
+`render_quartet.py` plays an original piece for two violins, viola and cello. The second violin is the
+first with its body modes moved by 1.5 %. The four parts share one tempo map; each note may be up to
+15 ms early or late. The balance between instruments is set by hand. The hall is the chamber hall of the
+room reverb, heard from about 2.5 m, where the direct sound is slightly louder than the room.
+
+Tuning: each player renders the part, measures every note over its period (vibrato included), retunes
+those off by more than 3 cents, and repeats; the best take is kept. A faster and
+lighter viola bow closer to the bridge (0.50 m/s, 36 mm) keeps every note within 7 cents, but
+it slips more than once per period on many notes: the fundamental is lost and the note sounds the
+octave. The viola therefore bows at 0.30 m/s, 35 to 58 mm from the bridge. Its notes are 3 cents (standard
+deviation) from equal temperament; the worst are 14 cents off on short notes of the C string, and one held D4
+is measured between 0 and 17. The notes of the other three parts are within 8 cents. The bow has no limited length in this model.
+
+## Double bass
+
+Strings: masses from tensions of 310 (E) to 285 N (G) at 1.05 m; published sets of steel orchestra
+strings run from about 57 to 84 lb (254 to 374 N). Impedances are 3.6 to 1.4 kg/s (Guettler: 1.3 to 5.3
+for basses). Diameters, stiffness and losses are assumed, close to those of the measured cello strings.
+
+`contrabass_like_body` is built like the other bodies:
+
+- published modes: air near 65 Hz and top plate near 110 Hz (Askenfelt), then modes near 145 and 240 Hz
+  (Brown). Six modes are entered at 72, 101, 113.5, 141.5, 192 and 238.5 Hz: starting from the published
+  ones, they are fitted to the levels of 103 recorded double bass notes (TinySOL, one instrument, mf and ff);
+- radiation fitted to the same notes. Played by the model and compared in bands of 1/12 octave (1/6 above
+  600 Hz) from 60 to 8000 Hz, the difference is 3.0 dB rms; single real notes scatter by 4.3 dB around
+  their own mean curve;
+- no absolute bridge mobility of a double bass was found. Masses, plate dimensions, participations, damping
+  and the bridge resonance (1000 Hz) are assumed. The conductance along the bow is 0.024 s/kg at 113 Hz.
+
+`render_bowed_contrabass.py` bows 140 to 170 mm from the bridge at 0.22 m/s with 1.9 (G) to 3.6 N (A). No
+table of double bass bow forces was found: these come from trials on the model. A string left by the bow
+is damped by the hand (`damping`), as it would otherwise cover the next note. The 48 bowed notes of the
+piece are within 8 cents of equal temperament; half of them settle in less than 0.1 s, the slowest
+take the whole note (B1 on the A string). Attacks are rougher than recorded ones: between 400 and 2000 Hz the
+noise between the harmonics is about 10 dB higher during the first quarter of a second. It is alike above
+2000 Hz.
+
+## Radiation of the violin, viola and cello bodies
 
 The radiation areas do not act on the strings: they only set how loud each mode is heard. They are
-set so that bowed notes have the balance of real ones, taken from the 575 recorded notes of violin
+set so that bowed notes have the balance of real ones, taken from recorded notes of violin, viola
 and cello in TinySOL (ordinary bowing, three dynamics; only levels were measured, no sound is used).
 Mean share of the energy of a note in each band, in dB, same pitches, real notes at mf:
 
@@ -226,6 +272,8 @@ Mean share of the energy of a note in each band, in dB, same pitches, real notes
 | Cello, real | -6 | -4 | -9 | -16 | -15 | -17 | -32 | -40 |
 | Cello, model | -6 | -4 | -9 | -12 | -15 | -20 | -30 | -43 |
 | Cello, before | -9 | -5 | -9 | -6 | -9 | -28 | -37 | -51 |
+| Viola, real | -16 | -5 | -4 | -11 | -11 | -12 | -17 | -36 |
+| Viola, model | -15 | -4 | -5 | -12 | -11 | -11 | -19 | -37 |
 
 - The air mode radiates against the body modes, so the response has no hole between them and falls
   below the air mode.
@@ -339,6 +387,12 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - A. Askenfelt, [Measurement of the bowing parameters in violin playing](https://scispace.com/pdf/measurement-of-the-bowing-parameters-in-violin-playing-57d39anzgo.pdf): force, speed and distance used by players.
 - K. Guettler, [paper on bowed attacks](https://viennatalk.mdw.ac.at/papers/Pap_01_20_Guettler.pdf): accepted durations of attack noise, 50 to 90 ms.
 - C. E. Cella et al., [TinySOL](https://zenodo.org/records/3685367), CC BY 4.0: recorded notes used to set the radiated balance.
+- Knut's Acoustics, [Typical string properties](https://knutsacoustics.com/files/Typical-string-properties.pdf), and Larsen, [Aurora viola strings](https://larsenstrings.com/wp-content/uploads/2025/09/larsen-aurora-viola-44-2025.pdf): viola string tensions.
+- H. Johannsson, [Acoustics](https://www.hansjohannsson.com/rapidweaver%20export/rapidweaver%20export/ac.html): main resonances of violas.
+- A. Askenfelt, [Eigenmodes and tone quality of the double bass](https://www.speech.kth.se/qpsr/1982/1982_23_4_149-174.pdf), STL-QPSR 23(4), 1982: air and top plate modes of double basses.
+- A. Brown, [Double bass plate modes by laser vibrometer](https://awbmusic.com/wp-content/uploads/2021/06/2004_Documentation_of_Double_Bass_Plate_Modes_Using_the_Scanning_Laser_Vibrometer.pdf), 2004: modes of two double basses.
+- J. Kirkness, [Double bass string tensions](https://jordankirkness.tripod.com/dbstringtension.html): tensions of published string sets.
+- K. Guettler, [The bowed string](https://knutsacoustics.com/files/thesis-guettler-020607.pdf), thesis, KTH, 2002: impedances of double bass strings.
 - E. Jansson, [Acoustics for Violin and Guitar Makers, chapter 8](https://www.speech.kth.se/music/acviguit4/part8.pdf), KTH: spectra of good and poor violins.
 - E. Jansson, [Acoustics for Violin and Guitar Makers, chapter 4](https://www.speech.kth.se/music/acviguit4/part4.pdf), KTH: violin string masses, partial frequencies and bandwidths.
 - G. Bissinger, [Structural acoustics of good and bad violins](http://strad3d.org/files/bissinger/JASA%202008%20Struct%20Acoust%20good%20bad%20violins.pdf), JASA, 2008: signature modes, damping trend.

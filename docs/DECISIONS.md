@@ -4,7 +4,7 @@
 |---|---|---|
 | Package layout | `python/vibestrings/`, as in ARCHITECTURE.md | Proposed, reversible |
 | Body modes | Plate formula and hand-entered modes; no impulse response import | Proposed, follows PATENTS.md 9.6 |
-| Body radiation | Violin and cello: levels set on the band balance of recorded notes (TinySOL, CC BY 4.0). No impulse response, no mode extraction; to be read with VS-P05 all the same | Tested, listening pending |
+| Body radiation | Violin, viola, cello and double bass: levels set on the band balance of recorded notes (TinySOL, CC BY 4.0). For the viola and double bass, the frequencies and damping of the first six modes are also fitted to the levels of these notes. No impulse response is measured or used; to be read with VS-P05 all the same | Tested, listening pending |
 | Fractional delay | Lagrange order 5 | Tested |
 | Oversampling | None inside the engine; bowed sounds are computed at 96 kHz, then converted | Revisit with hammer |
 | Dispersion | Up to 24 allpass sections with separate poles, under 1 cent | Tested |
