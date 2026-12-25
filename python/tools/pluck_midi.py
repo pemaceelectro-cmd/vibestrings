@@ -1,4 +1,4 @@
-"""Play a MIDI file on plucked strings: classical guitar, or violin family pizzicato, dry.
+"""Play a MIDI file on plucked strings: classical or folk guitar, or violin family pizzicato, dry.
 
 Usage: python python/tools/pluck_midi.py INPUT.mid OUTPUT.wav [--instrument cello]
            [--transpose SEMITONES] [--bars N] [--voices N ...] [--let-ring]
@@ -18,7 +18,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 import soundfile as sf
 from midi_score import choose_strings, chosen_body, load, options
-from render_samples import FINGER, GUITAR, NAIL, STR, Damp, Pluck
+from render_samples import FINGER, GUITAR, NAIL, PICK, STR, Damp, Pluck
 
 from vibestrings.exciters.finger import PitchCurve
 from vibestrings.instruments.simulator import PreparedStrings, StringSimulator
@@ -26,6 +26,7 @@ from vibestrings.resonators.modal_body import (
     ModalBody,
     cello_like_body,
     contrabass_like_body,
+    folk_guitar_like_body,
     guitar_like_body,
     viola_like_body,
     violin_like_body,
@@ -60,6 +61,11 @@ INSTRUMENTS = {
     "guitar": Plucked(tuple(GUITAR), (40, 45, 50, 55, 59, 64), guitar_like_body(6),
                       (3.0, 2.8, 2.6, 2.2, 2.2, 2.2), 0.13, (FINGER,) * 3 + (NAIL,) * 3, 0.5, 5.0,
                       by="fret", reach=12, span=4),
+    "folk": Plucked(tuple(STR[k] for k in ("bronze_e2", "bronze_a2", "bronze_d3", "bronze_g3",
+                                           "steel_b3", "steel_e4")),
+                    (40, 45, 50, 55, 59, 64), folk_guitar_like_body(6),
+                    (2.6, 2.8, 2.8, 2.6, 2.6, 2.6), 0.12, (PICK,) * 6, 0.5, 6.0,
+                    by="fret", reach=12, span=4, ring=6.0),
     "violin": bowed_family(("violin_g3", "violin_d4", "violin_a4", "violin_e5"), (55, 62, 69, 76),
                            violin_like_body(4), (1.8, 1.6, 1.5, 1.7), 0.095, 3.0, 5),
     "viola": bowed_family(("viola_c3", "viola_g3", "viola_d4", "viola_a4"), (48, 55, 62, 69),
@@ -69,6 +75,21 @@ INSTRUMENTS = {
     "bass": bowed_family(("contrabass_e1", "contrabass_a1", "contrabass_d2", "contrabass_g2"),
                          (28, 33, 38, 43), contrabass_like_body(4), (4.5, 4.5, 4.2, 4.0), 0.30, 6.0, 2),
 }
+
+
+def by_ear(strings, body, axis, partials=5):
+    """Offsets (cents) that put the first partials in tune on average.
+
+    `PreparedStrings` puts the fundamental in tune. Next to a resonance of the body, the bridge pulls
+    the fundamental alone, and the note would then be heard sharp or flat with its other partials.
+    """
+    offsets = []
+    k = np.arange(1, partials + 1)
+    for i, s in enumerate(strings):
+        y = body.admittance(k * s.f0, FS, 2 * i + axis, 2 * i + axis) * s.impedance
+        shift = 1200 / np.log(2) * np.angle((1 - y) / (1 + y)) / (2 * np.pi * k)
+        offsets.append(shift[0] - np.mean(shift))
+    return offsets
 
 
 def render_note(job):
@@ -82,7 +103,9 @@ def render_note(job):
     # The hand stays at its place when the string is shorter, but not past its middle.
     position = [min(p.from_bridge / s.length, 0.45) for s in strings]
     # In tune along the axis that is pulled the most.
-    prepared = PreparedStrings(strings, FS, p.body, position, tuning_axis=int(p.angle > 0.8))
+    axis = int(p.angle > 0.8)
+    offsets = by_ear(strings, p.body, axis) if p.by == "fret" else None
+    prepared = PreparedStrings(strings, FS, p.body, position, tuning_cents=offsets, tuning_axis=axis)
     events = [Pluck(0.0, string, force, angle=p.angle, profile=p.profile[string])]
     ring = p.ring
     if stop < p.ring:

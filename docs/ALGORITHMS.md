@@ -204,6 +204,16 @@ are typed constants: medians for the guitar, rounded averages for the violin.
 - **Viola and double bass:** no table of bridge mobility was found. They follow the damping and bridge changes of
   the violin and the cello; the bass bridge resonances are lower than the cello's (Askenfelt). This stays assumed.
 
+**Folk guitar** (`folk_guitar_like_body`): mode frequencies from the modal analysis of one large flat-top guitar
+(Russell); main top mode at about 0.007 s/kg times Q, where Gore gives about 0.012 for the best factory
+steel-string guitars; the other levels, Q, radiation, bridge mass and brace share are assumed. The strings are steel (B, E) and
+phosphor bronze presets with the published gauges and tensions of a light set (.012 to .053); core sizes and losses
+are assumed. `render_folk_guitar.py` plays a short original piece with picks.
+
+Next to a body resonance the bridge pulls the fundamental of a note and not its other partials. On both guitars,
+`pluck_midi.by_ear` therefore puts partials 1 to 5 in tune on average instead of the fundamental: offsets reach 20 cents,
+on G2 near the air mode. A real fret does not follow each note this way.
+
 `tests/test_body_measurements.py` holds the measured averages of the guitar and the violin.
 
 ## Violin
@@ -458,6 +468,8 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - A. Brown, [Double bass plate modes by laser vibrometer](https://awbmusic.com/wp-content/uploads/2021/06/2004_Documentation_of_Double_Bass_Plate_Modes_Using_the_Scanning_Laser_Vibrometer.pdf), 2004: modes of two double basses.
 - J. Kirkness, [Double bass string tensions](https://jordankirkness.tripod.com/dbstringtension.html): tensions of published string sets.
 - K. Guettler, [The bowed string](https://knutsacoustics.com/files/thesis-guettler-020607.pdf), thesis, KTH, 2002: impedances of double bass strings.
+- D. Russell, [Modal Analysis of an Acoustic Folk Guitar](https://www.acs.psu.edu/drussell/guitars/hummingbird.html), Penn State: mode frequencies.
+- D'Addario, [EJ16 phosphor bronze set](https://daddario.com/products/guitar/acoustic-guitar/phosphor-bronze/ej16-phosphor-bronze-acoustic-guitar-strings-light-12-53): tensions.
 - R. Mores, [Archive for the acoustical documentation of classical Spanish guitars, flamenco guitars and romantic guitars](https://zenodo.org/records/4604577), 2021, CC BY 4.0: bridge mobility and near-field sound of 65 guitars.
 - [CNSM Dataset](https://zenodo.org/records/18696786), 2026, CC BY 4.0: bridge admittance of three violins.
 - A. Mayer, M. Pamies-Vila, [A Comparative Study of 3D-Printed Cello Bridges, data set](https://zenodo.org/records/20797149), 2026, CC BY 4.0: hammer measurements on a cello; the wooden bridge is used here.

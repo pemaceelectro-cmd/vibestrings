@@ -85,28 +85,40 @@ GUITAR_MODES = (
     (352.0, 26.0, 0.018, 0.008, 0),
     (411.0, 34.0, 0.032, 0.013, 0),     # A1
     (443.0, 32.0, 0.024, -0.013, 0))
+# Folk guitar with steel strings. Frequencies: modal analysis of one large flat-top guitar
+# (Russell, Penn State). Peaks: main top mode below that of the best factory steel-string
+# guitars, 0.012 s/kg times Q (Gore); the others are assumed, and so are Q and radiation areas.
+FOLK_GUITAR_MODES = (
+    (103.0, 22.0, 0.075, None, 0),      # A0
+    (188.0, 15.0, 0.110, 0.040, 0),     # top with air
+    (231.0, 20.0, 0.035, 0.015, 0),
+    (262.0, 30.0, 0.050, 0.003, 1),     # cross mode
+    (315.0, 30.0, 0.018, 0.010, 0),
+    (385.0, 32.0, 0.015, 0.010, 0),     # back
+    (440.0, 32.0, 0.015, -0.010, 0))
 GUITAR_ARM = 0.021                      # m, from the middle of the bridge to the measured points
 
 
-def guitar_like_body(string_count, spacing=0.0105, max_freq=9000.0):
+def guitar_like_body(string_count, spacing=0.0105, max_freq=9000.0, modes=GUITAR_MODES,
+                     bridge_mass=0.015, share=0.42):
     """Measured low modes (GUITAR_MODES), then the modes of an effective braced spruce plate.
 
     Above 450 Hz the plate carries the bridge as a rigid part. Its stiffness, masses and
     damping are assumed values, checked against the band averages of the same guitars
     (docs/ALGORITHMS.md). Radiation areas are assumed too.
+
+    bridge_mass: kg, moving at the strings. share: motion that the bridge patch and the braces leave.
     """
     a, b = 0.30, 0.27                     # effective plate, m (grain, cross)
     d_long, d_cross, d_mix = 23.0, 12.0, 8.5       # N m
     surface_mass = 2.5                    # kg/m^2, braces included
-    bridge_mass = 0.015                   # kg, moving at the strings
     bridge_radius = 0.035                 # m, radius of gyration about its middle
-    share = 0.42                          # motion that the bridge patch and the braces leave
     clamp = 0.32                          # edge fixity: 0 supported, 0.5 clamped
     x0, y0 = 0.38 * a, 0.5 * b + 0.004    # bridge centre, slightly off axis
     height = 0.011                        # string height above the plate, m
     side = (np.arange(string_count) - (string_count - 1) / 2) * spacing
 
-    freq, q, peak, area, rocks = (np.array(x) for x in zip(*GUITAR_MODES))
+    freq, q, peak, area, rocks = (np.array(x) for x in zip(*modes))
     inverse_mass = peak * 2 * np.pi * freq / q
     # Far below the modes, the air that leaves the hole is what the plate pushes: no net flow.
     static = inverse_mass / freq**2
@@ -147,6 +159,12 @@ def guitar_like_body(string_count, spacing=0.0105, max_freq=9000.0):
     ports[:, 1::2] = height * tilt[:, None]     # in-plane force acts through the bridge height
     return ModalBody(np.r_[freq, f], np.r_[q, 1 / loss], np.r_[1 / inverse_mass, np.ones(len(f))],
                      ports, np.r_[area, shapes.T @ sound].astype(float))
+
+
+def folk_guitar_like_body(string_count, max_freq=9000.0):
+    """Steel-string flat-top guitar: FOLK_GUITAR_MODES, then the plate of the classical guitar with
+    a heavier bridge and stiffer braces (assumed)."""
+    return guitar_like_body(string_count, 0.0105, max_freq, FOLK_GUITAR_MODES, 0.025, 0.34)
 
 
 @dataclass(frozen=True)
