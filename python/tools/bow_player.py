@@ -51,6 +51,9 @@ class Player:
     rehearsals: int = 1      # times the phrase is played to correct the finger
     damping: float = 0.0     # N s/m, hand laid on a string when the bow has left it for
                              # another one; 0 lets it ring
+    landing: tuple | None = None  # shares of the speed and force when the bow meets a
+                             # string, already moving; None: it starts there, at rest
+    bite: float = 0.85       # share of the force at the end of the attack
 
     def choose_string(self, note):
         if note.string is not None:
@@ -96,11 +99,12 @@ class Player:
             end = t + length * (1 - n.gap)
             start = max(t, points[-1][0] + 1e-3) if points else t
             if not points:
-                points.append((start, 0.3 * speed if n.slur else 0.0, 0.5 * force))
+                moving, weight = self.landing or (0.3 if n.slur else 0.0, 0.5)
+                points.append((start, moving * speed, weight * force))
             elif not n.slur:
                 points.append((start + 0.3 * fast, 0.0, 0.6 * force))
             # Lighter while the note forms: heavy attacks scratch longer.
-            points.append((start + fast, 0.9 * speed, (1.0 if n.slur else 0.85) * force))
+            points.append((start + fast, 0.9 * speed, (1.0 if n.slur else self.bite) * force))
             points.append((start + max(fast + 0.01, 0.45 * (end - start)), speed, 1.05 * force))
             points.append((end - 0.25 * fast, 0.85 * speed, 0.9 * force))
             if n.gap:

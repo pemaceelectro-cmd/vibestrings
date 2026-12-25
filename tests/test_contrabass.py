@@ -62,6 +62,17 @@ def test_bowed_notes_settle_and_repeat(string, semitones, force):
     assert sim.counters[0] == 0
 
 
+def test_bow_can_land_already_moving():
+    from bow_player import Note
+    from render_bowed_contrabass import PLAYER
+    from dataclasses import replace
+    note = [Note(30, 1.0)]
+    first = PLAYER.bow_phrase(note, 1.0)[0][0].points[0]
+    at_rest = replace(PLAYER, landing=None).bow_phrase(note, 1.0)[0][0].points[0]
+    assert first[1] != 0.0 and at_rest[1] == 0.0
+    assert first[2] == pytest.approx(0.4 * at_rest[2])
+
+
 def test_hand_damps_the_string_that_the_bow_leaves():
     from bow_player import Note
     from render_bowed_contrabass import PLAYER

@@ -207,9 +207,12 @@ for E3 when plucked, 27 when F3 is bowed on the G string. The beating of a real 
 string, around F3 with several forces and distances, and was **not** clearly obtained: at most 12 %
 of level variation near 4 Hz.
 
-`render_bowed_cello.py` bows 70 mm from the bridge at 0.24 m/s with 0.65 (A) to 1.15 N (C). No published
-table of cellists' bow forces was found, so these come from trials on the model. The low strings
-speak slowly: 50 to 200 ms, against 20 to 60 ms on the A string, so fast notes use a faster, lighter bow.
+`render_bowed_cello.py` bows 85 (A) to 115 mm (C) from the bridge at 0.19 m/s with 0.60 (A) to 0.90 N (C).
+No published table of cellists' bow forces was found, so these come from trials on the model. The bow was
+first at 70 mm and 0.24 m/s: the C and D strings then lost their fundamental on many notes. In the quartet,
+where 12 of the 64 cello notes had a fundamental more than 8 dB weaker than recorded notes of the same pitch, 1
+has now. Very short notes (0.25 s) on the C string are still about 6 dB weak. A string left by the bow is
+damped by the hand. Worst tuning in the quartet: 14 cents on one B2, 3.4 cents standard deviation.
 
 ## Viola
 
@@ -230,7 +233,7 @@ lighter viola bow closer to the bridge (0.50 m/s, 36 mm) keeps every note within
 it slips more than once per period on many notes: the fundamental is lost and the note sounds the
 octave. The viola therefore bows at 0.30 m/s, 35 to 58 mm from the bridge. Its notes are 3 cents (standard
 deviation) from equal temperament; the worst are 14 cents off on short notes of the C string, and one held D4
-is measured between 0 and 17. The notes of the other three parts are within 8 cents. The bow has no limited length in this model.
+is measured between 0 and 17. The violin notes are within 8 cents, the cello notes within 14. The bow has no limited length in this model.
 
 ## Double bass
 
@@ -252,10 +255,11 @@ for basses). Diameters, stiffness and losses are assumed, close to those of the 
 `render_bowed_contrabass.py` bows 140 to 170 mm from the bridge at 0.22 m/s with 1.9 (G) to 3.6 N (A). No
 table of double bass bow forces was found: these come from trials on the model. A string left by the bow
 is damped by the hand (`damping`), as it would otherwise cover the next note. The 48 bowed notes of the
-piece are within 8 cents of equal temperament; half of them settle in less than 0.1 s, the slowest
-take the whole note (B1 on the A string). Attacks are rougher than recorded ones: between 400 and 2000 Hz the
-noise between the harmonics is about 10 dB higher during the first quarter of a second. It is alike above
-2000 Hz.
+piece are within 11 cents of equal temperament; half of them settle in less than 0.1 s, the slowest
+take the whole note (B1 on the A string). The bow lands already
+moving, with a light force (`landing`, `bite`): between 400 and 2000 Hz, the noise between the harmonics
+during the first quarter of a second is 3 to 6 dB lower than when it starts at rest, and still about 4 dB above
+recorded notes. It is lower than theirs above 2000 Hz.
 
 ## Radiation of the violin, viola and cello bodies
 
@@ -270,7 +274,7 @@ Mean share of the energy of a note in each band, in dB, same pitches, real notes
 | Violin, model | -35 | -7 | -6 | -5 | -14 | -8 | -12 | -22 |
 | Violin, before | -41 | -9 | -8 | -5 | -7 | -7 | -15 | -28 |
 | Cello, real | -6 | -4 | -9 | -16 | -15 | -17 | -32 | -40 |
-| Cello, model | -6 | -4 | -9 | -12 | -15 | -20 | -30 | -43 |
+| Cello, model | -5 | -3 | -11 | -13 | -15 | -18 | -31 | -42 |
 | Cello, before | -9 | -5 | -9 | -6 | -9 | -28 | -37 | -51 |
 | Viola, real | -16 | -5 | -4 | -11 | -11 | -12 | -17 | -36 |
 | Viola, model | -15 | -4 | -5 | -12 | -11 | -11 | -19 | -37 |
