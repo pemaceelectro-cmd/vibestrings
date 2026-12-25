@@ -170,7 +170,8 @@ by the trapezoidal rule with exact pole placement.
 
 Modes come from an orthotropic plate formula plus one hand-entered air mode. No
 impulse response is used. Radiated pressure is a fixed weighted sum of modal
-accelerations. The body is a plausible guitar-like set, not a measured guitar.
+accelerations and, for the violin and cello plates, velocities: the parts of a plate are at
+different distances from the listener, so part of its sound comes a quarter period late. The body is a plausible guitar-like set, not a measured guitar.
 
 ## Violin
 
@@ -182,8 +183,8 @@ and 4.9). Partial 10 is 19, 17, 1 and 4 cents sharp on G, D, A and E.
 (Bissinger), then top and back plate modes from the dimensions of Woodhouse's model. The
 strings act through a rocking bridge with two feet, so bowing-direction force drives
 the body most. The bridge resonance near 2.4 kHz is a gain applied to each mode. Modal
-masses, foot participations and radiation areas are assumed: a plausible violin, not a
-measured one. The body detunes notes by a few cents near its resonances, by coupling.
+masses and foot participations are assumed: a plausible violin, not a
+measured one (radiation: see below). The body detunes notes by a few cents near its resonances, by coupling.
 
 ## Cello
 
@@ -198,8 +199,8 @@ measured on a cello D string and the Q of steel strings, 34.
   measured 0.10 to 0.13 near 165 Hz;
 - bridge resonance at 1350 Hz (1200 to 1500 on three cellos, Zhang and Woodhouse).
 
-The other masses, plate dimensions, foot participations, damping (violin trend, moved down) and
-radiation areas are assumed: a plausible cello, not a measured one.
+The other masses, plate dimensions, foot participations and damping (violin trend, moved down)
+are assumed: a plausible cello, not a measured one.
 
 Near 172 Hz (F3) the string and the body are strongly coupled. This shifts notes: about 14 cents
 for E3 when plucked, 27 when F3 is bowed on the G string. The beating of a real wolf note was looked for on the G
@@ -209,6 +210,30 @@ of level variation near 4 Hz.
 `render_bowed_cello.py` bows 70 mm from the bridge at 0.24 m/s with 0.65 (A) to 1.15 N (C). No published
 table of cellists' bow forces was found, so these come from trials on the model. The low strings
 speak slowly: 50 to 200 ms, against 20 to 60 ms on the A string, so fast notes use a faster, lighter bow.
+
+## Radiation of the violin and cello bodies
+
+The radiation areas do not act on the strings: they only set how loud each mode is heard. They are
+set so that bowed notes have the balance of real ones, taken from the 575 recorded notes of violin
+and cello in TinySOL (ordinary bowing, three dynamics; only levels were measured, no sound is used).
+Mean share of the energy of a note in each band, in dB, same pitches, real notes at mf:
+
+| Band, Hz | 120-200 | 200-350 | 350-600 | 600-1000 | 1000-1700 | 1700-3000 | 3000-5000 | 5000-9000 |
+|---|---|---|---|---|---|---|---|---|
+| Violin, real | -34 | -9 | -5 | -6 | -11 | -8 | -11 | -24 |
+| Violin, model | -35 | -7 | -6 | -5 | -14 | -8 | -12 | -22 |
+| Violin, before | -41 | -9 | -8 | -5 | -7 | -7 | -15 | -28 |
+| Cello, real | -6 | -4 | -9 | -16 | -15 | -17 | -32 | -40 |
+| Cello, model | -6 | -4 | -9 | -12 | -15 | -20 | -30 | -43 |
+| Cello, before | -9 | -5 | -9 | -6 | -9 | -28 | -37 | -51 |
+
+- The air mode radiates against the body modes, so the response has no hole between them and falls
+  below the air mode.
+- The back faces away from the top: its sound has the opposite sign, at half the level (assumed).
+- A gain by frequency on the plate modes (`radiation_trim`) stands for what the plate formula leaves
+  out: arching, f-holes, the second bridge resonance. It is a fit, not a prediction.
+- The recordings include their room and microphone, so the balance is no finer than a few dB. The
+  listener is in one direction; real instruments radiate differently all around above 1 kHz.
 
 ## Room reverb (simplified VibeReverb)
 
@@ -313,6 +338,8 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - S. Serafin et al., [Torsion waves and friction characteristics](https://ccrma.stanford.edu/~serafin/SerafinEtAl.pdf), 1999: torsional speed ratio and Q.
 - A. Askenfelt, [Measurement of the bowing parameters in violin playing](https://scispace.com/pdf/measurement-of-the-bowing-parameters-in-violin-playing-57d39anzgo.pdf): force, speed and distance used by players.
 - K. Guettler, [paper on bowed attacks](https://viennatalk.mdw.ac.at/papers/Pap_01_20_Guettler.pdf): accepted durations of attack noise, 50 to 90 ms.
+- C. E. Cella et al., [TinySOL](https://zenodo.org/records/3685367), CC BY 4.0: recorded notes used to set the radiated balance.
+- E. Jansson, [Acoustics for Violin and Guitar Makers, chapter 8](https://www.speech.kth.se/music/acviguit4/part8.pdf), KTH: spectra of good and poor violins.
 - E. Jansson, [Acoustics for Violin and Guitar Makers, chapter 4](https://www.speech.kth.se/music/acviguit4/part4.pdf), KTH: violin string masses, partial frequencies and bandwidths.
 - G. Bissinger, [Structural acoustics of good and bad violins](http://strad3d.org/files/bissinger/JASA%202008%20Struct%20Acoust%20good%20bad%20violins.pdf), JASA, 2008: signature modes, damping trend.
 - J. Woodhouse, [On the "bridge hill" of the violin](https://archive.violinbridges.co.uk/wp-content/uploads/2015/06/Bridgehill.pdf), 2004: plate and bridge dimensions.

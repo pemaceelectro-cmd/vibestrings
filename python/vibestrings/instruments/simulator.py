@@ -293,7 +293,8 @@ class StringSimulator:
         string_kernel.render(
             len(body_out), p.fs, p.z0, p.dist, p.far_delay, p.ap_coef, p.ap_m, p.loss, p.loss_n,
             p.period, p.stretch,
-            p.cv, p.cq, p.cf, p.body.ports, p.body.radiation, p.solve, p.drive,
+            p.cv, p.cq, p.cf, p.body.ports, p.body.radiation, p.body.velocity_radiation,
+            p.solve, p.drive,
             self.pos, self.r1, self.l1, self.n2, self.ap_state, self.loss_hist,
             self.square, self.square_sum, self.smooth, self.q, self.v, self.f_old, self.stage, self.ext,
             self.u_old, self.fade, self.damper, self.damper_target, self.gesture,
