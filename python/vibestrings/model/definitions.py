@@ -32,9 +32,15 @@ class StringDefinition:
     eta_bending: float         # loss factor of the bending stiffness
     axial_stiffness: float = 0.0   # EA, N; 0 disables tension variation
     provenance: str = ""
+    # Torsion, used by the bow only. Defaults: measured cello D string, nylon core
+    # (torsional impedance 1.8 against 0.55 kg/s; Mansour et al. 2016, Serafin et al. 1999).
+    torsion_speed_ratio: float = 5.2       # torsional / transverse wave speed
+    torsion_impedance_ratio: float = 3.3   # at the string surface
+    torsion_q: float = 45.0
 
     def __post_init__(self):
-        for key in ("length", "diameter", "linear_density", "f0"):
+        for key in ("length", "diameter", "linear_density", "f0", "torsion_speed_ratio",
+                    "torsion_impedance_ratio", "torsion_q"):
             value = getattr(self, key)
             if not (math.isfinite(value) and value > 0):
                 raise ValueError(f"{self.id}: {key} must be finite and > 0")
@@ -162,4 +168,6 @@ def load_string(path) -> StringDefinition:
         eta_friction=p["eta_friction"], eta_bending=p["eta_bending"],
         axial_stiffness=p["axial_stiffness_n"] if version == 2 else 0.0,
         provenance=data.get("provenance", ""),
+        **{k: p[k] for k in ("torsion_speed_ratio", "torsion_impedance_ratio", "torsion_q")
+           if k in p},
     )

@@ -4,7 +4,7 @@
   "id": "violin_e5",
   "name": "Violin E5",
   "description": "",
-  "provenance": "Mass and diameter: middle of the ranges measured by Pickering; stiffness from the stretch of partial 10 and loss factors from the bandwidths of partials 1 to 10 of one string (Jansson, Acoustics for violin and guitar makers, ch. 4, tables 4.7 and 4.9). Axial stiffness from the steel section. eta_friction set to a floor: the measured loss is all explained by air",
+  "provenance": "Mass and diameter: middle of the ranges measured by Pickering; stiffness from the stretch of partial 10 and loss factors from the bandwidths of partials 1 to 10 of one string (Jansson, Acoustics for violin and guitar makers, ch. 4, tables 4.7 and 4.9). Axial stiffness from the steel section. Torsion computed for a solid steel wire (G = 79 GPa), its Q as measured on steel cello strings. eta_friction set to a floor: the measured loss is all explained by air",
   "parameters": {
     "material": "steel",
     "length_m": 0.328,
@@ -14,6 +14,9 @@
     "f0_hz": 659.2551,
     "eta_friction": 2e-05,
     "eta_bending": 0.0,
-    "axial_stiffness_n": 10740.0
+    "axial_stiffness_n": 10740.0,
+    "torsion_speed_ratio": 7.33,
+    "torsion_impedance_ratio": 3.67,
+    "torsion_q": 34.0
   }
 }
