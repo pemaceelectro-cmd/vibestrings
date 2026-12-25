@@ -10,6 +10,7 @@ reverb reduced from VibeReverb. There is no bow, hammer, MIDI or GUI yet.
     python -m pytest tests
     python python/tools/render_samples.py samples
     python python/tools/render_room_demo.py room.wav   # dry, then in four rooms
+    python python/tools/render_violin.py violin.wav   # violin pizzicato, dry
 
 Tested only on Linux, Python 3.13, NumPy/Numba 0.68, SciPy 1.18.
 
