@@ -229,8 +229,8 @@ those off by more than 3 cents, and repeats; the best take is kept. A faster and
 lighter viola bow closer to the bridge (0.50 m/s, 36 mm) keeps every note within 7 cents, but
 it slips more than once per period on many notes: the fundamental is lost and the note sounds the
 octave. The viola therefore bows at 0.30 m/s, 35 to 58 mm from the bridge. Its notes are 3 cents (standard
-deviation) from equal temperament; the worst are 11 cents off on short notes of the C string, and one held D4
-is measured between 0 and 16. The notes of the other three parts are within 8 cents. The bow has no limited length in this model.
+deviation) from equal temperament; the worst are 14 cents off on short notes of the C string, and one held D4
+is measured between 0 and 17. The notes of the other three parts are within 8 cents. The bow has no limited length in this model.
 
 ## Radiation of the violin, viola and cello bodies
 
@@ -248,7 +248,7 @@ Mean share of the energy of a note in each band, in dB, same pitches, real notes
 | Cello, model | -6 | -4 | -9 | -12 | -15 | -20 | -30 | -43 |
 | Cello, before | -9 | -5 | -9 | -6 | -9 | -28 | -37 | -51 |
 | Viola, real | -16 | -5 | -4 | -11 | -11 | -12 | -17 | -36 |
-| Viola, model | -15 | -4 | -5 | -12 | -12 | -11 | -26 | -39 |
+| Viola, model | -15 | -4 | -5 | -12 | -11 | -11 | -19 | -37 |
 
 - The air mode radiates against the body modes, so the response has no hole between them and falls
   below the air mode.

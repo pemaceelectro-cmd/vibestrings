@@ -171,8 +171,8 @@ VIOLA = BowedBody(              # violin plates enlarged 1.155 times (body of 41
                (725.0, 16.0, 0.18, 0.60, -0.10, 0.0250)),
     plates=((3.1e-3, *SPRUCE, True), (4.3e-3, *MAPLE, False)),
     plate_from=780.0, damping_from=420.0,
-    radiation_trim=((800, -10), (1100, -10), (1500, -5), (2000, 7), (2700, 4), (3600, 14),
-                    (6000, 1)))
+    radiation_trim=((800, -7), (1100, -8), (1500, -4), (2000, 6), (2500, -2), (3000, 17),
+                    (3400, 24), (4000, 13), (4800, 4), (6000, 9), (8000, 10)))
 
 CELLO = BowedBody(
     length=0.690, width=0.390, feet=((0.258, 0.157), (0.258, 0.232)),
