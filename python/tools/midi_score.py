@@ -105,7 +105,8 @@ def clock(tempo, division):
         for (a, pace), (b, _) in zip(tempo, tempo[1:] + [(np.inf, 0)]):
             if tick > a:
                 total += (min(tick, b) - a) * pace / division
-        return total + 0.02 * np.sin(2 * np.pi * tick / division)
+        pace = [p for t, p in tempo if t <= tick][-1:] or [tempo[0][1]]
+        return total + 0.009 * pace[0] * np.sin(2 * np.pi * tick / division)
     return seconds
 
 

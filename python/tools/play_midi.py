@@ -38,11 +38,11 @@ class Style:
 
 
 # Heavier than in the quartet on low violin strings: a light bow makes short notes speak at
-# the octave. Likewise for the open D string of the cello.
+# the octave. Likewise for the cello.
 STYLES = {
     "violin": Style(replace(VIOLIN, force=(0.75, 0.60, 0.41, 0.23)), 5, 0.20, 3.3),
     "viola": Style(VIOLA, 5, 0.20, 3.0),
-    "cello": Style(replace(CELLO, force=(0.90, 0.85, 0.80, 0.60)), 4, 0.22, 3.0),
+    "cello": Style(replace(CELLO, force=(1.00, 0.95, 0.90, 0.85)), 4, 0.22, 3.0),
     "bass": Style(CONTRABASS, 2, 0.25, 2.5),
 }
 RING = 1.5                # s, kept after each part
