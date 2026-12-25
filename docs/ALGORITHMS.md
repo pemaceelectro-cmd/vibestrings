@@ -1,4 +1,4 @@
-# Algorithms (stages 0 to 3, fourth version)
+# Algorithms (stages 0 to 3 and room reverb, fifth version)
 
 SI units, float64. Wave convention at a termination: `v = a + b`, `F = Z0 (a - b)`,
 `a` arriving, `b` leaving.
@@ -110,9 +110,49 @@ Modes come from an orthotropic plate formula plus one hand-entered air mode. No
 impulse response is used. Radiated pressure is a fixed weighted sum of modal
 accelerations. The body is a plausible guitar-like set, not a measured guitar.
 
+## Room reverb (simplified VibeReverb)
+
+`acoustics/` is a reduced Python version of VibeReverb 1.6.0, written from its C++ sources.
+One reverb serves all the sources of a scene; string code does not depend on it.
+
+- **Room.** Rectangular, one material for the walls, one for the ceiling, one for the
+  floor. Eyring decay at seven octave bands (125 Hz to 8 kHz) with ISO 9613-1 air loss.
+- **Direct sound and early reflections.** Per source and microphone: distance delay
+  (Lagrange, order 5), 1/r, microphone pattern; then 24 image sources of orders 1 and 2.
+  Images hitting the same kinds of surfaces share one filter per microphone, so the number
+  of filters does not grow with the number of sources. 1/r is held below 0.25 m.
+- **Early diffuse field.** About 90 to 130 fixed random taps carry the energy the images leave
+  out (scattering, orders 3 and up) and fade out while the network builds up.
+- **Late reverb.** One 16-line feedback delay network. Line lengths are distinct primes scaled to
+  the mean free path. The matrix is the product of two order-4 Householder matrices, after
+  slow rotations of pairs of lines (1.2 rad, 2 Hz). Each line has a seven-band filter
+  set from the decay time, with a gain below 1 at every frequency; as the matrix and
+  rotations are orthogonal, the loop is stable.
+- **Level.** The tail follows the diffuse field of the room, `4 pi c / V` per second for a
+  source of 1 Pa at 1 m. No level is set by ear.
+- **Microphones.** AB, XY, ORTF, NOS or Blumlein pair. The tail gets the coherence of the pair in a
+  diffuse field, in two frequency regions; it is least exact around their crossover
+  (91 Hz for AB).
+
+Left out from VibeReverb: polygon rooms and churches with vaults, surround, binaural head,
+Decca tree and Mid-Side, source directivity, 12 adjustable bands, manual decay, pre-delay, size
+control, equalizers, choice of matrix and of the number of lines, all-pass and modulated
+delay in the lines, and every live change: moving a source or a microphone means preparing a
+new reverb. Air loss is not applied to the direct sound and the images.
+
+| Check (small room, chamber hall, concert hall, church) | Result |
+|---|---|
+| Decay time per band, measured on the rendered response | within 15 % of the room model |
+| Tail energy against the diffuse field, 350 Hz to 2.8 kHz | within 2.5 dB |
+| Loop gain at 44.1, 48 and 96 kHz | below 1 at all tested frequencies |
+| Block sizes 1, 37, 64, 4096 | bit-identical output |
+| Cost at 48 kHz, one core, concert hall, 1 / 16 / 46 sources | about 0.03 / 0.1 / 0.2 s per second of sound |
+
+These checks compare the reverb with its own room model, not with recordings of rooms.
+
 ## Measured results
 
-318 tests pass. Linux container, 4 cores.
+354 tests pass. Linux container, 4 cores.
 
 | Check | Result |
 |---|---|
@@ -171,3 +211,4 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - [Bass string inharmonicity study](https://link.springer.com/article/10.1007/s42452-020-2391-2), SN Applied Sciences, 2020 ("Kemp 2020" above): hexagonal cores, winding stiffness factor.
 - J. Pakarinen, [Spatially Distributed Computational Modeling of a Nonlinear Vibrating String](https://core.ac.uk/download/80700836.pdf), 2004, and J. O. Smith, [Tension Modulation](https://ccrma.stanford.edu/%7Ejos/pasp/Tension_Modulation.html): elongation from waves, delay variation.
 - D. Chadefaux, J.-L. Le Carrou, B. Fabre, [Experimentally based description of harp plucking](https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A5_Chadefaux_HarpPluckingDescription.pdf), 2012, and its [modelling companion](https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A6_Chadefaux_HarpPluckingModeling.pdf): sticking and slipping phases, durations.
+- VibeReverb 1.6.0, `docs/ARCHITECTURE.md` and `docs/REFERENCES.md` of its repository: origin of the room reverb, with its own sources (Allen and Berry 1979, Jot and Chaigne 1991, Schroeder 1962, Moorer 1979, Schlecht and Habets 2015, Valimaki and Liski 2017).
