@@ -102,60 +102,113 @@ def guitar_like_body(string_count, spacing=0.0105, max_freq=9000.0):
                        for x in (freq, q, mass, ports, rad)))
 
 
-def violin_like_body(string_count=4, max_freq=9000.0):
-    """Four entered signature modes, then plate modes of the top and back.
+@dataclass(frozen=True)
+class BowedBody:
+    """What sets apart the bodies of the violin family. SI units.
 
-    Port order: string 0 is the lowest (bass side); axis 0 is normal to the top,
-    axis 1 along the bowing direction. Published values: signature frequencies
-    (Bissinger 2008 averages), plate and bridge dimensions (Woodhouse 2005).
-    Modal masses, participations, damping and radiation areas are assumed.
+    A mode moves the two feet of the bridge; the strings act on them through a rocking
+    bridge. Below `plate_from`, modes are entered by hand: (frequency, Q, modal mass, bass
+    foot, treble foot, radiation area). Above, they are plate modes.
     """
-    a, b = 0.321, 0.204                   # plate, m
-    feet = ((0.120, 0.087), (0.120, 0.117))   # bass foot, treble foot
-    lever = 0.033 / 0.030                 # string height / foot spacing
-    bar, post = 0.4, 0.2                  # feet held by the bass bar and the soundpost
-    side = np.linspace(-0.5, 0.5, string_count) if string_count > 1 else np.zeros(1)
-    side = side * 0.034 / 0.030           # string offset / foot spacing
-    freq, q, mass, ports, rad = [], [], [], [], []
+    length: float               # effective plate, along and across the grain
+    width: float
+    feet: tuple                 # ((x, y) of the bass foot, (x, y) of the treble foot)
+    string_height: float        # above the feet
+    string_span: float          # from the lowest to the highest string
+    bridge_hill: float          # Hz, rocking resonance of the bridge
+    signature: tuple
+    plates: tuple               # (thickness, density, four moduli, is_top)
+    plate_from: float           # Hz
+    damping_from: float         # Hz, where Q = 32; Q grows as f^0.4 (Bissinger, violins)
+    bar: float = 0.4            # share of motion left to the feet: bass bar, soundpost
+    post: float = 0.2
 
-    def q_factor(f):
-        return 32.0 * (f / 500.0) ** 0.4  # damping falls as f^-0.4 (Bissinger)
+
+SPRUCE = 420.0, (1100e6, 67e6, 84e6, 230e6)
+MAPLE = 650.0, (860e6, 140e6, 170e6, 230e6)
+
+VIOLIN = BowedBody(
+    length=0.321, width=0.204, feet=((0.120, 0.087), (0.120, 0.117)),
+    string_height=0.033, string_span=0.034, bridge_hill=2400.0,
+    signature=((275.0, 18.0, 0.16, 0.65, 0.10, 0.0200),     # A0, breathing
+               (407.0, 35.0, 0.20, 0.60, -0.10, 0.0008),    # CBR, radiates little
+               (475.0, 35.0, 0.16, 0.85, 0.10, 0.0090),     # B1-
+               (541.0, 35.0, 0.16, 0.90, -0.10, -0.0090)),  # B1+
+    plates=((2.9e-3, *SPRUCE, True), (4.0e-3, *MAPLE, False)),
+    plate_from=620.0, damping_from=500.0)
+
+CELLO = BowedBody(
+    length=0.690, width=0.390, feet=((0.258, 0.157), (0.258, 0.232)),
+    string_height=0.085, string_span=0.047, bridge_hill=1350.0,
+    signature=((98.0, 18.0, 0.50, 0.55, 0.10, 0.0900),      # A0, breathing
+               (144.0, 30.0, 0.60, 0.35, 0.05, 0.0150),     # top plate
+               (172.0, 35.0, 0.27, 0.85, 0.00, 0.0300),     # main body mode, the wolf
+               (203.0, 30.0, 0.50, 0.50, 0.10, 0.0250),     # A1 and ring mode
+               (219.0, 30.0, 0.50, 0.55, -0.10, -0.0300),
+               (281.0, 30.0, 0.50, 0.60, -0.10, -0.0300)),
+    plates=((4.5e-3, *SPRUCE, True), (5.0e-3, *MAPLE, False)),
+    plate_from=320.0, damping_from=200.0)
+
+
+def violin_like_body(string_count=4, max_freq=9000.0):
+    """Published: signature frequencies (Bissinger 2008 averages), plate and bridge
+    dimensions (Woodhouse 2005). Modal masses, participations, damping and radiation areas
+    are assumed.
+    """
+    return _bowed_body(VIOLIN, string_count, max_freq)
+
+
+def cello_like_body(string_count=4, max_freq=6000.0):
+    """Published: mode frequencies (Bynum and Rossing; Zhang and Woodhouse), bridge
+    resonance and foot width (Zhang and Woodhouse), and the conductance at the main mode, about
+    0.11 s/kg (Fleischer 2010), which sets its mass. Other masses, plate
+    dimensions, participations, damping and radiation areas are assumed.
+    """
+    return _bowed_body(CELLO, string_count, max_freq)
+
+
+def _bowed_body(spec, string_count, max_freq):
+    """Port order: string 0 is the lowest (bass side); axis 0 is normal to the top,
+    axis 1 along the bowing direction.
+    """
+    a, b, feet = spec.length, spec.width, spec.feet
+    foot_spacing = round(feet[1][1] - feet[0][1], 6)
+    lever = spec.string_height / foot_spacing
+    side = np.linspace(-0.5, 0.5, string_count) if string_count > 1 else np.zeros(1)
+    side = side * spec.string_span / foot_spacing
+    freq, q, mass, ports, rad = [], [], [], [], []
 
     def add(f, quality, m, bass, treble, area):
         """Mode with displacements `bass` and `treble` of the bridge feet."""
-        # The bridge rocks near 2.4 kHz: it boosts, then isolates, the body.
-        x = f / 2400.0
+        # The rocking bridge boosts, then isolates, the body.
+        x = f / spec.bridge_hill
         hill = 1.0 / np.sqrt((1 - x * x) ** 2 + (x / 1.6) ** 2)
         row = np.zeros(2 * string_count)
         row[0::2] = (bass + treble) / 2 + side * (treble - bass)
         row[1::2] = lever * (bass - treble) * hill
         freq.append(f); q.append(quality); mass.append(m); ports.append(row); rad.append(area)
 
-    add(275.0, 18.0, 0.16, 0.65, 0.10, 0.0200)    # A0, breathing
-    add(407.0, 35.0, 0.20, 0.60, -0.10, 0.0008)   # CBR, radiates little
-    add(475.0, 35.0, 0.16, 0.85, 0.10, 0.0090)    # B1-
-    add(541.0, 35.0, 0.16, 0.90, -0.10, -0.0090)  # B1+
-
-    for thick, density, moduli, is_top in (
-            (2.9e-3, 420.0, (1100e6, 67e6, 84e6, 230e6), True),
-            (4.0e-3, 650.0, (860e6, 140e6, 170e6, 230e6), False)):
+    for mode in spec.signature:
+        add(*mode)
+    for thick, density, moduli, is_top in spec.plates:
         d1, d2, d3, d4 = (thick**3 * d for d in moduli)
         modal_mass = density * thick * a * b / 4
-        for m in range(1, 40):
-            for n in range(1, 40):
+        for m in range(1, 60):
+            for n in range(1, 60):
                 km, kn = m * np.pi / a, n * np.pi / b
                 stiff = d1 * km**4 + (d2 + d4) * km**2 * kn**2 + d3 * kn**4
                 f = np.sqrt(stiff / (density * thick)) / (2 * np.pi)
-                if not 620.0 < f < max_freq:  # below: the entered modes
+                if not spec.plate_from < f < max_freq:  # below: the entered modes
                     continue
                 at_feet = [np.sin(km * x) * np.sin(kn * y) for x, y in feet]
-                bass = bar * at_feet[0] if is_top else 0.0
-                treble = post * at_feet[1]    # the back moves through the post
+                bass = spec.bar * at_feet[0] if is_top else 0.0
+                treble = spec.post * at_feet[1]    # the back moves through the post
                 k_air = 2 * np.pi * f / AIR_SOUND_SPEED
                 weight = (_sin_integral(m, a, k_air * np.sin(np.radians(20)))
                           * _sin_integral(n, b, k_air * np.sin(np.radians(25))))
                 area = np.abs(weight) * (1.0 if weight.real >= 0 else -1.0)
-                add(f, q_factor(f), modal_mass, bass, treble, area if is_top else 0.5 * area)
+                add(f, 32.0 * (f / spec.damping_from) ** 0.4, modal_mass, bass, treble,
+                    area if is_top else 0.5 * area)
     order = np.argsort(freq)
     return ModalBody(*(np.asarray(x, dtype=float)[order]
                        for x in (freq, q, mass, ports, rad)))
