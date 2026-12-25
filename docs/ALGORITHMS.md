@@ -1,4 +1,4 @@
-# Algorithms (stages 0 to 3 and room reverb, fifth version)
+# Algorithms (stages 0 to 3 and room reverb, sixth version)
 
 SI units, float64. Wave convention at a termination: `v = a + b`, `F = Z0 (a - b)`,
 `a` arriving, `b` leaving.
@@ -110,6 +110,19 @@ Modes come from an orthotropic plate formula plus one hand-entered air mode. No
 impulse response is used. Radiated pressure is a fixed weighted sum of modal
 accelerations. The body is a plausible guitar-like set, not a measured guitar.
 
+## Violin (pizzicato only)
+
+Strings: masses and diameters are mid-range values measured by Pickering; stiffness and
+losses are fitted to the partials and bandwidths of one measured set (Jansson, tables 4.7
+and 4.9). Partial 10 is 19, 17, 1 and 4 cents sharp on G, D, A and E.
+
+`violin_like_body`: modes A0, CBR, B1- and B1+ at published average frequencies
+(Bissinger), then top and back plate modes from the dimensions of Woodhouse's model. The
+strings act through a rocking bridge with two feet, so bowing-direction force drives
+the body most. The bridge resonance near 2.4 kHz is a gain applied to each mode. Modal
+masses, foot participations and radiation areas are assumed: a plausible violin, not a
+measured one. The body detunes notes by a few cents near its resonances, by coupling.
+
 ## Room reverb (simplified VibeReverb)
 
 `acoustics/` is a reduced Python version of VibeReverb 1.6.0, written from its C++ sources.
@@ -152,12 +165,12 @@ These checks compare the reverb with its own room model, not with recordings of 
 
 ## Measured results
 
-354 tests pass. Linux container, 4 cores.
+425 tests pass. Linux container, 4 cores.
 
 | Check | Result |
 |---|---|
-| Pitch at rest, 17 strings, 44.1/48/96 kHz, rigid support | worst error 0.0004 cent |
-| Partials 1 to 30 measured on the rendered sound: 17 open strings, frets 1/5/7/12/19, cello finger notes 2/7/12 semitones up | all within 1 cent of the stiff-string law |
+| Pitch at rest, 21 strings, 44.1/48/96 kHz, rigid support | worst error 0.0004 cent |
+| Partials 1 to 30 measured on the rendered sound: 21 open strings, frets 1/5/7/12/19, cello and violin finger notes 2/7/12 semitones up | all within 1 cent of the stiff-string law |
 | Dispersion design up to partial 60, 44.1/48/96 kHz | worst error 0.96 cent |
 | Pitch at rest, 120 stopped notes (6 strings, frets 0 to 19) | all < 1 cent |
 | Pitch at rest, open strings on the body, others damped | worst error 0.51 cent |
@@ -197,6 +210,9 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 
 ## Sources
 
+- E. Jansson, [Acoustics for Violin and Guitar Makers, chapter 4](https://www.speech.kth.se/music/acviguit4/part4.pdf), KTH: violin string masses, partial frequencies and bandwidths.
+- G. Bissinger, [Structural acoustics of good and bad violins](http://strad3d.org/files/bissinger/JASA%202008%20Struct%20Acoust%20good%20bad%20violins.pdf), JASA, 2008: signature modes, damping trend.
+- J. Woodhouse, [On the "bridge hill" of the violin](https://archive.violinbridges.co.uk/wp-content/uploads/2015/06/Bridgehill.pdf), 2004: plate and bridge dimensions.
 - I. Barbancho et al., [Inharmonicity-Based Method for the Automatic Generation of Guitar Tablature](https://riuma.uma.es/entities/publication/a6596b84-8c45-4440-827c-d79247375685), IEEE, 2012, table II: average `B` of classical and electric guitar strings.
 - [Inharmonicity of Sounds from Electric Guitars](https://www.ce.cit.tum.de/fileadmin/w00cgn/mmk/Lehre/Musikalische_Akustik/PDF/1048.pdf), table 1: `B` of electric strings, attributed to Zollner 2007.
 - M. Zollner, [Wound strings](https://www.gitec-forum-eng.de/wp-content/uploads/2020/08/poteg-1-2-wound-strings.pdf): usual core to outer diameter ratios.

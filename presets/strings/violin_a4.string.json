@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "type": "string",
+  "id": "violin_a4",
+  "name": "Violin A4",
+  "description": "",
+  "provenance": "Mass and diameter: middle of the ranges measured by Pickering; stiffness from the stretch of partial 10 and loss factors from the bandwidths of partials 1 to 10 of one string (Jansson, Acoustics for violin and guitar makers, ch. 4, tables 4.7 and 4.9). Axial stiffness assumed. eta_friction set to a floor: the measured loss is all explained by air",
+  "parameters": {
+    "material": "wound",
+    "length_m": 0.328,
+    "diameter_m": 0.00058,
+    "linear_density_kg_per_m": 0.000665,
+    "bending_stiffness_n_m2": 7.051e-06,
+    "f0_hz": 440.0,
+    "eta_friction": 0.0001,
+    "eta_bending": 0.19,
+    "axial_stiffness_n": 3000.0
+  }
+}

@@ -12,7 +12,7 @@ from vibestrings.exciters.pluck import FINGER, NAIL, PICK, Damp, Pluck
 from vibestrings.instruments.simulator import PreparedStrings, StringSimulator
 from vibestrings.model import wound
 from vibestrings.model.definitions import load_string
-from vibestrings.resonators.modal_body import guitar_like_body
+from vibestrings.resonators.modal_body import guitar_like_body, violin_like_body
 
 PRESETS = sorted((Path(__file__).resolve().parents[1] / "presets/strings").glob("*.json"))
 LOAD = {p.name.split(".")[0]: load_string(p) for p in PRESETS}
@@ -88,17 +88,20 @@ def test_t03_partials_follow_stiff_string_law(name):
 
 @pytest.mark.parametrize("fret", [1, 5, 7, 12, 19])
 @pytest.mark.parametrize("name", [n for n in sorted(LOAD) if "wire" not in n and "gut" not in n
-                                  and "cello" not in n])
+                                  and "cello" not in n and "violin" not in n])
 def test_t03_partials_of_fretted_notes(name, fret):
     string = LOAD[name]
     _check_partials(string.stopped(string.f0 * 2 ** (fret / 12), "fret"), 4)
 
 
 @pytest.mark.parametrize("semitone", [2, 7, 12])
-@pytest.mark.parametrize("name", ["cello_a3", "cello_c2"])
+@pytest.mark.parametrize("name", ["cello_a3", "cello_c2", "violin_g3", "violin_d4",
+                                  "violin_a4", "violin_e5"])
 def test_t03_partials_of_finger_stopped_notes(name, semitone):
     string = LOAD[name]
-    _check_partials(string.stopped(string.f0 * 2 ** (semitone / 12), "finger"), 5)
+    # Upper partials of the short violin strings die too fast to be measured.
+    _check_partials(string.stopped(string.f0 * 2 ** (semitone / 12), "finger"),
+                    3 if "violin" in name else 5)
 
 
 def test_stop_position_and_offset():
@@ -405,3 +408,37 @@ def test_release_time_falls_with_force_and_matches_published_range():
     for profile in (FINGER, NAIL, PICK):
         t = [profile.release_time(f, z) for f in (0.5, 2.0, 8.0)]
         assert t[0] > t[1] > t[2]
+
+
+VIOLIN = [LOAD[k] for k in ("violin_g3", "violin_d4", "violin_a4", "violin_e5")]
+
+
+def test_violin_strings_follow_published_stretch_and_bandwidth():
+    """Jansson, table 4.9: cents of partial 10 and bandwidth (Hz) of partial 10."""
+    for s, cents_10, width in zip(VIOLIN, (19, 17, 1, 4), (8.3, 13.1, 2.3, 1.5)):
+        f = float(s.partial_frequency(10))
+        assert 1200 * np.log2(f / (10 * s.f0)) == pytest.approx(cents_10, abs=0.5)
+        assert f * float(s.loss_factor(f)) == pytest.approx(width, rel=0.25)
+
+
+def test_violin_body_is_passive_and_in_a_plausible_range():
+    body = violin_like_body(4)
+    f = np.geomspace(100, 20000, 4000)
+    for port in range(8):
+        assert np.min(body.admittance(f, 48000, port, port).real) > 0
+    bowing = 20 * np.log10(np.abs(body.admittance(f[(f > 200) & (f < 5000)], 48000, 3, 3)))
+    assert -60 < np.min(bowing) and np.max(bowing) < -5
+
+
+@pytest.mark.parametrize("string,semitones", [(0, 0), (1, 0), (2, 0), (3, 0), (0, 7), (1, 4),
+                                              (2, 5), (3, 3), (3, 7)])
+def test_violin_notes_on_the_body_are_stable_and_in_tune(string, semitones):
+    strings = list(VIOLIN)
+    s = strings[string]
+    strings[string] = s = s.stopped(s.f0 * 2 ** (semitones / 12), by="finger")
+    sim = StringSimulator(PreparedStrings(strings, 48000, violin_like_body(4)))
+    events = [Damp(0.0, i, 3.0) for i in range(4) if i != string]
+    _, force = sim.render(60000, events + [Pluck(0.0, string, 0.05, angle=1.22)])
+    assert np.all(np.isfinite(force)) and sim.counters[0] == 0
+    # The body really shifts the pitch a little, most near its own resonances.
+    assert abs(cents(partial_frequency(force[9600:38400], 48000, s.f0), s.f0)) < 12
