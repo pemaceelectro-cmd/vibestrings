@@ -16,6 +16,7 @@ cello and double bass strings. There is no hammer, MIDI or GUI yet.
     python python/tools/render_bowed_cello.py cello.wav  # bowed and plucked cello, dry
     python python/tools/render_bowed_contrabass.py bass.wav  # bowed and plucked double bass, dry
     python python/tools/render_quartet.py quartet.wav  # string quartet in a small hall
+    python python/tools/play_midi.py piece.mid piece.wav 4  # first 4 bars of a MIDI file on the violin
 
 Tested only on Linux, Python 3.13, NumPy/Numba 0.68, SciPy 1.18.
 
