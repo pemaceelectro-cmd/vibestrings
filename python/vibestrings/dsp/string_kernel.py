@@ -10,6 +10,9 @@ N2(t) is a fractional delay read directly in the line. Tension variation shorten
 it. String elongation is the sum of squared arriving waves over one round trip, so
 it follows the mean stretch; ripple at twice the string frequency is not modelled.
 
+A bowed string also carries torsional waves, as surface speed: the bow turns the string
+as well as pushing it. They reflect at both ends with losses and do not reach the body.
+
 All state is passed explicitly, so results do not depend on the block size.
 """
 from __future__ import annotations
@@ -77,6 +80,20 @@ def solve_contact(d0, free, mobility, half_t, k, p, h):
     return lo, SOLVER_STEPS + 1
 
 
+@njit(cache=True, nogil=True, inline="always")
+def solve_bow(pull, mobility, limit):
+    """Friction force for one sample, and the slip speed left.
+
+    pull: bow speed minus string speed without friction. The string sticks if the force
+    that cancels the slip is within the limit; otherwise the force is the limit.
+    """
+    force = pull / mobility
+    if abs(force) <= limit:
+        return force, 0.0
+    force = limit if pull > 0.0 else -limit
+    return force, pull - mobility * force
+
+
 @njit(cache=True, nogil=True)
 def render(
     n, fs,
@@ -90,6 +107,17 @@ def render(
     # active gesture, per string:
     # normal_x, normal_y, speed, K, p, h, force, release samples
     gesture,
+    # prepared torsion, per string: impedance, delay to the bridge and back,
+    # speed ratio to transverse waves, gain and pole of the reflection at the nut
+    torsion,
+    # bow: hair impedance, friction against temperature and its step, friction along the
+    # hair and its grain, contact heat at 1 N (C, G0, G1), direction per string
+    hair_z, friction, friction_step, hair, grain, heat, bow_dir,
+    # state: contact temperature, hair travelled, torsional lines (bridge, nut), nut filter
+    # and flag of strings bowed so far
+    temperature, travel, tors_b, tors_n, tors_lp, bowed,
+    # controls, per string and sample: bow speed, bow force, delay added by the finger
+    bow_speed, bow_force, bend,
     # diagnostics: contact solves not converged, tension limiter hits, max steps
     counters,
     # outputs
@@ -167,11 +195,11 @@ def render(
             # over two periods, or the leftover ripple can pump energy in.
             smooth[s] += (square_sum[s] - smooth[s]) / (2.0 * period[s])
             shift = stretch[s] * smooth[s]
-            limit = min(0.08 * period[s], far_delay[s] - 3.0)
+            limit = min(0.08 * period[s], far_delay[s] + bend[s, i] - 3.0)
             if shift > limit:
                 shift = limit
                 counters[1] += 1
-            delay = far_delay[s] - max(0.0, shift)
+            delay = max(3.0, far_delay[s] + bend[s, i] - max(0.0, shift))
             whole = int(np.floor(delay)) - 2
             lagrange5(delay - whole, taps)
             for ax in range(2):
@@ -209,9 +237,50 @@ def render(
                 u = free - force * qd / zz
                 ext[s] += 0.5 * t * (u + u_old[s])
                 u_old[s] = u
+            fb = 0.0
+            if bowed[s]:
+                # Torsional waves reaching the bow, from the bridge and from the nut.
+                zt = 2.0 * torsion[s, 0]
+                d = torsion[s, 1]
+                whole = int(d)
+                from_b = -((1.0 - d + whole) * tors_b[s, (p - whole) % size]
+                           + (d - whole) * tors_b[s, (p - whole - 1) % size])
+                d = max(1.0, (delay + torsion[s, 5]) / torsion[s, 2])
+                whole = int(d)
+                x = ((1.0 - d + whole) * tors_n[s, (p - whole) % size]
+                     + (d - whole) * tors_n[s, (p - whole - 1) % size])
+                tors_lp[s] = torsion[s, 3] * x + torsion[s, 4] * tors_lp[s]
+                from_n = -tors_lp[s]
+                normal = bow_force[s, i]
+                if normal > 0.0 and gate == 0.0:
+                    vin = (bow_dir[s, 0] * (incoming[0, 0] + incoming[0, 1])
+                           + bow_dir[s, 1] * (incoming[1, 0] + incoming[1, 1]))
+                    speed = bow_speed[s, i]
+                    travel[s] += speed * t
+                    x = travel[s] / grain
+                    whole = int(np.floor(x))
+                    x -= whole
+                    rough = ((1.0 - x) * hair[whole % hair.shape[0]]
+                             + x * hair[(whole + 1) % hair.shape[0]])
+                    x = temperature[s] / friction_step
+                    whole = min(int(x), friction.shape[0] - 2)
+                    x = min(x - whole, 1.0)
+                    mu = rough * ((1.0 - x) * friction[whole] + x * friction[whole + 1])
+                    fb, slip = solve_bow(
+                        speed - qd * vin - from_b - from_n,
+                        qd / zz + 1.0 / zt + 0.5 / hair_z, mu * normal)
+                    # Area ~ force: C and mean flux scale with it, conduction with radius.
+                    root = np.sqrt(normal)
+                    loss_g = heat[1] * root + heat[2] * normal / np.sqrt(root) * np.sqrt(abs(slip))
+                    temperature[s] = ((heat[0] * normal * temperature[s] + t * abs(fb * slip))
+                                      / (heat[0] * normal + t * loss_g))
+                else:
+                    temperature[s] *= 1.0 - damp_c     # hair off the string
+                tors_b[s, p % size] = from_n + fb / zt
+                tors_n[s, p % size] = from_b + fb / zt
             for ax in range(2):
                 j = 2 * s + ax
-                fa = force * (nx if ax == 0 else ny)
+                fa = force * (nx if ax == 0 else ny) + fb * bow_dir[s, ax]
                 vs = qd * (incoming[ax, 0] + incoming[ax, 1] + fa / zz)
                 r1[j, p % size] = vs - incoming[ax, 1]
                 n2[j, p % size] = vs - incoming[ax, 0]

@@ -1,4 +1,4 @@
-# Algorithms (stages 0 to 3 and room reverb, sixth version)
+# Algorithms (stages 0 to 4 and room reverb, seventh version)
 
 SI units, float64. Wave convention at a termination: `v = a + b`, `F = Z0 (a - b)`,
 `a` arriving, `b` leaving.
@@ -99,6 +99,50 @@ damping values are assumed.
 
 A damper is a resistance at the contact point.
 
+## Bow
+
+`exciters/bow.py`, solved in `dsp/string_kernel.py` at each sample.
+
+- **Friction.** The string sticks to the hair while the force this takes is below
+  `mu(T) N`; otherwise it slips and the force is `mu(T) N` against the slip. `T` is the
+  temperature of the rosin at the contact: friction work heats it, the string and fresh
+  rosin cool it. So friction depends on what happened just before, not on speed alone.
+  `mu(T)` is deduced from the friction measured in steady sliding,
+  `0.4 exp(-v/0.01) + 0.45 exp(-v/0.1) + 0.35` (Smith and Woodhouse). In the comparison
+  published by Galluzzo, Woodhouse and Mansour, this kind of model came closest to
+  measured strings, ahead of friction that depends on speed.
+- **Our reduction.** One heat balance with a mean flux, instead of the published
+  conduction calculation. Contact radius (250 um at 1 N) and rosin layer (1 um) are
+  published; heat capacity and conductivity of rosin are assumed.
+- **Solution.** The temperature used is that of the sample before, so each sample has one
+  explicit solution: no iteration and no ambiguous case. The force never drives the slip.
+- **Torsion.** The bow also twists the string. Each bowed string has two more delay lines,
+  with a one-pole loss at the nut. Speed and impedance ratios (5.2 and 3.3) are those of
+  a measured cello D string, except for the violin E, computed as a solid steel wire.
+- **Hair.** A resistance of 10 N s/m on each side of the contact. Friction varies by 3 %
+  (standard deviation) every 0.2 mm along the hair: assumed, it gives the bow noise.
+- **Gestures.** A `BowStroke` is a list of (time, speed, force) points; the sign of the speed is the
+  direction. A `PitchCurve` moves the finger: vibrato, slurs and slides change the delay
+  while the string keeps vibrating, from 200 cents below to 1500 above the prepared note.
+
+Bowed notes go flat when the bow is heavy, as real ones do. `render_bowed_violin.py`
+corrects the finger as a player does by ear: it plays the phrase once, measures each note, then
+plays it again.
+
+Steady regimes, bow speed 0.25 m/s, first finger, rigid support, 96 kHz (pitch in cents):
+
+| String, distance to bridge | Regular Helmholtz motion | Just above |
+|---|---|---|
+| G, 6 % of the length | 0.8 to 1.3 N (0 to -5 cents) | 2 N: -17 cents, then rough |
+| G, 13 % | 0.2 to 0.5 N (0 to -6 cents) | 0.8 N: -29 cents, then rough |
+| A, 6 % | 0.3 to 2 N (-2 to -14 cents) | 3.2 N: rough |
+| A, 13 % | 0.03 to 0.8 N (0 to -31 cents) | 1.3 N: rough |
+
+Below these forces the string slips several times per period; far above, it does not
+sound at all. Players use about 0.5 to 2 N at 0.2 to 0.4 m/s (Askenfelt). The model's range
+is at the low end, so the demo uses 0.2 to 0.8 N. Single notes on the violin body settle in about 15 to
+90 ms at these forces.
+
 ## Bridge and body
 
 Each string has two force/velocity ports (normal and in-plane). All ports and body
@@ -110,7 +154,7 @@ Modes come from an orthotropic plate formula plus one hand-entered air mode. No
 impulse response is used. Radiated pressure is a fixed weighted sum of modal
 accelerations. The body is a plausible guitar-like set, not a measured guitar.
 
-## Violin (pizzicato only)
+## Violin
 
 Strings: masses and diameters are mid-range values measured by Pickering; stiffness and
 losses are fitted to the partials and bandwidths of one measured set (Jansson, tables 4.7
@@ -165,7 +209,7 @@ These checks compare the reverb with its own room model, not with recordings of 
 
 ## Measured results
 
-425 tests pass. Linux container, 4 cores.
+439 tests pass. Linux container, 4 cores.
 
 | Check | Result |
 |---|---|
@@ -182,19 +226,24 @@ These checks compare the reverb with its own room model, not with recordings of 
 | Loss filter gain; loop gain at rest; bridge scattering norm | <= 1 at all tested frequencies |
 | Block sizes 1, 37, 512, 4096 | bit-identical output |
 | Cost: 6 strings, 86 modes, 48 kHz, one core | 0.09 to 0.12 s per second of sound |
+| Cost: violin, 4 strings bowed at once, one core | 0.12 s per second of sound at 48 kHz, 0.27 at 96 kHz |
 
 Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E4 at
 2.5 N, 0.8; wound steel E2 at 2.5 N, 12 and at 6 N, 74; bass E1 at 6 N, 11.
 
 ## Known limits
 
-- Longitudinal and torsional waves, fret contact and slides are not implemented.
-  Changing note means preparing a new string.
+- Longitudinal waves and fret contact are not implemented. A `PitchCurve` keeps the
+  stiffness and loss filters of the prepared string: partials of plucked notes far above it are stretched too much. Prepare a new string for those.
 - Tension variation has no ripple at twice the string frequency, so no force on the
   bridge from it, no phantom partials, no coupling between the two axes. With a moving
   delay, stability is tested, not proven.
 - While the string is held, the stretch is estimated from the bridge side only and is
   too large. It becomes right one round trip after release.
+- Bow: the hair touches the string at one point, whole width and tilt are not modelled; the bowing
+  point is fixed during a render; the stick does not bend or bounce, and the force is the
+  one asked for. Bowing and plucking one string at the same time is not possible: the pluck wins.
+- Bow: compute at 96 kHz. At 48 kHz it is stable but the timing of each slip is coarser.
 - Winding noise (fingers scraping) and wear are not modelled.
 - Individual partials of real wound strings also scatter around the smooth law. Published
   causes are bridge and nut compliance, body resonances and uneven or stopped-short
@@ -210,6 +259,12 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 
 ## Sources
 
+- J. H. Smith, J. Woodhouse, [Modelling the friction of rosin](https://www.ioa.org.uk/system/files/proceedings/jh_smith_j_woodhouse_modelling_the_friction_of_rosin.pdf): steady-sliding friction, thermal model.
+- P. Galluzzo, J. Woodhouse, H. Mansour, [Assessing friction laws for simulating bowed-string motion](https://api.repository.cam.ac.uk/server/api/core/bitstreams/d7446362-cc0c-4385-9030-9c1e745e5458/content): comparison of friction models, contact radius and layer, torsion data.
+- H. Mansour, J. Woodhouse, G. Scavone, [Enhanced wave-based modelling of musical strings, Part 2](https://core.ac.uk/download/83938783.pdf), 2016: bow hair, torsion, effect of each on the playable range.
+- S. Serafin et al., [Torsion waves and friction characteristics](https://ccrma.stanford.edu/~serafin/SerafinEtAl.pdf), 1999: torsional speed ratio and Q.
+- A. Askenfelt, [Measurement of the bowing parameters in violin playing](https://scispace.com/pdf/measurement-of-the-bowing-parameters-in-violin-playing-57d39anzgo.pdf): force, speed and distance used by players.
+- K. Guettler, [paper on bowed attacks](https://viennatalk.mdw.ac.at/papers/Pap_01_20_Guettler.pdf): accepted durations of attack noise, 50 to 90 ms.
 - E. Jansson, [Acoustics for Violin and Guitar Makers, chapter 4](https://www.speech.kth.se/music/acviguit4/part4.pdf), KTH: violin string masses, partial frequencies and bandwidths.
 - G. Bissinger, [Structural acoustics of good and bad violins](http://strad3d.org/files/bissinger/JASA%202008%20Struct%20Acoust%20good%20bad%20violins.pdf), JASA, 2008: signature modes, damping trend.
 - J. Woodhouse, [On the "bridge hill" of the violin](https://archive.violinbridges.co.uk/wp-content/uploads/2015/06/Bridgehill.pdf), 2004: plate and bridge dimensions.
