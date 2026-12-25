@@ -223,6 +223,11 @@ first with its body modes moved by 1.5 %. The four parts share one tempo map; ea
 15 ms early or late. The balance between instruments is set by hand. The hall is the chamber hall of the
 room reverb, heard from about 2.5 m, where the direct sound is slightly louder than the room.
 
+Tuning: each player renders the part, measures every note over its period (vibrato included), retunes
+those off by more than 3 cents, and repeats; the best take is kept. The low viola strings need a
+faster bow closer to the bridge (0.50 m/s, 36 mm) to settle on short notes. No note of the four parts is then more
+than 8 cents from equal temperament, 7 for the viola. The bow has no limited length in this model.
+
 ## Radiation of the violin, viola and cello bodies
 
 The radiation areas do not act on the strings: they only set how loud each mode is heard. They are

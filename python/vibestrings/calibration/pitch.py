@@ -43,3 +43,25 @@ def decay_rate(x, fs, freq, start, stop, width=0.15):
         t = np.arange(i, i + n) / fs
         level.append(np.log(abs(np.dot(x[i:i + n] * win, np.exp(-2j * np.pi * freq * t)))))
     return -np.polyfit(times, level, 1)[0]
+
+
+def period_cents(x, fs, target, span=60, periods=12):
+    """Offset in cents of a periodic sound from `target`, and how periodic it is (0 to 1).
+
+    Normalised autocorrelation, averaged over several periods. For bowed notes, even short
+    ones or with a weak fundamental; with vibrato, it gives about the mean pitch.
+    """
+    count, size = len(x), 1 << int(np.ceil(np.log2(2 * len(x))))
+    power = np.abs(np.fft.rfft(x, size)) ** 2
+    r = 4 * np.fft.irfft(power, 4 * size)                  # four points per sample
+    energy = np.concatenate([[0.0], np.cumsum(x * x)])
+    c = np.arange(-span, span + 1.0)
+    most = max(1, min(periods, int(0.35 * count * target / fs)))
+    lag = np.arange(1, most + 1)[:, None] * fs / (target * 2 ** (c / 1200))
+    whole = lag.astype(int)
+    if whole.max() + 2 >= count:
+        raise ValueError("sound shorter than one period")
+    overlap = np.sqrt(energy[count - whole] * (energy[count] - energy[whole])) + 1e-30
+    score = np.mean(np.interp(lag * 4, np.arange(4 * count), r[:4 * count]) / overlap, axis=0)
+    best = int(np.argmax(score))
+    return float(c[best]), float(score[best])

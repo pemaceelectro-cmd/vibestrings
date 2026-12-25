@@ -27,8 +27,14 @@ VIOLA = Player(
     strings=tuple(replace(STR[k], eta_friction=3 * STR[k].eta_friction)
                   for k in ("viola_c3", "viola_g3", "viola_d4", "viola_a4")),
     open=(48, 55, 62, 69), body=viola_like_body(4), force=(0.60, 0.52, 0.50, 0.36),
-    distance=(0.050, 0.042, 0.036, 0.035), speed=0.36, attack=0.03, high_relief=0.8, lift=0.0,
-    vibrato_cents=13.0, vibrato_rate=5.5, ear_partial=0, rehearsals=2)
+    distance=(0.036, 0.036, 0.035, 0.034), speed=0.50, attack=0.03, high_relief=0.8, lift=0.0,
+    vibrato_cents=13.0, vibrato_rate=5.5, ear_partial=0, rehearsals=4)
+
+
+# In the quartet everyone tunes the whole note by ear, vibrato included.
+VIOLIN, CELLO = (replace(p, ear_partial=0, rehearsals=3) for p in (VIOLIN, CELLO))
+# Short notes speak sooner and settle on their pitch with a faster, lighter bow.
+SECOND = replace(VIOLIN, speed=0.32, force=tuple(0.8 * f for f in VIOLIN.force))
 
 
 def sister(player, ratio):
@@ -129,9 +135,9 @@ def read_part(text, name, seed):
 # The gains set the balance: radiation is calibrated inside each instrument, not between them.
 PARTS = (       # name, player, score, seat (x, y in metres from the middle of the stage), gain in dB
     ("violin 1", VIOLIN, VIOLIN_1, (-1.3, 0.5), 0.0),
-    ("violin 2", sister(VIOLIN, 0.985), VIOLIN_2, (-0.6, -0.3), -1.0),
-    ("viola", VIOLA, VIOLA_PART, (0.6, -0.3), -2.5),
-    ("cello", replace(CELLO, ear_partial=0), CELLO_PART, (1.3, 0.5), -7.5),
+    ("violin 2", sister(SECOND, 0.985), VIOLIN_2, (-0.6, -0.3), -2.0),
+    ("viola", VIOLA, VIOLA_PART, (0.6, -0.3), -5.0),
+    ("cello", CELLO, CELLO_PART, (1.3, 0.5), -7.5),
 )
 
 

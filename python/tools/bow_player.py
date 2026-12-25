@@ -11,7 +11,7 @@ import soundfile as sf
 from render_samples import fade_end
 from scipy.signal import resample_poly
 
-from vibestrings.calibration.pitch import cents, partial_frequency
+from vibestrings.calibration.pitch import cents, partial_frequency, period_cents
 from vibestrings.exciters.bow import Bow, BowStroke
 from vibestrings.exciters.finger import PitchCurve
 from vibestrings.instruments.simulator import PreparedStrings, StringSimulator
@@ -44,7 +44,7 @@ class Player:
     vibrato_cents: float
     vibrato_rate: float      # Hz
     ear_partial: int = 1     # partial listened to for the pitch; low ones can be weak.
-                             # 0: the strongest of the first six, note by note
+                             # 0: the period of each note, with its vibrato
     high_relief: float = 0.5 # bow force falls as (length of the stopped string)^this
     lift: float = 0.8        # share of the speed when the bow leaves for another string
     rehearsals: int = 1      # times the phrase is played to correct the finger
@@ -128,6 +128,8 @@ class Player:
         Bow force flattens a note, by an amount that depends on string and pitch. The phrase
         is played without vibrato and the pitch of each note is measured.
         """
+        if self.ear_partial == 0:
+            return self.practise(notes, beat, seed, **kw)
         plain = [replace(n, vibrato=0.0) for n in notes]
         total = np.zeros(len(notes))
         for _ in range(self.rehearsals):
@@ -135,6 +137,21 @@ class Player:
             total = total + self._errors(notes, beat, self.play(events, end + 0.2, **kw))
             total = np.clip(total, -35, 35)
         return total
+
+    def practise(self, notes, beat, seed, good=3.0, **kw):
+        """Play the phrase as it is, retune the notes off by more than `good` cents, repeat.
+
+        A bowed string is chaotic, so a correction can also move the notes after it. The
+        same gestures give the same sound: the best take is kept and can be played again.
+        """
+        total, best, kept = np.zeros(len(notes)), np.inf, None
+        for take in range(self.rehearsals + 1):
+            events, end = self.bow_phrase(notes, beat, seed, total)
+            off = self._errors(notes, beat, self.play(events, end + 0.2, **kw))
+            if np.mean(off**2) < best:
+                best, kept = np.mean(off**2), total
+            total = np.clip(total + np.where(np.abs(off) > good, off, 0.0), -35, 35)
+        return kept
 
     def _errors(self, notes, beat, x):
         out, t = [], 0.05
@@ -145,15 +162,17 @@ class Player:
                 t += n.beats * beat
                 continue
             part = x[int((t + 0.35 * length) * FS_OUT):int((t + 0.95 * length) * FS_OUT)]
-            f0 = 440 * 2 ** ((n.pitch - 69) / 12)
-            partial = self.ear_partial or strongest_partial(part, f0)
-            target = partial * 440 * 2 ** ((n.pitch - 69) / 12)
+            target = max(1, self.ear_partial) * 440 * 2 ** ((n.pitch - 69) / 12)
             off = 0.0
-            if length > 0.08:
+            if self.ear_partial == 0:
+                off = -period_cents(part, FS_OUT, target)[0]
+            elif length > 0.08:
                 measured = partial_frequency(part, FS_OUT, target)
                 off = float(np.clip(-cents(measured, target), -35, 35))
             out.append(off if n.pitch != self.open[self.choose_string(n)] else 0.0)
             t += n.beats * beat
+        if self.ear_partial == 0:
+            return np.array(out)
         # Single short notes scatter: use the median of the notes at the same pitch.
         pitches = np.array([-1 if n.pitch is None else n.pitch for n in notes])
         return np.array([np.median(np.asarray(out)[pitches == n.pitch]) if n.beats * beat < 0.3
@@ -169,15 +188,6 @@ class Player:
     def phrase(self, notes, beat, ring=0.9, seed=0, **kw):
         events, end = self.bow_phrase(notes, beat, seed, self.listen(notes, beat, seed, **kw))
         return self.play(events, end + ring, **kw)
-
-
-def strongest_partial(x, f0, count=6):
-    """Number of the loudest harmonic of a bowed note, which is periodic."""
-    size = 1 << 17
-    spectrum = np.abs(np.fft.rfft(x * np.hanning(len(x)), size))
-    peaks = [spectrum[int(k * f0 * 0.98 * size / FS_OUT):int(k * f0 * 1.02 * size / FS_OUT) + 2].max()
-             for k in range(1, count + 1)]
-    return 1 + int(np.argmax(peaks))
 
 
 def run(job):

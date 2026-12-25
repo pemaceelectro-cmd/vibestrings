@@ -5,7 +5,7 @@ import sys
 import numpy as np
 import pytest
 
-from vibestrings.calibration.pitch import cents, partial_frequency
+from vibestrings.calibration.pitch import cents, partial_frequency, period_cents
 from vibestrings.exciters.bow import BowStroke
 from vibestrings.exciters.finger import PitchCurve
 from vibestrings.instruments.simulator import PreparedStrings, StringSimulator
@@ -54,3 +54,13 @@ def test_quartet_parts_have_the_same_length():
             if n.pitch is not None:
                 assert 0 <= n.pitch - player.open[player.choose_string(n)] <= 9
     assert max(lengths) - min(lengths) < 0.04
+
+
+def test_period_cents_reads_short_notes_with_a_weak_fundamental():
+    fs, target = 48000, 146.83
+    t = np.arange(int(0.2 * fs)) / fs
+    f = target * 2 ** (9 / 1200)
+    x = sum(a * np.sin(2 * np.pi * k * f * t + k) for k, a in ((1, 0.05), (2, 0.4), (3, 1.0), (5, 0.3)))
+    x += 0.05 * np.random.default_rng(1).normal(size=len(t))
+    offset, periodic = period_cents(x, fs, target)
+    assert abs(offset - 9) <= 1 and periodic > 0.95
