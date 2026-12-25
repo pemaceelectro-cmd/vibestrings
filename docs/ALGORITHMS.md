@@ -416,3 +416,24 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - J. Pakarinen, [Spatially Distributed Computational Modeling of a Nonlinear Vibrating String](https://core.ac.uk/download/80700836.pdf), 2004, and J. O. Smith, [Tension Modulation](https://ccrma.stanford.edu/%7Ejos/pasp/Tension_Modulation.html): elongation from waves, delay variation.
 - D. Chadefaux, J.-L. Le Carrou, B. Fabre, [Experimentally based description of harp plucking](https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A5_Chadefaux_HarpPluckingDescription.pdf), 2012, and its [modelling companion](https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A6_Chadefaux_HarpPluckingModeling.pdf): sticking and slipping phases, durations.
 - VibeReverb 1.6.0, `docs/ARCHITECTURE.md` and `docs/REFERENCES.md` of its repository: origin of the room reverb, with its own sources (Allen and Berry 1979, Jot and Chaigne 1991, Schroeder 1962, Moorer 1979, Schlecht and Habets 2015, Valimaki and Liski 2017).
+
+## MIDI files
+
+`play_midi.py` bows a MIDI file on the violin, viola, cello or double bass; `pluck_midi.py` plucks it on
+a classical guitar or on one of those four instruments. One file is one instrument: `--voices` selects
+tracks and `--transpose` moves the notes. A MIDI file has no fingering and no bowing, so
+`midi_score.py` chooses the strings with costs set by hand (low position, span of the hand, changes of
+string, strings that still sound), and `play_midi.py` changes bow on each quarter note. This is not a model of a
+musician. A chord that needs two notes on one string, or a note out of range, stops the program with the
+name of the notes and the bar.
+
+- Bow: two strings at most under the hair. In chords of three or four notes the low strings come first,
+  for 0.20 to 0.25 s. Each part is played up to four times to correct the finger, as in the quartet.
+- Plucked strings: each note is a run of the whole instrument with the held notes stopped and the others
+  free, and the runs are added. Two notes that sound together are therefore not coupled in tension.
+- Tuning of four bars with chords: 1 to 2 cents rms (violin, viola, cello). On the double bass, played
+  alone in a single line, 6 cents rms, median 1; the worst is a note of 0.15 s, 36 cents off.
+  Single plucked notes over the whole range are within 6 cents, except at body resonances: up to 12 on the
+  double bass, 9 on the viola and guitar, 8 on the cello.
+- Limits: 12 semitones above the open string on the highest string, 9 on the others (12 on the guitar);
+  no slur, tempo rubato or dynamics beyond the velocities and tempo changes of the file, besides small default ones.
