@@ -26,9 +26,9 @@ from vibestrings.resonators.modal_body import viola_like_body
 VIOLA = Player(
     strings=tuple(replace(STR[k], eta_friction=3 * STR[k].eta_friction)
                   for k in ("viola_c3", "viola_g3", "viola_d4", "viola_a4")),
-    open=(48, 55, 62, 69), body=viola_like_body(4), force=(0.60, 0.52, 0.50, 0.36),
-    distance=(0.036, 0.036, 0.035, 0.034), speed=0.50, attack=0.03, high_relief=0.8, lift=0.0,
-    vibrato_cents=13.0, vibrato_rate=5.5, ear_partial=0, rehearsals=4)
+    open=(48, 55, 62, 69), body=viola_like_body(4), force=(1.30, 0.68, 0.54, 0.54),
+    distance=(0.058, 0.048, 0.041, 0.035), speed=0.30, attack=0.03, high_relief=0.8, lift=0.0,
+    vibrato_cents=13.0, vibrato_rate=5.5, ear_partial=0, rehearsals=6)
 
 
 # In the quartet everyone tunes the whole note by ear, vibrato included.

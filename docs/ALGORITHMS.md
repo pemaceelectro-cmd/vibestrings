@@ -215,8 +215,9 @@ speak slowly: 50 to 200 ms, against 20 to 60 ms on the A string, so fast notes u
 
 Strings: masses from tensions of 49 to 77 N at 370 mm, inside published ranges. Diameters, stiffness
 and losses are assumed, close to those of the violin and cello strings. `viola_like_body` is the violin
-body enlarged 1.155 times, with resonances entered at 230, 315, 355 and 440 Hz: published main air and
-wood resonances are near 230, 350 and 440 Hz, the one at 315 Hz is assumed.
+body enlarged 1.155 times, with resonances entered at 221, 288, 346, 418, 483 and 725 Hz. They are
+fitted to the peaks in the levels of recorded viola notes (one instrument); published main air and wood
+resonances are near 230, 350 and 440 Hz.
 
 `render_quartet.py` plays an original piece for two violins, viola and cello. The second violin is the
 first with its body modes moved by 1.5 %. The four parts share one tempo map; each note may be up to
@@ -224,9 +225,12 @@ first with its body modes moved by 1.5 %. The four parts share one tempo map; ea
 room reverb, heard from about 2.5 m, where the direct sound is slightly louder than the room.
 
 Tuning: each player renders the part, measures every note over its period (vibrato included), retunes
-those off by more than 3 cents, and repeats; the best take is kept. The low viola strings need a
-faster bow closer to the bridge (0.50 m/s, 36 mm) to settle on short notes. No note of the four parts is then more
-than 8 cents from equal temperament, 7 for the viola. The bow has no limited length in this model.
+those off by more than 3 cents, and repeats; the best take is kept. A faster and
+lighter viola bow closer to the bridge (0.50 m/s, 36 mm) keeps every note within 7 cents, but
+it slips more than once per period on many notes: the fundamental is lost and the note sounds the
+octave. The viola therefore bows at 0.30 m/s, 35 to 58 mm from the bridge. Its notes are 3 cents (standard
+deviation) from equal temperament; the worst are 11 cents off on short notes of the C string, and one held D4
+is measured between 0 and 16. The notes of the other three parts are within 8 cents. The bow has no limited length in this model.
 
 ## Radiation of the violin, viola and cello bodies
 
@@ -244,7 +248,7 @@ Mean share of the energy of a note in each band, in dB, same pitches, real notes
 | Cello, model | -6 | -4 | -9 | -12 | -15 | -20 | -30 | -43 |
 | Cello, before | -9 | -5 | -9 | -6 | -9 | -28 | -37 | -51 |
 | Viola, real | -16 | -5 | -4 | -11 | -11 | -12 | -17 | -36 |
-| Viola, model | -18 | -5 | -4 | -9 | -10 | -13 | -26 | -45 |
+| Viola, model | -15 | -4 | -5 | -12 | -12 | -11 | -26 | -39 |
 
 - The air mode radiates against the body modes, so the response has no hole between them and falls
   below the air mode.
