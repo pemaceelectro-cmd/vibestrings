@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "type": "string",
+  "id": "contrabass_d2",
+  "name": "Double bass D2",
+  "description": "",
+  "provenance": "Mass from a tension of 290 N at 1.05 m, inside published ranges for steel orchestra strings (57 to 84 lb). Diameter, bending and axial stiffness, and losses are assumed, close to those of measured cello strings; torsional Q of a steel cello string",
+  "parameters": {
+    "material": "wound steel",
+    "length_m": 1.05,
+    "diameter_m": 0.00165,
+    "linear_density_kg_per_m": 0.0122,
+    "bending_stiffness_n_m2": 0.001296,
+    "f0_hz": 73.41619197935188,
+    "eta_friction": 0.0002,
+    "eta_bending": 0.12,
+    "axial_stiffness_n": 42000.0,
+    "torsion_q": 34.0
+  }
+}

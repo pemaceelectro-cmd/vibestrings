@@ -14,6 +14,7 @@ from scipy.signal import resample_poly
 from vibestrings.calibration.pitch import cents, partial_frequency, period_cents
 from vibestrings.exciters.bow import Bow, BowStroke
 from vibestrings.exciters.finger import PitchCurve
+from vibestrings.exciters.pluck import Damp
 from vibestrings.instruments.simulator import PreparedStrings, StringSimulator
 from vibestrings.resonators.modal_body import ModalBody
 
@@ -48,6 +49,8 @@ class Player:
     high_relief: float = 0.5 # bow force falls as (length of the stopped string)^this
     lift: float = 0.8        # share of the speed when the bow leaves for another string
     rehearsals: int = 1      # times the phrase is played to correct the finger
+    damping: float = 0.0     # N s/m, hand laid on a string when the bow has left it for
+                             # another one; 0 lets it ring
 
     def choose_string(self, note):
         if note.string is not None:
@@ -82,6 +85,8 @@ class Player:
             semitones = n.pitch - self.open[s]
             if s != last:
                 close(self.lift)
+                if self.damping and last is not None:
+                    events.append(Damp(t + 0.03, last, self.damping))
             if not n.slur:
                 direction = -direction
             speed = self.speed * n.level**0.7 * direction

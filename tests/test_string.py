@@ -88,7 +88,8 @@ def test_t03_partials_follow_stiff_string_law(name):
 
 @pytest.mark.parametrize("fret", [1, 5, 7, 12, 19])
 @pytest.mark.parametrize("name", [n for n in sorted(LOAD) if "wire" not in n and "gut" not in n
-                                  and "cello" not in n and "viol" not in n])
+                                  and "cello" not in n and "viol" not in n
+                                  and "contrabass" not in n])
 def test_t03_partials_of_fretted_notes(name, fret):
     string = LOAD[name]
     _check_partials(string.stopped(string.f0 * 2 ** (fret / 12), "fret"), 4)
@@ -97,7 +98,8 @@ def test_t03_partials_of_fretted_notes(name, fret):
 @pytest.mark.parametrize("semitone", [2, 7, 12])
 @pytest.mark.parametrize("name", ["cello_a3", "cello_c2", "violin_g3", "violin_d4",
                                   "violin_a4", "violin_e5", "viola_c3", "viola_g3", "viola_d4",
-                                  "viola_a4"])
+                                  "viola_a4", "contrabass_e1", "contrabass_a1", "contrabass_d2",
+                                  "contrabass_g2"])
 def test_t03_partials_of_finger_stopped_notes(name, semitone):
     string = LOAD[name]
     # Upper partials of the short violin and viola strings die too fast to be measured.

@@ -188,6 +188,21 @@ CELLO = BowedBody(
     radiation_trim=((320, 1), (600, -7), (1000, -7), (1600, -1), (2300, 13), (3200, 5),
                     (5000, 10)))
 
+CONTRABASS = BowedBody(         # a 3/4 bass, 1.05 m strings
+    length=1.12, width=0.56, feet=((0.42, 0.223), (0.42, 0.337)),
+    string_height=0.155, string_span=0.085, bridge_hill=1000.0,
+    signature=((72.0, 16.0, 2.0, 0.55, 0.10, -1.120),      # A0, breathing
+               (101.0, 12.0, 2.0, 0.50, 0.10, -0.660),
+               (113.5, 15.0, 1.2, 0.85, 0.00, 0.325),      # T1, top plate and body
+               (141.5, 12.0, 1.8, 0.50, 0.10, 0.255),
+               (192.0, 11.5, 1.8, 0.55, -0.10, -0.200),
+               (238.5, 31.0, 1.5, 0.60, -0.10, 0.155)),
+    plates=((6.5e-3, *SPRUCE, True), (6.5e-3, *MAPLE, False)),
+    plate_from=270.0, damping_from=140.0,
+    radiation_trim=((270, 7), (340, 9), (430, 9), (540, -5), (660, -9), (820, -3), (1000, -6),
+                    (1180, 11), (1400, 13), (1700, 4), (2200, -6), (2900, -3), (3800, -4),
+                    (5000, -2)))
+
 
 def violin_like_body(string_count=4, max_freq=9000.0):
     """Published: signature frequencies (Bissinger 2008 averages), plate and bridge
@@ -212,6 +227,14 @@ def cello_like_body(string_count=4, max_freq=6000.0):
     dimensions, participations and damping are assumed; radiation is set on recordings.
     """
     return _bowed_body(CELLO, string_count, max_freq)
+
+
+def contrabass_like_body(string_count=4, max_freq=5000.0):
+    """Published: air mode near 65 Hz, top plate near 110 Hz, modes near 145 and 240 Hz
+    (Askenfelt 1982; Brown 2004). Frequencies are then set on recorded notes, as the radiation
+    is. Masses, plate dimensions, participations, bridge resonance and damping are assumed.
+    """
+    return _bowed_body(CONTRABASS, string_count, max_freq)
 
 
 def _bowed_body(spec, string_count, max_freq):

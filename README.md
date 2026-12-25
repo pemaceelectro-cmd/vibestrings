@@ -3,8 +3,8 @@
 Physical string synthesis in Python/Numba. This revision covers stage 0 (algorithm
 choice), stage 1 (string, tension variation, wound strings, fretted and
 finger-stopped notes) and first versions of stage 2 (nonlinear pluck) and stage 3 (bridge and modal body), plus a room
-reverb reduced from VibeReverb. A first bow (stage 4) plays the violin, viola and
-cello strings. There is no hammer, MIDI or GUI yet.
+reverb reduced from VibeReverb. A first bow (stage 4) plays violin, viola,
+cello and double bass strings. There is no hammer, MIDI or GUI yet.
 
     python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
     pip install -e "python[dev]"
@@ -14,6 +14,7 @@ cello strings. There is no hammer, MIDI or GUI yet.
     python python/tools/render_violin.py violin.wav   # violin pizzicato, dry
     python python/tools/render_bowed_violin.py bowed  # bowed violin, dry
     python python/tools/render_bowed_cello.py cello.wav  # bowed and plucked cello, dry
+    python python/tools/render_bowed_contrabass.py bass.wav  # bowed and plucked double bass, dry
     python python/tools/render_quartet.py quartet.wav  # string quartet in a small hall
 
 Tested only on Linux, Python 3.13, NumPy/Numba 0.68, SciPy 1.18.
