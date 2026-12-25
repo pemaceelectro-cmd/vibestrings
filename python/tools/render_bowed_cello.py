@@ -20,10 +20,10 @@ from vibestrings.resonators.modal_body import cello_like_body
 CELLO = tuple(replace(STR[k], eta_friction=3 * STR[k].eta_friction)
               for k in ("cello_c2", "cello_g2", "cello_d3", "cello_a3"))
 PLAYER = Player(strings=CELLO, open=(36, 43, 50, 57), body=cello_like_body(4),
-                force=(1.15, 0.95, 0.80, 0.65), distance=0.070, speed=0.24, attack=0.04,
-                vibrato_cents=14.0, vibrato_rate=5.2, ear_partial=3, rehearsals=2)
-# Short notes speak sooner with a faster, lighter bow.
-LIGHT = replace(PLAYER, speed=0.32, attack=0.03, force=tuple(0.75 * f for f in PLAYER.force))
+                force=(0.90, 0.85, 0.65, 0.60), distance=(0.115, 0.115, 0.100, 0.085),
+                speed=0.19, attack=0.04,
+                vibrato_cents=14.0, vibrato_rate=5.2, ear_partial=0, rehearsals=4,
+                lift=0.0, damping=1.5)
 C, G, D, A = range(4)
 
 
@@ -47,7 +47,7 @@ def separate_bows():
     notes = [n(p, 1.0 if i == 0 else 0.5, 1.2 if i == 0 else 0.95, vibrato=0.0) for bar in bars
              for i, p in enumerate(bar)]
     ending = [n(57, 0.5, 1.1, string=D), n(53, 0.5, 1.0), n(50, 3, 1.2, string=G)]
-    return LIGHT.phrase(notes + ending, 0.58, ring=1.2, seed=12)
+    return PLAYER.phrase(notes + ending, 0.58, ring=1.2, seed=12)
 
 
 def double_stops():

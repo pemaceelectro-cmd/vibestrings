@@ -32,7 +32,8 @@ VIOLA = Player(
 
 
 # In the quartet everyone tunes the whole note by ear, vibrato included.
-VIOLIN, CELLO = (replace(p, ear_partial=0, rehearsals=3) for p in (VIOLIN, CELLO))
+VIOLIN = replace(VIOLIN, ear_partial=0, rehearsals=3)
+CELLO = replace(CELLO, rehearsals=3)
 # Short notes speak sooner and settle on their pitch with a faster, lighter bow.
 SECOND = replace(VIOLIN, speed=0.32, force=tuple(0.8 * f for f in VIOLIN.force))
 
@@ -137,7 +138,7 @@ PARTS = (       # name, player, score, seat (x, y in metres from the middle of t
     ("violin 1", VIOLIN, VIOLIN_1, (-1.3, 0.5), 0.0),
     ("violin 2", sister(SECOND, 0.985), VIOLIN_2, (-0.6, -0.3), -2.0),
     ("viola", VIOLA, VIOLA_PART, (0.6, -0.3), -5.0),
-    ("cello", CELLO, CELLO_PART, (1.3, 0.5), -7.5),
+    ("cello", CELLO, CELLO_PART, (1.3, 0.5), -3.0),
 )
 
 
