@@ -6,7 +6,8 @@ import pytest
 
 from vibestrings.exciters.pluck import Pluck
 from vibestrings.instruments.simulator import PreparedStrings, StringSimulator
-from vibestrings.resonators.modal_body import cello_like_body, radiated, violin_like_body
+from vibestrings.resonators.modal_body import (cello_like_body, radiated, viola_like_body,
+                                                violin_like_body)
 from test_cello import CELLO
 
 FS = 48000
@@ -31,7 +32,8 @@ def test_cello_keeps_its_bass_and_its_treble():
     assert band(body, 1700, 3000) > band(body, 600, 1400) - 12
 
 
-@pytest.mark.parametrize("make,low", [(violin_like_body, 196), (cello_like_body, 80)])
+@pytest.mark.parametrize("make,low", [(violin_like_body, 196), (viola_like_body, 131),
+                                      (cello_like_body, 80)])
 def test_few_deep_holes(make, low):
     """Under 5 % of the range lies 15 dB below the upper quartile of the octave around it."""
     f = np.geomspace(low, 4000, 4000)

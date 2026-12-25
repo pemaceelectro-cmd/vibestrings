@@ -170,7 +170,7 @@ by the trapezoidal rule with exact pole placement.
 
 Modes come from an orthotropic plate formula plus one hand-entered air mode. No
 impulse response is used. Radiated pressure is a fixed weighted sum of modal
-accelerations and, for the violin and cello plates, velocities: the parts of a plate are at
+accelerations and, for the violin, viola and cello plates, velocities: the parts of a plate are at
 different distances from the listener, so part of its sound comes a quarter period late. The body is a plausible guitar-like set, not a measured guitar.
 
 ## Violin
@@ -211,10 +211,22 @@ of level variation near 4 Hz.
 table of cellists' bow forces was found, so these come from trials on the model. The low strings
 speak slowly: 50 to 200 ms, against 20 to 60 ms on the A string, so fast notes use a faster, lighter bow.
 
-## Radiation of the violin and cello bodies
+## Viola
+
+Strings: masses from tensions of 49 to 77 N at 370 mm, inside published ranges. Diameters, stiffness
+and losses are assumed, close to those of the violin and cello strings. `viola_like_body` is the violin
+body enlarged 1.155 times, with resonances entered at 230, 315, 355 and 440 Hz: published main air and
+wood resonances are near 230, 350 and 440 Hz, the one at 315 Hz is assumed.
+
+`render_quartet.py` plays an original piece for two violins, viola and cello. The second violin is the
+first with its body modes moved by 1.5 %. The four parts share one tempo map; each note may be up to
+15 ms early or late. The balance between instruments is set by hand. The hall is the chamber hall of the
+room reverb, heard from about 2.5 m, where the direct sound is slightly louder than the room.
+
+## Radiation of the violin, viola and cello bodies
 
 The radiation areas do not act on the strings: they only set how loud each mode is heard. They are
-set so that bowed notes have the balance of real ones, taken from the 575 recorded notes of violin
+set so that bowed notes have the balance of real ones, taken from recorded notes of violin, viola
 and cello in TinySOL (ordinary bowing, three dynamics; only levels were measured, no sound is used).
 Mean share of the energy of a note in each band, in dB, same pitches, real notes at mf:
 
@@ -226,6 +238,8 @@ Mean share of the energy of a note in each band, in dB, same pitches, real notes
 | Cello, real | -6 | -4 | -9 | -16 | -15 | -17 | -32 | -40 |
 | Cello, model | -6 | -4 | -9 | -12 | -15 | -20 | -30 | -43 |
 | Cello, before | -9 | -5 | -9 | -6 | -9 | -28 | -37 | -51 |
+| Viola, real | -16 | -5 | -4 | -11 | -11 | -12 | -17 | -36 |
+| Viola, model | -18 | -5 | -4 | -9 | -10 | -13 | -26 | -45 |
 
 - The air mode radiates against the body modes, so the response has no hole between them and falls
   below the air mode.
@@ -339,6 +353,8 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - A. Askenfelt, [Measurement of the bowing parameters in violin playing](https://scispace.com/pdf/measurement-of-the-bowing-parameters-in-violin-playing-57d39anzgo.pdf): force, speed and distance used by players.
 - K. Guettler, [paper on bowed attacks](https://viennatalk.mdw.ac.at/papers/Pap_01_20_Guettler.pdf): accepted durations of attack noise, 50 to 90 ms.
 - C. E. Cella et al., [TinySOL](https://zenodo.org/records/3685367), CC BY 4.0: recorded notes used to set the radiated balance.
+- Knut's Acoustics, [Typical string properties](https://knutsacoustics.com/files/Typical-string-properties.pdf), and Larsen, [Aurora viola strings](https://larsenstrings.com/wp-content/uploads/2025/09/larsen-aurora-viola-44-2025.pdf): viola string tensions.
+- H. Johannsson, [Acoustics](https://www.hansjohannsson.com/rapidweaver%20export/rapidweaver%20export/ac.html): main resonances of violas.
 - E. Jansson, [Acoustics for Violin and Guitar Makers, chapter 8](https://www.speech.kth.se/music/acviguit4/part8.pdf), KTH: spectra of good and poor violins.
 - E. Jansson, [Acoustics for Violin and Guitar Makers, chapter 4](https://www.speech.kth.se/music/acviguit4/part4.pdf), KTH: violin string masses, partial frequencies and bandwidths.
 - G. Bissinger, [Structural acoustics of good and bad violins](http://strad3d.org/files/bissinger/JASA%202008%20Struct%20Acoust%20good%20bad%20violins.pdf), JASA, 2008: signature modes, damping trend.

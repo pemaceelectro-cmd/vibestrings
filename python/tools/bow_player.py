@@ -22,7 +22,7 @@ FS_OUT, FS = 48000, 96000
 
 @dataclass(frozen=True)
 class Note:
-    pitch: int            # MIDI
+    pitch: int | None     # MIDI; None is a rest
     beats: float
     level: float = 1.0    # 1 = mezzo forte; changes speed and force together
     slur: bool = False    # same bow as the note before
@@ -43,7 +43,8 @@ class Player:
     attack: float            # s, to reach the bow speed
     vibrato_cents: float
     vibrato_rate: float      # Hz
-    ear_partial: int = 1     # partial listened to for the pitch; low ones can be weak
+    ear_partial: int = 1     # partial listened to for the pitch; low ones can be weak.
+                             # 0: the strongest of the first six, note by note
     high_relief: float = 0.5 # bow force falls as (length of the stopped string)^this
     lift: float = 0.8        # share of the speed when the bow leaves for another string
     rehearsals: int = 1      # times the phrase is played to correct the finger
@@ -73,6 +74,10 @@ class Player:
             points = []
 
         for k, n in enumerate(notes):
+            if n.pitch is None:
+                close(0.8)                           # the string is left to ring
+                last, t = None, t + n.beats * beat
+                continue
             s, length = self.choose_string(n), n.beats * beat
             semitones = n.pitch - self.open[s]
             if s != last:
@@ -135,8 +140,14 @@ class Player:
         out, t = [], 0.05
         for n in notes:
             length = n.beats * beat * (1 - n.gap)
-            target = self.ear_partial * 440 * 2 ** ((n.pitch - 69) / 12)
+            if n.pitch is None:
+                out.append(0.0)
+                t += n.beats * beat
+                continue
             part = x[int((t + 0.35 * length) * FS_OUT):int((t + 0.95 * length) * FS_OUT)]
+            f0 = 440 * 2 ** ((n.pitch - 69) / 12)
+            partial = self.ear_partial or strongest_partial(part, f0)
+            target = partial * 440 * 2 ** ((n.pitch - 69) / 12)
             off = 0.0
             if length > 0.08:
                 measured = partial_frequency(part, FS_OUT, target)
@@ -144,7 +155,7 @@ class Player:
             out.append(off if n.pitch != self.open[self.choose_string(n)] else 0.0)
             t += n.beats * beat
         # Single short notes scatter: use the median of the notes at the same pitch.
-        pitches = np.array([n.pitch for n in notes])
+        pitches = np.array([-1 if n.pitch is None else n.pitch for n in notes])
         return np.array([np.median(np.asarray(out)[pitches == n.pitch]) if n.beats * beat < 0.3
                          else c for n, c in zip(notes, out)])
 
@@ -158,6 +169,15 @@ class Player:
     def phrase(self, notes, beat, ring=0.9, seed=0, **kw):
         events, end = self.bow_phrase(notes, beat, seed, self.listen(notes, beat, seed, **kw))
         return self.play(events, end + ring, **kw)
+
+
+def strongest_partial(x, f0, count=6):
+    """Number of the loudest harmonic of a bowed note, which is periodic."""
+    size = 1 << 17
+    spectrum = np.abs(np.fft.rfft(x * np.hanning(len(x)), size))
+    peaks = [spectrum[int(k * f0 * 0.98 * size / FS_OUT):int(k * f0 * 1.02 * size / FS_OUT) + 2].max()
+             for k in range(1, count + 1)]
+    return 1 + int(np.argmax(peaks))
 
 
 def run(job):

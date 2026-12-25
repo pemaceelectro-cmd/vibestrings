@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "type": "string",
+  "id": "viola_c3",
+  "name": "Viola C3",
+  "description": "",
+  "provenance": "Mass from tensions of 49 to 77 N at 370 mm, inside the published ranges (typical string properties, Knut's Acoustics; Larsen Aurora). Diameter, stiffness, losses and axial stiffness assumed, from the violin and cello strings",
+  "parameters": {
+    "material": "wound",
+    "length_m": 0.37,
+    "diameter_m": 0.00115,
+    "linear_density_kg_per_m": 0.005229,
+    "bending_stiffness_n_m2": 0.00011,
+    "f0_hz": 130.8128,
+    "eta_friction": 0.0003,
+    "eta_bending": 0.15,
+    "axial_stiffness_n": 4000.0
+  }
+}

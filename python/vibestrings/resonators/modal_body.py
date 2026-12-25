@@ -160,6 +160,18 @@ VIOLIN = BowedBody(
     radiation_trim=((620, -2), (1000, -14), (1500, -14), (2200, -3), (3200, 1), (4500, 6),
                     (7000, 0)))
 
+VIOLA = BowedBody(              # violin plates enlarged 1.155 times (body of 410 mm)
+    length=0.371, width=0.236, feet=((0.139, 0.101), (0.139, 0.135)),
+    string_height=0.038, string_span=0.038, bridge_hill=1900.0,
+    signature=((230.0, 18.0, 0.20, 0.65, 0.10, -0.0350),    # A0, breathing
+               (315.0, 35.0, 0.25, 0.60, -0.10, 0.0010),    # CBR, radiates little
+               (355.0, 35.0, 0.20, 0.85, 0.10, 0.0250),     # B1-
+               (440.0, 35.0, 0.20, 0.90, -0.10, -0.0225)),  # B1+
+    plates=((3.1e-3, *SPRUCE, True), (4.3e-3, *MAPLE, False)),
+    plate_from=500.0, damping_from=420.0,
+    radiation_trim=((500, -4), (800, -8), (1200, -8), (1800, 0), (2600, 3), (3600, 16),
+                    (6000, -3)))
+
 CELLO = BowedBody(
     length=0.690, width=0.390, feet=((0.258, 0.157), (0.258, 0.232)),
     string_height=0.085, string_span=0.047, bridge_hill=1350.0,
@@ -181,6 +193,14 @@ def violin_like_body(string_count=4, max_freq=9000.0):
     radiation is set on recordings.
     """
     return _bowed_body(VIOLIN, string_count, max_freq)
+
+
+def viola_like_body(string_count=4, max_freq=9000.0):
+    """Published: main air and wood resonances near 230, 350 and 440 Hz (Johannsson), spectrum
+    peaks 23 to 44 % below the violin's (Patynen and Lokki). The rest is the violin enlarged
+    or assumed; radiation is set on recordings.
+    """
+    return _bowed_body(VIOLA, string_count, max_freq)
 
 
 def cello_like_body(string_count=4, max_freq=6000.0):
