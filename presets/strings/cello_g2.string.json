@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "type": "string",
+  "id": "cello_g2",
+  "name": "Cello G2",
+  "description": "",
+  "provenance": "Mansour, Woodhouse & Scavone 2016, table 1 (measured cello strings); diameter assumed; axial stiffness assumed (core only); torsional Q measured on a steel cello string, torsional speed and impedance ratios of a cello D string (defaults)",
+  "parameters": {
+    "material": "wound steel",
+    "length_m": 0.69,
+    "diameter_m": 0.00132,
+    "linear_density_kg_per_m": 0.0074,
+    "bending_stiffness_n_m2": 0.000188,
+    "f0_hz": 97.99885899543733,
+    "eta_friction": 0.0002,
+    "eta_bending": 0.13,
+    "axial_stiffness_n": 17000.0,
+    "torsion_q": 34.0
+  }
+}

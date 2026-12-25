@@ -1,4 +1,4 @@
-# Algorithms (stages 0 to 4 and room reverb, eighth version)
+# Algorithms (stages 0 to 4 and room reverb, ninth version)
 
 SI units, float64. Wave convention at a termination: `v = a + b`, `F = Z0 (a - b)`,
 `a` arriving, `b` leaving.
@@ -154,6 +154,13 @@ now covers most of that range on a single string. On the violin body the
 limit is lower for the G string, about 1 N at 9 %. Single notes there settle in about 15 to 100 ms at the
 demo's forces.
 
+The demo violinist (`tools/render_bowed_violin.py`) plays with 0.60, 0.55, 0.30 and 0.23 N on the
+G, D, A and E strings at level 1, less in high positions, forms the notes in 25 ms, and stops the
+bow when it leaves for another string. These were tuned to reduce scratching, measured as the
+sound above 1.5 kHz that does not repeat from one period to the next: about 3 dB less in the
+slow phrase and 4 dB less in the fast one than with the first settings (0.70 to 0.40 N, 35 ms).
+Much lighter forces scratch less still, but fast notes then slip several times per period.
+
 ## Bridge and body
 
 Each string has two force/velocity ports (normal and in-plane). All ports and body
@@ -177,6 +184,31 @@ strings act through a rocking bridge with two feet, so bowing-direction force dr
 the body most. The bridge resonance near 2.4 kHz is a gain applied to each mode. Modal
 masses, foot participations and radiation areas are assumed: a plausible violin, not a
 measured one. The body detunes notes by a few cents near its resonances, by coupling.
+
+## Cello
+
+Strings: mass, stiffness and losses measured on one set (Mansour et al. 2016, table 1).
+Outer diameters (air damping) and axial stiffness are assumed. Torsion uses the ratios
+measured on a cello D string and the Q of steel strings, 34.
+
+`cello_like_body` is built like the violin body, with its own numbers:
+
+- modes entered at 98, 144, 172, 203, 219 and 281 Hz (Bynum and Rossing; Zhang and Woodhouse);
+- main mode at 172 Hz, its mass set so that the conductance along the bow is 0.115 s/kg; Fleischer
+  measured 0.10 to 0.13 near 165 Hz;
+- bridge resonance at 1350 Hz (1200 to 1500 on three cellos, Zhang and Woodhouse).
+
+The other masses, plate dimensions, foot participations, damping (violin trend, moved down) and
+radiation areas are assumed: a plausible cello, not a measured one.
+
+Near 172 Hz (F3) the string and the body are strongly coupled. This shifts notes: about 14 cents
+for E3 when plucked, 27 when F3 is bowed on the G string. The beating of a real wolf note was looked for on the G
+string, around F3 with several forces and distances, and was **not** clearly obtained: at most 12 %
+of level variation near 4 Hz.
+
+`render_bowed_cello.py` bows 70 mm from the bridge at 0.24 m/s with 0.65 (A) to 1.15 N (C). No published
+table of cellists' bow forces was found, so these come from trials on the model. The low strings
+speak slowly: 50 to 200 ms, against 20 to 60 ms on the A string, so fast notes use a faster, lighter bow.
 
 ## Room reverb (simplified VibeReverb)
 
@@ -220,12 +252,12 @@ These checks compare the reverb with its own room model, not with recordings of 
 
 ## Measured results
 
-443 tests pass. Linux container, 4 cores.
+482 tests pass. Linux container, 4 cores.
 
 | Check | Result |
 |---|---|
-| Pitch at rest, 21 strings, 44.1/48/96 kHz, rigid support | worst error 0.0004 cent |
-| Partials 1 to 30 measured on the rendered sound: 21 open strings, frets 1/5/7/12/19, cello and violin finger notes 2/7/12 semitones up | all within 1 cent of the stiff-string law |
+| Pitch at rest, 23 strings, 44.1/48/96 kHz, rigid support | worst error 0.0004 cent |
+| Partials 1 to 30 measured on the rendered sound: 23 open strings, frets 1/5/7/12/19, cello and violin finger notes 2/7/12 semitones up | all within 1 cent of the stiff-string law |
 | Dispersion design up to partial 60, 44.1/48/96 kHz | worst error 0.96 cent |
 | Pitch at rest, 120 stopped notes (6 strings, frets 0 to 19) | all < 1 cent |
 | Pitch at rest, open strings on the body, others damped | worst error 0.51 cent |
@@ -275,6 +307,9 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - P. Galluzzo, J. Woodhouse, H. Mansour, [Assessing friction laws for simulating bowed-string motion](https://api.repository.cam.ac.uk/server/api/core/bitstreams/d7446362-cc0c-4385-9030-9c1e745e5458/content): comparison of friction models, contact radius and layer, torsion data.
 - H. Mansour, J. Woodhouse, G. Scavone, [Enhanced wave-based modelling of musical strings, Part 2](https://core.ac.uk/download/83938783.pdf), 2016: bow hair, torsion, effect of each on the playable range.
 - J. Woodhouse, [Simulating a finite-width bow](https://euphonics.org/9-7-1-simulating-a-finite-width-bow/): width, hair as spring and damper, comparison with measurements.
+- E. Bynum, T. D. Rossing, [Holographic studies of cello vibrations](https://www.ioa.org.uk/system/files/proceedings/eric_bynum_and_thomas_d._rossing_holographic_studies_of_cello_vibrations.pdf): cello body and air modes.
+- A. Zhang, J. Woodhouse, [paper on cello bridges and body modes](https://core.ac.uk/download/77596296.pdf) and [Motion of the cello bridge](https://www.ioa.org.uk/system/files/proceedings/a_zhang_j_woodhouse_motion_of_the_cello_bridge.pdf): body modes, bridge resonance and foot width.
+- H. Fleischer, [cello study, 2010](https://www.rz.unibw-muenchen.de/lrt4/veroeffentlichungen/cello_2010_netzversion.pdf) (German): bridge conductance.
 - S. Serafin et al., [Torsion waves and friction characteristics](https://ccrma.stanford.edu/~serafin/SerafinEtAl.pdf), 1999: torsional speed ratio and Q.
 - A. Askenfelt, [Measurement of the bowing parameters in violin playing](https://scispace.com/pdf/measurement-of-the-bowing-parameters-in-violin-playing-57d39anzgo.pdf): force, speed and distance used by players.
 - K. Guettler, [paper on bowed attacks](https://viennatalk.mdw.ac.at/papers/Pap_01_20_Guettler.pdf): accepted durations of attack noise, 50 to 90 ms.
