@@ -2,12 +2,14 @@
 
 Physical string synthesis in Python/Numba. This revision covers stage 0 (algorithm
 choice), stage 1 (string, tension variation, wound strings, fretted and
-finger-stopped notes) and first versions of stage 2 (nonlinear pluck) and stage 3 (bridge and modal body). There is no bow, hammer, MIDI, GUI or room yet.
+finger-stopped notes) and first versions of stage 2 (nonlinear pluck) and stage 3 (bridge and modal body), plus a room
+reverb reduced from VibeReverb. There is no bow, hammer, MIDI or GUI yet.
 
     python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
     pip install -e "python[dev]"
     python -m pytest tests
     python python/tools/render_samples.py samples
+    python python/tools/render_room_demo.py room.wav   # dry, then in four rooms
 
 Tested only on Linux, Python 3.13, NumPy/Numba 0.68, SciPy 1.18.
 
