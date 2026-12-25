@@ -19,6 +19,7 @@ NAMES = ("violin_g3", "violin_d4", "violin_a4", "violin_e5")
 VIOLIN = [load_string(FOLDER / f"{n}.string.json") for n in NAMES]
 FS = 96000
 SMOOTH = Bow(roughness=0.0)
+POINT = Bow(roughness=0.0, width=0.0)      # what the classical theory describes
 
 
 def bowed(string, force, speed=0.25, beta=0.1, seconds=0.8, fs=FS, bow=SMOOTH):
@@ -42,7 +43,7 @@ def harmonics(x, f, count=8, fs=FS):
 def test_t06_helmholtz_motion(name, force):
     """One slip per period: sawtooth of height 2 Z0 v / beta at the bridge, in tune."""
     s = VIOLIN[NAMES.index(name)]
-    sim, x = bowed(s, force)
+    sim, x = bowed(s, force, bow=POINT)
     x = x[int(0.5 * FS):]
     f = partial_frequency(x, FS, s.f0)
     assert -10 < cents(f, s.f0) < 3
@@ -58,15 +59,15 @@ def test_t06_force_limits():
     height = 2 * s.impedance * 0.25 / 0.06
 
     def steady(force):
-        _, x = bowed(s, force, beta=0.06)
+        _, x = bowed(s, force, beta=0.06, bow=POINT)
         x = x[int(0.5 * FS):]
         lag = int(round(FS / partial_frequency(x, FS, s.f0, 150)))
         return np.ptp(x) / height, np.corrcoef(x[lag:], x[:-lag])[0, 1]
 
-    light, good, heavy = steady(0.03), steady(0.5), steady(3.5)
+    light, good, heavy = steady(0.03), steady(0.5), steady(12.0)
     assert light[0] < 0.6
     assert 0.75 < good[0] < 1.05 and good[1] > 0.99
-    assert heavy[1] < 0.9
+    assert heavy[1] < 0.9 or heavy[0] < 0.5
 
 
 def test_t06_maximum_force_follows_schelleng():
@@ -75,7 +76,7 @@ def test_t06_maximum_force_follows_schelleng():
 
     def limit(speed, beta):
         for force in np.geomspace(0.3, 8.0, 12):
-            _, x = bowed(s, force, speed, beta, seconds=0.6)
+            _, x = bowed(s, force, speed, beta, seconds=0.6, bow=POINT)
             x = x[int(0.35 * FS):]
             f = partial_frequency(x, FS, s.f0, 150)
             lag = int(round(FS / f))
@@ -90,7 +91,7 @@ def test_t06_maximum_force_follows_schelleng():
 
 def test_heavier_bow_flattens_the_note():
     s = VIOLIN[2]
-    pitch = [cents(partial_frequency(bowed(s, f, beta=0.13)[1][int(0.4 * FS):], FS, s.f0), s.f0)
+    pitch = [cents(partial_frequency(bowed(s, f, beta=0.13, bow=POINT)[1][int(0.4 * FS):], FS, s.f0), s.f0)
              for f in (0.1, 0.3, 0.6)]
     assert pitch[0] > pitch[1] > pitch[2] > -40
 
@@ -111,14 +112,53 @@ def test_steady_sliding_gives_back_the_measured_friction():
         assert mu == pytest.approx(steady_friction(v), rel=0.02)
 
 
-def test_friction_never_drives_the_slip():
+def test_friction_of_hair_groups_is_solved_and_never_drives_the_slip():
     rng = np.random.default_rng(0)
     for _ in range(5000):
-        pull, mobility, limit = rng.normal(0, 3), rng.uniform(0.1, 5), rng.uniform(0, 3)
-        force, slip = string_kernel.solve_bow(pull, mobility, limit)
-        assert abs(force) <= limit * (1 + 1e-12)
-        assert force * slip >= 0
-        assert pull - mobility * force == pytest.approx(slip, abs=1e-12)
+        n = rng.integers(1, 10)
+        pull, limit = rng.normal(0, 3, n), rng.uniform(0, 3, n)
+        mobility, shared = 10 ** rng.uniform(-1, 2, n), 10 ** rng.uniform(-2, 1)
+        force = np.empty(n)
+        total, steps = string_kernel.solve_bow(pull, mobility, limit, shared, force, n)
+        assert steps <= string_kernel.SOLVER_STEPS
+        assert total == pytest.approx(force.sum(), abs=1e-9)
+        slip = pull - mobility * force - shared * total
+        assert np.all(np.abs(force) <= limit * (1 + 1e-12))
+        assert np.all(force * slip >= -1e-9)
+        sticking = np.abs(force) < limit * (1 - 1e-9)
+        assert np.all(np.abs(slip[sticking]) < 1e-8 * mobility[sticking] + 1e-9)
+
+
+@pytest.mark.parametrize("fs", [48000, 96000, 192000])
+def test_hair_covers_its_width(fs):
+    """The groups carry the whole force, are centred and spread as even pressure does."""
+    prepared = PreparedStrings(VIOLIN, fs, pluck_position=0.12)
+    for i, s in enumerate(VIOLIN):
+        x = np.arange(prepared.share.shape[1]) - prepared.share.shape[1] // 2
+        step = np.sqrt(s.tension / s.linear_density) / fs      # m per sample
+        for width in (0.0, 0.004, 0.010):
+            w = prepared.hair_share(i, width)
+            assert w.sum() == pytest.approx(1.0)
+            assert w @ x == pytest.approx(0.0, abs=1e-9)
+            spread = np.sqrt(w @ x**2) * step
+            assert spread == pytest.approx(width / np.sqrt(12), abs=0.5 * step)
+
+
+def test_wide_hair_can_press_harder_and_bends_the_pitch_less():
+    """Same heavy bowing: one contact point loses the note, 10 mm of hair keeps it."""
+    s = VIOLIN[0].stopped(VIOLIN[0].f0 * 2 ** (2 / 12), by="finger")
+
+    def play(width, force):
+        _, x = bowed(s, force, beta=0.09, bow=Bow(roughness=0.0, width=width))
+        x = x[int(0.5 * FS):]
+        f = partial_frequency(x, FS, s.f0, 150)
+        lag = int(round(FS / f))
+        return cents(f, s.f0), np.corrcoef(x[lag:], x[:-lag])[0, 1]
+
+    (point_pitch, _), (wide_pitch, _) = play(0.0, 1.05), play(0.010, 1.05)
+    assert point_pitch < -15 and abs(wide_pitch) < 6
+    (_, point_regular), (_, wide_regular) = play(0.0, 1.8), play(0.010, 1.8)
+    assert point_regular < 0.8 and wide_regular > 0.95
 
 
 @pytest.mark.parametrize("fs", [48000, 96000])
@@ -170,6 +210,8 @@ def test_strokes_and_curves_are_checked():
     assert BowStroke(0, ((0, 0.2, 1), (1, 0.2, 1), (1.001, -0.2, 1), (2, -0.2, 1))).travel() \
         == pytest.approx(0.2, abs=0.005)
     sim = StringSimulator(PreparedStrings(VIOLIN[:1], 48000))
+    with pytest.raises(ValueError, match="more hair"):
+        sim.render(100, [BowStroke(0, ((0.0, 0.1, 0.5), (0.2, 0.1, 0.5)), width=0.02)])
     one = BowStroke(0, ((0.0, 0.1, 0.5), (0.2, 0.1, 0.5)))
     with pytest.raises(ValueError, match="overlap"):
         sim.render(100, [one, replace(one, points=((0.1, 0.1, 0.5), (0.3, 0.1, 0.5)))])

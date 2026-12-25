@@ -9,7 +9,11 @@ rosin at the contact, above the air:
 This is the "plastic" thermal model of Smith and Woodhouse (2000), reduced to one
 heat balance. mu(T) is not free: it is the curve that gives back their measured
 friction in steady sliding, `steady_friction`. The force can only oppose the slip and
-is bounded, so there is one solution at each sample and nothing to iterate.
+is bounded, so there is one solution at each sample.
+
+The hair touches the string over a width. Hairs at different places meet the waves at
+different times, so some can slip while others stick. They are grouped by the distance
+a wave travels in one sample; each group has its own hair stretch and temperature.
 """
 from __future__ import annotations
 
@@ -29,7 +33,10 @@ def steady_friction(slip):
 class Bow:
     """Hair and rosin. Thermal values are orders of magnitude, not measurements."""
     name: str = "bow"
+    width: float = 0.010             # m of string touched by flat hair; 0 = one point
     hair_impedance: float = 10.0     # N s/m, along the hair (Mansour et al. 2016)
+    hair_speed: float = 2300.0       # m/s, waves along the hair (same source)
+    hair_length: float = 0.30        # m on each side of the string, bow near its middle
     contact_radius: float = 250e-6   # m, at 1 N; the area is proportional to force
     layer: float = 1e-6              # m, rosin that heats up
     heat_capacity: float = 2.0e6     # J/(m^3 K), rosin (assumed)
@@ -39,6 +46,19 @@ class Bow:
     seed: int = 1
 
     TABLE = 2048
+
+    def __post_init__(self):
+        if not 0.0 <= self.width <= 0.03:
+            raise ValueError("bow width must be between 0 and 0.03 m")
+
+    def hair(self):
+        """(damping, stiffness) of the whole ribbon along its length.
+
+        Long hair on both sides looks like a damper to fast motion and, held at its ends,
+        like a spring to slow motion: here both in parallel.
+        """
+        stiffness = 2.0 * self.hair_impedance * self.hair_speed / self.hair_length
+        return 2.0 * self.hair_impedance, stiffness
 
     def heat(self, force):
         """(C, G0, G1) of the contact for a normal force in N."""
@@ -77,6 +97,7 @@ class BowStroke:
     string: int
     points: tuple
     angle: float = field(default=math.pi / 2)   # rad, 0 = perpendicular to the plate
+    width: float | None = None    # m of hair on the string, less than the bow's when tilted
 
     def __post_init__(self):
         p = np.asarray(self.points, dtype=float)
@@ -86,6 +107,9 @@ class BowStroke:
             raise ValueError("stroke times must be >= 0 and increasing")
         if np.any(p[:, 2] < 0):
             raise ValueError("bow force must be >= 0")
+
+        if self.width is not None and self.width < 0:
+            raise ValueError("hair width must be >= 0")
 
     @property
     def time(self):

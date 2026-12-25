@@ -13,7 +13,7 @@
 | String files | Schema 2: `axial_stiffness_n` or a `construction` block. Schema 1 still loads, without tension variation | Proposed |
 | Room reverb | Simplified VibeReverb rewritten in `acoustics/`, one shared network; not a binding to the C++ plug-in | Tested, listening pending |
 | Room coordinates | x left to right facing the stage, y from the stage to the back, z up, as in VibeReverb | Proposed |
-| Bow | Single contact point, thermal rosin friction, torsion, trajectories of speed and force | Tested, listening pending |
+| Bow | Hair 10 mm wide by default (0 = one point), thermal rosin friction, torsion, trajectories of speed and force | Tested, listening pending |
 | Slurs and vibrato | Moving delay on the prepared string (`PitchCurve`) | Tested |
 | License | GPL-3.0, "only" or "or later". `acoustics/` and `dsp/band_filter.py` derive from VibeReverb, which is under GPL v3 | Open |
 
@@ -36,6 +36,9 @@ to the review, with `dsp/dispersion.py`.
 Two web searches on bowed-string synthesis, friction and torsion found published academic
 models, which the code follows, and these patents. None was found that claims a thermal friction
 model or a stick or slip test with a bounded force. This is not a legal opinion.
+
+The width of the bow follows published academic work (Pitteroff and Woodhouse, 1998); the earlier
+searches, one of which named finite-width bows, showed no matching patent.
 
 - US 7,381,881 (string simulation driven by an air stream): Google Patents lists it as expired.
 - US 8,109,146 (measuring bow gestures with sensors): listed as lapsed in 2024; claims not read.
