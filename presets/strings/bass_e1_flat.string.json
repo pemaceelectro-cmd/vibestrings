@@ -1,0 +1,39 @@
+{
+  "schema_version": 2,
+  "type": "string",
+  "id": "bass_e1_flat",
+  "name": "Electric bass flatwound E1",
+  "description": "",
+  "provenance": "Assumed typical gauges for a .105 in string; core data and stiffness factor as Kemp 2020; loss factors assumed; higher losses assumed for a flat ribbon",
+  "parameters": {
+    "material": "flatwound steel",
+    "length_m": 0.864,
+    "f0_hz": 41.20344461410875,
+    "eta_friction": 0.0003,
+    "eta_bending": 0.04,
+    "construction": {
+      "windings": [
+        {
+          "shape": "round",
+          "thickness_m": 0.0003048,
+          "density_kg_per_m3": 7860
+        },
+        {
+          "shape": "round",
+          "thickness_m": 0.0004572,
+          "density_kg_per_m3": 7860
+        },
+        {
+          "shape": "flat",
+          "thickness_m": 0.0002159,
+          "density_kg_per_m3": 7860
+        }
+      ],
+      "core_shape": "hex",
+      "core_diameter_m": 0.0005588,
+      "core_density_kg_per_m3": 7860,
+      "core_modulus_pa": 207000000000.0,
+      "stiffness_factor": 1.4
+    }
+  }
+}

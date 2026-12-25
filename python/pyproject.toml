@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vibestrings"
+version = "0.0.1.dev0"
+description = "Physical string synthesis reference engine (prototype)"
+requires-python = ">=3.10"
+dependencies = ["numpy", "numba", "scipy"]
+
+[project.optional-dependencies]
+dev = ["pytest", "soundfile", "matplotlib"]
+
+[tool.setuptools.packages.find]
+include = ["vibestrings*"]

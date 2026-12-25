@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "type": "string",
+  "id": "nylon_g3",
+  "name": "Guitar nylon G3",
+  "description": "",
+  "provenance": "Woodhouse & Lynch-Aird 2019 (Acta Acustica 105) material table; gauge is a typical commercial value; eta_friction assumed; axial stiffness E*A of a homogeneous string",
+  "parameters": {
+    "material": "nylon",
+    "length_m": 0.65,
+    "diameter_m": 0.00102,
+    "linear_density_kg_per_m": 0.00087433,
+    "bending_stiffness_n_m2": 0.0003831,
+    "f0_hz": 195.99771799087463,
+    "eta_friction": 0.0001,
+    "eta_bending": 0.034678030020541616,
+    "axial_stiffness_n": 5892.0
+  }
+}

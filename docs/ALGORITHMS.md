@@ -1,0 +1,173 @@
+# Algorithms (stages 0 to 3, fourth version)
+
+SI units, float64. Wave convention at a termination: `v = a + b`, `F = Z0 (a - b)`,
+`a` arriving, `b` leaving.
+
+## String
+
+- **Tuning law.** `f_n = n f_1 sqrt((1 + B n^2)/(1 + B))`, `B = pi^2 EI / (T L^2)`.
+  Tension is solved from `f_1`, length and linear density.
+- **Propagation.** Two directional delay lines per transverse axis, split at the
+  contact point. The nut is rigid; dispersion, loss and fractional delay are lumped there.
+- **Fractional delay.** Lagrange, order 5, fractional part kept in [2, 3] samples, where
+  the gain never exceeds 1 (checked numerically). It is recomputed at each sample.
+- **Dispersion.** Cascade of up to 24 second-order allpass sections, each with its own
+  poles. Starting poles come from the Abel and Smith band splitting (each section covers
+  2 pi of group-delay area); least squares then minimise the error in cents on the
+  partials (up to number 60 or 9 kHz). Sections are added until the worst error is
+  under 1 cent; the presets need 1 to 17 at 48 kHz.
+- **Losses.** Loss factor `eta(f) = (1 - lambda) eta_F + eta_air(f) + lambda eta_B`,
+  with `lambda = B n^2/(1 + B n^2)`. A 17, 25 or
+  33-tap symmetric FIR (longer for longer periods) is fitted to the
+  round-trip gain by linear programming, with its own gain <= 1 as a constraint. The
+  bound applies to the FIR alone: the interpolator moves with tension, so relying on
+  its damping at rest made an early version unstable. The bound is enforced by adding
+  the points that violate it and solving again, not by rescaling the result.
+- **Pitch.** The total delay is solved so that the loop phase at `f_1` is exactly one
+  turn, bridge phase included. Pitch is then measured on the rendered signal.
+
+## Fretted and finger-stopped notes
+
+`string.stopped(f0, by="fret" or "finger")` gives the same string at the same tension,
+shortened. The stop is placed by default exactly where the stiff string sounds at `f0`,
+so the note is in tune. `offset`, in metres, moves it on purpose: positive towards the
+bridge, which raises the pitch. The distance from the nut is
+`open.length - note.length`. It differs from the usual fret rule, which ignores
+stiffness, by about 0.2 mm at most on the presets (frets 1 to 24).
+
+The dispersion filter is designed again for each stopped length, since a shorter string
+has a larger `B`. A fret keeps the losses of the open string. A bare finger triples
+`eta_friction` (Mansour et al. 2016).
+
+## Tension variation
+
+Mean elongation is `sum(a^2) / (2 c fs)`, summed over the last round trip of waves
+arriving at the bridge (both axes). Then `dT = EA * elongation / L`, and the round trip
+is shortened by `period * dT / (2 T)`. The sum over one full period, then a smoothing over
+two periods, remove the ripple at twice the string frequency, so the model gives the
+pitch glide only. Without the smoothing, very hard repeated plucks could gain energy. The shortening is
+limited to 8 % of the period; limiter hits are counted.
+
+## Wound strings
+
+`model/wound.py` computes effective properties from the core and the windings:
+
+- mass: core plus each close-wound layer, `rho pi^2 d (D + d)/4` for wire and
+  `rho pi t (D + t)` for flat ribbon;
+- axial stiffness: core only, since windings carry under 1 % of the tension (Kemp 2017);
+- bending stiffness: core times a factor (1.4 here; Kemp 2020 fits 1.3 to 1.6);
+- cores: round, hexagonal (gauge across flats) or stranded, with a fill and a cohesion
+  parameter for nylon floss.
+
+A preset with a `construction` block uses this. Cello strings keep their published
+measured values. A measured open-string `inharmonicity` can be given next to the
+construction; it then replaces the computed bending stiffness (used for wound nylon,
+where the computed value was 1.5 to 4.5 times too low). Damping of windings is not predicted: `eta_friction` and `eta_bending`
+are given per string.
+
+## Inharmonicity against published measurements
+
+Partials are deliberately not harmonic: they follow the stiffness of each string.
+"Within 1 cent" in this document means within 1 cent of that stretched law. `B` for open
+strings, and the stretch of partial 20 above the exact harmonic:
+
+| String | B, model | B, published | Partial 20, model |
+|---|---|---|---|
+| Nylon E4 / B3 / G3 | 4.6e-5 / 7.8e-5 / 1.6e-4 | 4.1e-5 / 6.6e-5 / 1.3e-4 | 16 / 27 / 53 cents |
+| Wound nylon D3 / A2 / E2 (fitted) | 1.6e-5 / 1.4e-5 / 1.8e-5 | same | 6 / 5 / 6 cents |
+| Steel E4 / B3 | 1.9e-5 / 6.1e-5 | 1.1e-5 to 1.5e-5 / 2.9e-5 to 5.0e-5 | 7 / 21 cents |
+| Wound steel D3 | 4.8e-5 | 4.5e-5 to 5.3e-5 | 16 cents |
+| Wound steel A2 | 8.5e-5 | 6.5e-5 to 9.0e-5 | 29 cents |
+| Wound steel E2 | 1.5e-4 | 1.1e-4 to 1.6e-4 | 50 cents |
+
+For a five-string bass B string (Kemp 2020), measurements give about 100 cents at partial
+10 on fret 12 and at partial 6 on fret 21; the construction model gives 120 and 116. No
+published `B` for a bass E string was found that could be relied on.
+
+`B` grows as 1/L^2 on a stopped string: it is four times larger at fret 12.
+
+## Pluck
+
+Contact acts along the pull direction, never pulls back, and follows
+`F = K d^p (1 + h dd/dt)`: `p` = 2 for the finger, 1.5 for nail and pick. It is solved
+with the string at each sample by Newton steps with bisection, 60 at most; failures are
+counted. When the force reaches the chosen force F0, the string slips off in
+`2 Z0 w (F0/2.5 N)^(1/p) / (0.13 F0)`, so harder plucks release faster and sound
+brighter. This slip law is our own simplification, with `w` set so that durations agree
+with published ones: about 0.5 ms for guitar, 1.2 to 6.1 ms for harp. Stiffness and
+damping values are assumed.
+
+A damper is a resistance at the contact point.
+
+## Bridge and body
+
+Each string has two force/velocity ports (normal and in-plane). All ports and body
+modes are solved jointly at each sample, without an added delay, so sympathetic
+vibration comes from bridge motion. Each mode is a mass, spring and damper discretized
+by the trapezoidal rule with exact pole placement.
+
+Modes come from an orthotropic plate formula plus one hand-entered air mode. No
+impulse response is used. Radiated pressure is a fixed weighted sum of modal
+accelerations. The body is a plausible guitar-like set, not a measured guitar.
+
+## Measured results
+
+318 tests pass. Linux container, 4 cores.
+
+| Check | Result |
+|---|---|
+| Pitch at rest, 17 strings, 44.1/48/96 kHz, rigid support | worst error 0.0004 cent |
+| Partials 1 to 30 measured on the rendered sound: 17 open strings, frets 1/5/7/12/19, cello finger notes 2/7/12 semitones up | all within 1 cent of the stiff-string law |
+| Dispersion design up to partial 60, 44.1/48/96 kHz | worst error 0.96 cent |
+| Pitch at rest, 120 stopped notes (6 strings, frets 0 to 19) | all < 1 cent |
+| Pitch at rest, open strings on the body, others damped | worst error 0.51 cent |
+| Decay of partials 1, 2, 4 against the loss law | ratio 0.80 to 1.20 |
+| Mass ratio of 3 wound strings against Kemp 2017, table 6 | within 4 % |
+| Glide at the attack against the tension formula, 4 N | within 15 % |
+| Mean spectral frequency, wound nylon D3, finger, 0.5 / 1.5 / 4.5 N | 237 / 267 / 286 Hz |
+| Contact solver | at most 45 steps on 20000 random cases, no failure |
+| Loss filter gain; loop gain at rest; bridge scattering norm | <= 1 at all tested frequencies |
+| Block sizes 1, 37, 512, 4096 | bit-identical output |
+| Cost: 6 strings, 86 modes, 48 kHz, one core | 0.09 to 0.12 s per second of sound |
+
+Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E4 at
+2.5 N, 0.8; wound steel E2 at 2.5 N, 12 and at 6 N, 74; bass E1 at 6 N, 11.
+
+## Known limits
+
+- Longitudinal and torsional waves, fret contact and slides are not implemented.
+  Changing note means preparing a new string.
+- Tension variation has no ripple at twice the string frequency, so no force on the
+  bridge from it, no phantom partials, no coupling between the two axes. With a moving
+  delay, stability is tested, not proven.
+- While the string is held, the stretch is estimated from the bridge side only and is
+  too large. It becomes right one round trip after release.
+- Winding noise (fingers scraping) and wear are not modelled.
+- Individual partials of real wound strings also scatter around the smooth law. Published
+  causes are bridge and nut compliance, body resonances and uneven or stopped-short
+  windings. Only the bridge and body effects are modelled, and only with a body.
+- For stopped notes, the extra tension from pressing the string down and the softness of
+  the fingertip are not modelled.
+- The contact point is rounded to a whole sample.
+- A static force creeps slowly while a string is held, because the loop is lossy. It
+  can leave a small decaying offset in the bridge force, not in the radiated sound.
+- A preparation warning reports poor fits. No preset triggers it at 44.1, 48 or 96 kHz.
+- The contact is point-like: finger width is not modelled.
+- Loss factors of steel strings and every `eta_friction` marked "assumed" need calibration.
+
+## Sources
+
+- I. Barbancho et al., [Inharmonicity-Based Method for the Automatic Generation of Guitar Tablature](https://riuma.uma.es/entities/publication/a6596b84-8c45-4440-827c-d79247375685), IEEE, 2012, table II: average `B` of classical and electric guitar strings.
+- [Inharmonicity of Sounds from Electric Guitars](https://www.ce.cit.tum.de/fileadmin/w00cgn/mmk/Lehre/Musikalische_Akustik/PDF/1048.pdf), table 1: `B` of electric strings, attributed to Zollner 2007.
+- M. Zollner, [Wound strings](https://www.gitec-forum-eng.de/wp-content/uploads/2020/08/poteg-1-2-wound-strings.pdf): usual core to outer diameter ratios.
+- P. Chumnantas, [Inharmonicity in overwound strings](https://core.ac.uk/download/429733599.pdf), thesis, Edinburgh, 1995: windings stopped short of the ends raise the inharmonicity of piano bass strings.
+- J. Woodhouse, N. Lynch-Aird, [Choosing Strings for Plucked Musical Instruments](https://core.ac.uk/download/222832012.pdf), Acta Acustica united with Acustica 105, 2019: nylon and gut data, air damping, harp gauges.
+- H. Mansour, J. Woodhouse, G. Scavone, [Enhanced wave-based modelling of musical strings, Part 1](https://core.ac.uk/download/83938784.pdf), 2016: loss law and cello string data.
+- B. Bank, M. Karjalainen, [Passive Admittance Matrix Modeling for Guitar Synthesis](https://dafx.de/paper-archive/details/KhIp4wXYNNsFzCbLHElaPA), DAFx 2010: passive multiport bridge (abstract consulted).
+- J. Rauhala, V. Valimaki, [Dispersion Modeling in Waveguide Piano Synthesis Using Tunable Allpass Filters](https://dafx.de/paper-archive/details/n4Qv1ScD_VbmqShsq0ZVQQ), DAFx 2006: allpass cascade (abstract consulted; its closed form is not used).
+- J. S. Abel, J. O. Smith, "Robust Design of Very High-Order Allpass Dispersion Filters", DAFx 2006: band splitting used for the starting poles.
+- J. O. Smith, [Odd-order Lagrange interpolation summary](https://ccrma.stanford.edu/%7Ejos/pasp/Odd_Order_Lagrange_Interpolation_Summary.html), Physical Audio Signal Processing.
+- C. Kemp, [The physics of unwound and wound strings on the electric guitar](https://core.ac.uk/download/96709297.pdf), PLoS ONE 12, 2017: core and winding model, gauges, measured mass ratios.
+- [Bass string inharmonicity study](https://link.springer.com/article/10.1007/s42452-020-2391-2), SN Applied Sciences, 2020 ("Kemp 2020" above): hexagonal cores, winding stiffness factor.
+- J. Pakarinen, [Spatially Distributed Computational Modeling of a Nonlinear Vibrating String](https://core.ac.uk/download/80700836.pdf), 2004, and J. O. Smith, [Tension Modulation](https://ccrma.stanford.edu/%7Ejos/pasp/Tension_Modulation.html): elongation from waves, delay variation.
+- D. Chadefaux, J.-L. Le Carrou, B. Fabre, [Experimentally based description of harp plucking](https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A5_Chadefaux_HarpPluckingDescription.pdf), 2012, and its [modelling companion](https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A6_Chadefaux_HarpPluckingModeling.pdf): sticking and slipping phases, durations.

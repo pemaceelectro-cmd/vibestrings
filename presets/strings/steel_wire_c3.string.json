@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "type": "string",
+  "id": "steel_wire_c3",
+  "name": "Long piano-type steel wire C3",
+  "description": "",
+  "provenance": "Homogeneous steel E=205 GPa, rho=7850; gauge typical; loss factors assumed (order of magnitude); axial stiffness E*A of a homogeneous string",
+  "parameters": {
+    "material": "steel",
+    "length_m": 1.1,
+    "diameter_m": 0.00105,
+    "linear_density_kg_per_m": 0.00679733,
+    "bending_stiffness_n_m2": 0.01223,
+    "f0_hz": 130.8127826502993,
+    "eta_friction": 0.0001,
+    "eta_bending": 0.0015,
+    "axial_stiffness_n": 177500.0
+  }
+}

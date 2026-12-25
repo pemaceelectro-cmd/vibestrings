@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "type": "string",
+  "id": "cello_c2",
+  "name": "Cello C2",
+  "description": "",
+  "provenance": "Mansour, Woodhouse & Scavone 2016, table 1 (measured cello strings); diameter assumed; axial stiffness assumed (core only)",
+  "parameters": {
+    "material": "wound steel",
+    "length_m": 0.69,
+    "diameter_m": 0.0017,
+    "linear_density_kg_per_m": 0.01614,
+    "bending_stiffness_n_m2": 0.00062,
+    "f0_hz": 65.40639132514966,
+    "eta_friction": 0.00012,
+    "eta_bending": 0.047,
+    "axial_stiffness_n": 20000.0
+  }
+}

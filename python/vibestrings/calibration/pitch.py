@@ -1,0 +1,45 @@
+"""Measurements on rendered signals: partial frequency and decay."""
+from __future__ import annotations
+
+import numpy as np
+from scipy.optimize import minimize_scalar
+from scipy.signal.windows import blackmanharris
+
+
+def cents(measured, target):
+    return 1200.0 * np.log2(measured / target)
+
+
+def partial_frequency(x, fs, guess, span_cents=60.0):
+    """Frequency of the spectral peak near `guess` (maximum of a windowed DFT)."""
+    y = x * blackmanharris(len(x), sym=False)
+    t = np.arange(len(x)) / fs
+    span = 2 ** (span_cents / 1200)
+    size = 2 * len(x)
+    freqs = np.fft.rfftfreq(size, 1 / fs)
+    inside = np.flatnonzero((freqs >= guess / span) & (freqs <= guess * span))
+    step = freqs[1]
+    if len(inside):
+        spectrum = np.abs(np.fft.rfft(y, size)[inside])
+        centre = freqs[inside[int(np.argmax(spectrum))]]
+    else:
+        centre, step = guess, guess * (span - 1)
+
+    def power(f):
+        return -abs(np.dot(y, np.exp(-2j * np.pi * f * t)))
+
+    return minimize_scalar(power, bounds=(centre - step, centre + step), method="bounded",
+                           options={"xatol": 1e-7 * guess}).x
+
+
+def decay_rate(x, fs, freq, start, stop, width=0.15):
+    """Amplitude decay rate (1/s) of one partial by log-linear regression."""
+    n = int(width * fs)
+    win = np.hanning(n)
+    times = np.linspace(start, stop - width, 12)
+    level = []
+    for t0 in times:
+        i = int(t0 * fs)
+        t = np.arange(i, i + n) / fs
+        level.append(np.log(abs(np.dot(x[i:i + n] * win, np.exp(-2j * np.pi * freq * t)))))
+    return -np.polyfit(times, level, 1)[0]

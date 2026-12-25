@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "type": "string",
+  "id": "gut_a3",
+  "name": "Harp gut A3",
+  "description": "",
+  "provenance": "Woodhouse & Lynch-Aird 2019, tables I and III (A3 pedal harp gut); eta_friction assumed; axial stiffness E*A of a homogeneous string",
+  "parameters": {
+    "material": "gut",
+    "length_m": 0.653,
+    "diameter_m": 0.00165,
+    "linear_density_kg_per_m": 0.00282249,
+    "bending_stiffness_n_m2": 0.002183,
+    "f0_hz": 220.0,
+    "eta_friction": 0.0001,
+    "eta_bending": 0.04,
+    "axial_stiffness_n": 12830.0
+  }
+}

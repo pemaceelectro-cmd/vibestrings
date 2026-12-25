@@ -1,0 +1,32 @@
+{
+  "schema_version": 2,
+  "type": "string",
+  "id": "wound_nylon_d3",
+  "name": "Guitar wound nylon D3",
+  "description": "",
+  "provenance": "Inharmonicity: measured average for classical guitars, Barbancho et al. 2012, table II; construction assumed typical (nylon floss core, silver-plated copper); loss factors assumed",
+  "parameters": {
+    "material": "wound nylon",
+    "length_m": 0.65,
+    "f0_hz": 146.8323839587038,
+    "eta_friction": 0.0002,
+    "eta_bending": 0.05,
+    "inharmonicity": 1.62e-05,
+    "construction": {
+      "core_shape": "strands",
+      "core_diameter_m": 0.00052,
+      "core_density_kg_per_m3": 1070,
+      "core_modulus_pa": 8000000000.0,
+      "core_fill": 0.8,
+      "core_cohesion": 0.3,
+      "stiffness_factor": 1.4,
+      "windings": [
+        {
+          "shape": "round",
+          "thickness_m": 0.00011,
+          "density_kg_per_m3": 8900
+        }
+      ]
+    }
+  }
+}

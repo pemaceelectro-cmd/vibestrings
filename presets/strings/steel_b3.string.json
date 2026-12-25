@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "type": "string",
+  "id": "steel_b3",
+  "name": "Folk guitar steel B3",
+  "description": "",
+  "provenance": "Homogeneous steel E=205 GPa, rho=7850; gauge typical; loss factors assumed (order of magnitude); axial stiffness E*A of a homogeneous string",
+  "parameters": {
+    "material": "steel",
+    "length_m": 0.65,
+    "diameter_m": 0.000406,
+    "linear_density_kg_per_m": 0.00101628,
+    "bending_stiffness_n_m2": 0.0002734,
+    "f0_hz": 246.94165062806206,
+    "eta_friction": 0.0001,
+    "eta_bending": 0.0015,
+    "axial_stiffness_n": 26540.0
+  }
+}

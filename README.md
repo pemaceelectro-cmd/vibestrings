@@ -1,0 +1,23 @@
+# VibeStrings reference engine (prototype)
+
+Physical string synthesis in Python/Numba. This revision covers stage 0 (algorithm
+choice), stage 1 (string, tension variation, wound strings, fretted and
+finger-stopped notes) and first versions of stage 2 (nonlinear pluck) and stage 3 (bridge and modal body). There is no bow, hammer, MIDI, GUI or room yet.
+
+    python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+    pip install -e "python[dev]"
+    python -m pytest tests
+    python python/tools/render_samples.py samples
+
+Tested only on Linux, Python 3.13, NumPy/Numba 0.68, SciPy 1.18.
+
+- `docs/ALGORITHMS.md`: equations, sources, measured results and known limits.
+- `docs/DECISIONS.md`: choices made, and the ones still open.
+- `docs/VibeStrings_Cahier_des_charges_v0.0.1.md`: functional specification (French).
+- `docs/ARCHITECTURE.md`: proposed software and DSP architecture.
+- `docs/PATENTS.md`: patent screening and review gates.
+- `samples/`: listening samples rendered by the current code.
+- `presets/strings/`: string definitions. `provenance` says which values are
+  published and which are assumed.
+
+License: GPL-3.0 is planned; "only" or "or later" is not decided, so no LICENSE file yet.

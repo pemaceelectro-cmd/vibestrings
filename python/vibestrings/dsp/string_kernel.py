@@ -1,0 +1,225 @@
+"""Coupled waveguide kernel: N strings x 2 transverse axes on one modal body.
+
+Convention (ARCHITECTURE.md 6.3): v = a + b, F = Z0 (a - b), with a the velocity
+wave arriving at the bridge and b the wave leaving it. Each line is split at the
+contact point. The nut reflection and all loop filters are lumped at the nut:
+
+    contact --R1(d)--> bridge --L1(d)--> contact --N2(t)--> -[AP_1..AP_M, loss] --> contact
+
+N2(t) is a fractional delay read directly in the line. Tension variation shortens
+it. String elongation is the sum of squared arriving waves over one round trip, so
+it follows the mean stretch; ripple at twice the string frequency is not modelled.
+
+All state is passed explicitly, so results do not depend on the block size.
+"""
+from __future__ import annotations
+
+import numpy as np
+from numba import njit
+
+IDLE, PULLING, RELEASING = 0, 1, 2
+SOLVER_STEPS = 60
+
+
+@njit(cache=True, nogil=True, inline="always")
+def lagrange5(d, h):
+    """Six taps of the order-5 Lagrange interpolator, delay d in [2, 3]."""
+    a0, a1, a2, a3, a4, a5 = d, d - 1.0, d - 2.0, d - 3.0, d - 4.0, d - 5.0
+    h[0] = -a1 * a2 * a3 * a4 * a5 / 120.0
+    h[1] = a0 * a2 * a3 * a4 * a5 / 24.0
+    h[2] = -a0 * a1 * a3 * a4 * a5 / 12.0
+    h[3] = a0 * a1 * a2 * a4 * a5 / 12.0
+    h[4] = -a0 * a1 * a2 * a3 * a5 / 24.0
+    h[5] = a0 * a1 * a2 * a3 * a4 / 120.0
+
+
+@njit(cache=True, nogil=True)
+def contact_law(d, u, k, p, h):
+    if d <= 0.0:
+        return 0.0
+    return max(0.0, k * d**p * (1.0 + h * u))
+
+
+@njit(cache=True, nogil=True)
+def solve_contact(d0, free, mobility, half_t, k, p, h):
+    """Solve F = law(d, u), u = free - mobility F, d = d0 + half_t u.
+
+    law - F decreases with F, so [0, law(F=0)] brackets the only root. Newton
+    steps, with bisection when a step leaves the bracket or shrinks it too little.
+    Returns (F, steps); steps = SOLVER_STEPS + 1 reports a failure, with F the
+    lower bracket, which can only under-estimate the force.
+    """
+    lo, hi = 0.0, contact_law(d0 + half_t * free, free, k, p, h)
+    if hi <= 0.0:
+        return 0.0, 0
+    f = 0.0
+    g = hi
+    width = hi
+    for step in range(1, SOLVER_STEPS + 1):
+        u = free - mobility * f
+        d = d0 + half_t * u
+        slope = -1.0
+        if d > 0.0 and 1.0 + h * u > 0.0:
+            slope -= mobility * k * d**(p - 1.0) * (p * half_t * (1.0 + h * u) + d * h)
+        f -= g / slope
+        if not (lo < f < hi) or (step % 3 == 0 and hi - lo > 0.25 * width):
+            f = 0.5 * (lo + hi)
+        if step % 3 == 0:
+            width = hi - lo
+        u = free - mobility * f
+        g = contact_law(d0 + half_t * u, u, k, p, h) - f
+        if g > 0.0:
+            lo = f
+        else:
+            hi = f
+        if abs(g) <= 1e-11 * (1.0 + f) or hi - lo <= 1e-12 * (1.0 + hi):
+            return f, step
+    return lo, SOLVER_STEPS + 1
+
+
+@njit(cache=True, nogil=True)
+def render(
+    n, fs,
+    # prepared, per string
+    z0, dist, far_delay, ap_coef, ap_m, loss, loss_n, period, stretch,
+    # prepared, body
+    cv, cq, cf, ports, radiation, solve, drive,
+    # state
+    pos, r1, l1, n2, ap_state, loss_hist, square, square_sum, smooth,
+    q, v, f_old, stage, ext, u_old, fade, damper, damper_target,
+    # active gesture, per string:
+    # normal_x, normal_y, speed, K, p, h, force, release samples
+    gesture,
+    # diagnostics: contact solves not converged, tension limiter hits, max steps
+    counters,
+    # outputs
+    out_body, out_bridge,
+):
+    ns = z0.shape[0]
+    ports_n = 2 * ns
+    modes = v.shape[0]
+    size = r1.shape[1]
+    taps = np.empty(6)
+    incoming = np.empty((2, 2))
+    t = 1.0 / fs
+    damp_c = 1.0 - np.exp(-t / 0.004)
+    a_in = np.empty(ports_n)
+    vb = np.empty(ports_n)
+    hist = np.empty(ports_n)
+    force_b = np.empty(ports_n)
+    f_mode = np.empty(modes)
+    v_hist = np.empty(modes)
+    for i in range(n):
+        p = pos[0]
+        # --- bridge: joint solution of all ports and body modes -------------
+        for j in range(ports_n):
+            a_in[j] = r1[j, (p - dist[j >> 1]) % size]
+            hist[j] = 0.0
+        for k in range(modes):
+            v_hist[k] = cv[k] * v[k] - cq[k] * q[k] + cf[k] * f_old[k]
+            for j in range(ports_n):
+                hist[j] += ports[k, j] * v_hist[k]
+        for j in range(ports_n):
+            acc = 0.0
+            for m in range(ports_n):
+                acc += solve[j, m] * hist[m] + drive[j, m] * a_in[m]
+            vb[j] = acc
+        tot = 0.0
+        for j in range(ports_n):
+            force_b[j] = z0[j >> 1] * (2.0 * a_in[j] - vb[j])
+            l1[j, p % size] = vb[j] - a_in[j]
+        for j in range(0, ports_n, 2):
+            tot += force_b[j]
+        out_bridge[i] = tot
+        rad = 0.0
+        for k in range(modes):
+            fm = 0.0
+            for j in range(ports_n):
+                fm += ports[k, j] * force_b[j]
+            vn = v_hist[k] + cf[k] * fm
+            rad += radiation[k] * (vn - v[k])
+            q[k] += 0.5 * t * (vn + v[k])
+            v[k] = vn
+            f_old[k] = fm
+        out_body[i] = rad * fs
+        # --- strings: nut filters and contact ---------------------------------
+        for s in range(ns):
+            damper[s] += damp_c * (damper_target[s] - damper[s])
+            gate = 0.0
+            if stage[s] == PULLING:
+                gate = 1.0
+            elif stage[s] == RELEASING:
+                gate = 0.5 * (1.0 + np.cos(np.pi * fade[s]))
+            zz = 2.0 * z0[s]
+            qd = 1.0 / (1.0 + damper[s] / zz)
+            # Mean elongation -> shorter round trip (see stretch in simulator).
+            j = 2 * s
+            idx = p % period[s]
+            if idx == 0:                      # exact refresh, no drift
+                acc = 0.0
+                for m in range(period[s]):
+                    acc += square[s, m]
+                square_sum[s] = acc
+            now = a_in[j] * a_in[j] + a_in[j + 1] * a_in[j + 1]
+            square_sum[s] += now - square[s, idx]
+            square[s, idx] = now
+            # The window is one period at rest, not at the raised pitch: smooth
+            # over two periods, or the leftover ripple can pump energy in.
+            smooth[s] += (square_sum[s] - smooth[s]) / (2.0 * period[s])
+            shift = stretch[s] * smooth[s]
+            limit = min(0.08 * period[s], far_delay[s] - 3.0)
+            if shift > limit:
+                shift = limit
+                counters[1] += 1
+            delay = far_delay[s] - max(0.0, shift)
+            whole = int(np.floor(delay)) - 2
+            lagrange5(delay - whole, taps)
+            for ax in range(2):
+                j = 2 * s + ax
+                x = 0.0
+                for m in range(6):
+                    x += taps[m] * n2[j, (p - whole - m) % size]
+                for m in range(ap_m[s]):      # allpass, transposed form II
+                    a1, a2 = ap_coef[s, m, 0], ap_coef[s, m, 1]
+                    y = a2 * x + ap_state[j, m, 0]
+                    ap_state[j, m, 0] = a1 * (x - y) + ap_state[j, m, 1]
+                    ap_state[j, m, 1] = x - a2 * y
+                    x = y
+                acc = loss[s, 0] * x
+                for m in range(loss_n[s] - 1, 0, -1):
+                    loss_hist[j, m] = loss_hist[j, m - 1]
+                    acc += loss[s, m] * loss_hist[j, m]
+                loss_hist[j, 0] = x
+                incoming[ax, 0] = -acc                    # rigid nut
+                incoming[ax, 1] = l1[j, (p - dist[s]) % size]
+            force = 0.0
+            nx, ny = gesture[s, 0], gesture[s, 1]
+            if gate > 0.0:
+                vin = (nx * (incoming[0, 0] + incoming[0, 1])
+                       + ny * (incoming[1, 0] + incoming[1, 1]))
+                vp = gesture[s, 2] if stage[s] == PULLING else 0.0
+                free = vp - qd * vin
+                force, steps = solve_contact(
+                    ext[s] + 0.5 * t * u_old[s], free, qd / zz, 0.5 * t,
+                    gate * gesture[s, 3], gesture[s, 4], gesture[s, 5])
+                if steps > SOLVER_STEPS:
+                    counters[0] += 1
+                elif steps > counters[2]:
+                    counters[2] = steps
+                u = free - force * qd / zz
+                ext[s] += 0.5 * t * (u + u_old[s])
+                u_old[s] = u
+            for ax in range(2):
+                j = 2 * s + ax
+                fa = force * (nx if ax == 0 else ny)
+                vs = qd * (incoming[ax, 0] + incoming[ax, 1] + fa / zz)
+                r1[j, p % size] = vs - incoming[ax, 1]
+                n2[j, p % size] = vs - incoming[ax, 0]
+            if stage[s] == PULLING and force >= gesture[s, 6]:
+                stage[s] = RELEASING
+                fade[s] = 0.0
+            elif stage[s] == RELEASING:
+                fade[s] += 1.0 / gesture[s, 7]
+                if fade[s] >= 1.0:
+                    stage[s] = IDLE
+        pos[0] = p + 1
