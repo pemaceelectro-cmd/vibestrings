@@ -286,6 +286,17 @@ Use this table during technical design and code review.
   instruments and pickups. This is a screening, not an exhaustive search. VS-P02 (Yamaha) remains open for the body as a whole;
   this change does not add string modal coordinates or a radiation convolution.
 
+### 6.2 Bodies set on published measurements (2026-12-25)
+
+- **Method:** typed tables of low modes (frequency, Q, peak mobility), taken from medians and averages over
+  published measurements of real instruments, then plate modes from a formula. The guitar plate carries its bridge
+  as a mass, by the same symmetric eigenvalue problem as in 6.1.
+- **Not done, on purpose (VS-P05):** no impulse response is converted into a bank of modal filters, by the
+  program or by its tools. The measurements are used to choose constants by hand and to check band averages.
+- **Origin:** modal testing of instruments (Jansson, Bissinger, Woodhouse); mass-loaded plate, textbook mechanics.
+- **Search:** one web search for patents on body modes from measured bridge admittance in string synthesis;
+  a screening, not an exhaustive search. VS-P02 and VS-P05 remain open for the body as a whole.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

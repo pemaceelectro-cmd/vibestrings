@@ -20,9 +20,9 @@ def hill(body, port, low, high):
 
 
 def test_violin_resonances_with_the_feet_clamped():
-    """Rocking 2.9 kHz with 4.3e-7 kg m2, bouncing 6 kHz (Woodhouse)."""
+    """Rocking 3.1 kHz (2.6 to 3.6 measured, Bissinger), 4.3e-7 kg m2 and 6 kHz (Woodhouse)."""
     b = mb.VIOLIN.bridge
-    assert b.rocking_frequency == pytest.approx(2900)
+    assert b.rocking_frequency == pytest.approx(3100)
     assert b.bouncing_frequency == pytest.approx(6000)
     assert b.rocking_mass * b.waist**2 == pytest.approx(4.3e-7, rel=0.02)
 
@@ -82,4 +82,4 @@ def test_a_mute_takes_the_treble_away_and_keeps_the_bass():
 def test_the_bridge_can_be_edited_field_by_field():
     b = replace(mb.VIOLIN.bridge, bouncing_stiffness=4 * mb.VIOLIN.bridge.bouncing_stiffness)
     assert b.bouncing_frequency == pytest.approx(12000)
-    assert b.rocking_frequency == pytest.approx(2900)
+    assert b.rocking_frequency == pytest.approx(3100)
