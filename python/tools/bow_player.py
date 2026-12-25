@@ -38,12 +38,14 @@ class Player:
     open: tuple              # MIDI notes of the open strings
     body: ModalBody
     force: tuple             # N, per string, for the open string
-    distance: float          # m, bow to bridge
+    distance: float | tuple  # m, bow to bridge; one value, or one per string
     speed: float             # m/s
     attack: float            # s, to reach the bow speed
     vibrato_cents: float
     vibrato_rate: float      # Hz
     ear_partial: int = 1     # partial listened to for the pitch; low ones can be weak
+    high_relief: float = 0.5 # bow force falls as (length of the stopped string)^this
+    lift: float = 0.8        # share of the speed when the bow leaves for another string
     rehearsals: int = 1      # times the phrase is played to correct the finger
 
     def choose_string(self, note):
@@ -62,11 +64,11 @@ class Player:
         events, curves, t, direction = [], {s: [] for s in range(4)}, 0.05, 1.0
         points, last = [], None                      # stroke being built, and its string
 
-        def close():
+        def close(lift):
             nonlocal points
             if points:
                 time, speed, _ = points[-1]
-                points.append((time + 0.03, 0.8 * speed, 0.0))
+                points.append((time + 0.03, lift * speed, 0.0))
                 events.append(BowStroke(last, tuple(points)))
             points = []
 
@@ -74,12 +76,12 @@ class Player:
             s, length = self.choose_string(n), n.beats * beat
             semitones = n.pitch - self.open[s]
             if s != last:
-                close()
+                close(self.lift)
             if not n.slur:
                 direction = -direction
             speed = self.speed * n.level**0.7 * direction
             # Same place in the playable range when the string is shorter.
-            force = self.force[s] * n.level**0.8 * 2 ** (-semitones / 24)
+            force = self.force[s] * n.level**0.8 * 2 ** (-semitones * self.high_relief / 12)
             fast = min(self.attack, 0.2 * length)
             end = t + length * (1 - n.gap)
             start = max(t, points[-1][0] + 1e-3) if points else t
@@ -111,7 +113,7 @@ class Player:
             c.extend(zip((t + steps).tolist(),
                          (base - depth * grow * (0.35 + np.sin(phase))).tolist()))
             last, t = s, t + length
-        close()
+        close(0.8)                                   # the last note is left to ring
         events += [PitchCurve(s, tuple(c)) for s, c in curves.items() if c]
         return events, t
 
@@ -148,7 +150,7 @@ class Player:
 
     def play(self, events, seconds, distance=None, width=0.010):
         distance = self.distance if distance is None else distance
-        prepared = PreparedStrings(self.strings, FS, self.body, distance / self.strings[0].length,
+        prepared = PreparedStrings(self.strings, FS, self.body, np.asarray(distance) / self.strings[0].length,
                                    tuning_axis=1, bow=Bow(width=width))
         pressure, _ = StringSimulator(prepared).render(int(seconds * FS), events)
         return fade_end(resample_poly(pressure, 1, FS // FS_OUT))

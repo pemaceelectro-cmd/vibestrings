@@ -154,6 +154,13 @@ now covers most of that range on a single string. On the violin body the
 limit is lower for the G string, about 1 N at 9 %. Single notes there settle in about 15 to 100 ms at the
 demo's forces.
 
+The demo violinist (`tools/render_bowed_violin.py`) plays with 0.60, 0.55, 0.30 and 0.23 N on the
+G, D, A and E strings at level 1, less in high positions, forms the notes in 25 ms, and stops the
+bow when it leaves for another string. These were tuned to reduce scratching, measured as the
+sound above 1.5 kHz that does not repeat from one period to the next: about 3 dB less in the
+slow phrase and 4 dB less in the fast one than with the first settings (0.70 to 0.40 N, 35 ms).
+Much lighter forces scratch less still, but fast notes then slip several times per period.
+
 ## Bridge and body
 
 Each string has two force/velocity ports (normal and in-plane). All ports and body
