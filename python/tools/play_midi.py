@@ -2,6 +2,7 @@
 
 Usage: python python/tools/play_midi.py INPUT.mid OUTPUT.wav [--instrument cello]
            [--transpose SEMITONES] [--bars N] [--voices N ...]
+           [--bridge-mass FACTOR] [--bridge-stiffness FACTOR] [--mute GRAMS]
 Output: 48 kHz / 32-bit float WAV. All the tracks played are voices of the same instrument.
 A MIDI file has no bowing, so it is chosen here with simple rules, not by a musician:
 - the bow changes on each quarter note and holds two strings at most: chords of three or
@@ -19,7 +20,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 import soundfile as sf
 from bow_player import FS_OUT, Player
-from midi_score import Sound, choose_strings, load, options
+from midi_score import Sound, choose_strings, chosen_body, load, options
 from render_bowed_contrabass import PLAYER as CONTRABASS
 from render_quartet import CELLO, VIOLA, VIOLIN
 
@@ -229,9 +230,11 @@ def play_part(job):
     return start, best[1], best[2]
 
 
-def perform(path, instrument="violin", transpose=0, bars=None, voices=None):
+def perform(path, instrument="violin", transpose=0, bars=None, voices=None, body=None):
     """(sound, notes of each part, their tuning errors)."""
     style = STYLES[instrument]
+    if body is not None:
+        style = replace(style, player=replace(style.player, body=body))
     groups, seconds, division, bar = load(path, transpose, bars, voices)
     groups = [[Bowed(**vars(n)) for n in g] for g in groups]
     choose_strings(groups, style.player.open, span=style.span, bar=bar)
@@ -264,7 +267,8 @@ def perform(path, instrument="violin", transpose=0, bars=None, voices=None):
 
 def main():
     args = options(__doc__, STYLES, "violin").parse_args()
-    out, _, errors = perform(args.midi, args.instrument, args.transpose, args.bars, args.voices)
+    out, _, errors = perform(args.midi, args.instrument, args.transpose, args.bars, args.voices,
+                             chosen_body(args))
     if not np.all(np.isfinite(out)):
         raise RuntimeError("non-finite output")
     sf.write(args.wav, 0.89 * out / np.max(np.abs(out)), FS_OUT, subtype="FLOAT")

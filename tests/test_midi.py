@@ -95,9 +95,9 @@ def test_a_pluck_is_stopped_by_the_next_one_on_its_string(tmp_path):
     path = write(tmp_path / "a.mid", [note(0, 960, 40) + note(480, 960, 41)])
     groups, seconds, _, bar = midi_score.load(path)
     midi_score.choose_strings(groups, pluck_midi.INSTRUMENTS["guitar"].tuning, bar=bar)
-    starts, jobs = pluck_midi.plan(groups, seconds, "guitar")
+    starts, jobs = pluck_midi.plan(groups, seconds, pluck_midi.INSTRUMENTS["guitar"])
     assert jobs[0][4] == pytest.approx(starts[1])
-    _, ringing = pluck_midi.plan(groups, seconds, "guitar", let_ring=True)
+    _, ringing = pluck_midi.plan(groups, seconds, pluck_midi.INSTRUMENTS["guitar"], let_ring=True)
     assert ringing[1][4] == np.inf
 
 

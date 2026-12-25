@@ -2,6 +2,7 @@
 
 Usage: python python/tools/pluck_midi.py INPUT.mid OUTPUT.wav [--instrument cello]
            [--transpose SEMITONES] [--bars N] [--voices N ...] [--let-ring]
+           [--bridge-mass FACTOR] [--bridge-stiffness FACTOR] [--mute GRAMS]
 Output: 48 kHz / 32-bit float WAV. All the tracks played are voices of the same instrument.
 A note is stopped at the end written in the file, or when its string is plucked again;
 with --let-ring, only when its string is plucked again. Every note is a run of the whole
@@ -12,11 +13,11 @@ from __future__ import annotations
 
 import os
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import soundfile as sf
-from midi_score import choose_strings, load, options
+from midi_score import choose_strings, chosen_body, load, options
 from render_samples import FINGER, GUITAR, NAIL, STR, Damp, Pluck
 
 from vibestrings.exciters.finger import PitchCurve
@@ -71,12 +72,11 @@ INSTRUMENTS = {
 
 
 def render_note(job):
-    """One pluck. job: (instrument, string, fingers, force, damping time, pitch bends).
+    """One pluck. job: (Plucked, string, fingers, force, damping time, pitch bends).
 
     fingers: per string, semitones above the open string held when the note starts.
     """
-    name, string, fingers, force, stop, bends = job
-    p = INSTRUMENTS[name]
+    p, string, fingers, force, stop, bends = job
     strings = [s.stopped(s.f0 * 2 ** (x / 12), by=p.by) if x else s
                for s, x in zip(p.strings, fingers)]
     # The hand stays at its place when the string is shorter, but not past its middle.
@@ -102,9 +102,8 @@ def render_note(job):
     return pressure
 
 
-def plan(groups, seconds, instrument, let_ring=False):
+def plan(groups, seconds, p, let_ring=False):
     """Start time and render job of each note."""
-    p = INSTRUMENTS[instrument]
     notes = []
     for g in groups:
         for k, n in enumerate(g):
@@ -124,16 +123,19 @@ def plan(groups, seconds, instrument, let_ring=False):
         inner = any(m.on == n.on and m.voice < n.voice for m in notes[max(0, i - 6):i + 7])
         force = p.force[n.string] * max(0.1, n.velocity / 100) * (0.85 if inner else 1.0)
         bends = tuple((seconds(t) - seconds(n.on), x) for t, x in n.bends)
-        jobs.append((instrument, n.string, tuple(fingers), force, stop - n.start, bends))
+        jobs.append((p, n.string, tuple(fingers), force, stop - n.start, bends))
     return starts, jobs
 
 
-def perform(path, instrument="guitar", transpose=0, bars=None, voices=None, let_ring=False):
+def perform(path, instrument="guitar", transpose=0, bars=None, voices=None, let_ring=False,
+            body=None):
     """(sound, notes)."""
     p = INSTRUMENTS[instrument]
+    if body is not None:
+        p = replace(p, body=body)
     groups, seconds, _, bar = load(path, transpose, bars, voices)
     choose_strings(groups, p.tuning, p.reach, p.span, skip=0.0, bar=bar)
-    starts, jobs = plan(groups, seconds, instrument, let_ring)
+    starts, jobs = plan(groups, seconds, p, let_ring)
     with ProcessPoolExecutor(os.cpu_count()) as pool:
         parts = list(pool.map(render_note, jobs, chunksize=4))
     out = np.zeros(max(int(t * FS) + len(x) for t, x in zip(starts, parts)))
@@ -148,7 +150,7 @@ def main():
                         help="a note rings until its string is plucked again")
     args = parser.parse_args()
     out, notes = perform(args.midi, args.instrument, args.transpose, args.bars, args.voices,
-                         args.let_ring)
+                         args.let_ring, chosen_body(args))
     if not np.all(np.isfinite(out)):
         raise RuntimeError("non-finite output")
     sf.write(args.wav, 0.89 * out / np.max(np.abs(out)), FS, subtype="FLOAT")
