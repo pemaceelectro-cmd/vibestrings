@@ -276,6 +276,16 @@ Use this table during technical design and code review.
 | MIDI | Normal single-device MIDI, no MPE/aftertouch | Check selected non-standard gesture/control algorithms |
 | portability | Python reference then C++/iPlug2 | License and third-party dependency review separate from patents |
 
+### 6.1 Bridge of the violin family (2026-12-25)
+
+- **Method:** a two-part bridge (rocking and bouncing springs) is added to the body modes by a symmetric eigenvalue
+  problem solved once, before rendering. The run-time structure stays a string waveguide on a passive modal load.
+- **Origin:** Reinicke's and Woodhouse's published bridge models; textbook component mode coupling.
+- **Search:** two web searches for granted patents on simulated bridge vibration, bridge mass or stiffness as synthesis
+  parameters and coupled bridge/body modes. Nothing specific to this method was found; the results concern real
+  instruments and pickups. This is a screening, not an exhaustive search. VS-P02 (Yamaha) remains open for the body as a whole;
+  this change does not add string modal coordinates or a radiation convolution.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

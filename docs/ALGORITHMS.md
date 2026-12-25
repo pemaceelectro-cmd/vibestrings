@@ -181,10 +181,35 @@ and 4.9). Partial 10 is 19, 17, 1 and 4 cents sharp on G, D, A and E.
 
 `violin_like_body`: modes A0, CBR, B1- and B1+ at published average frequencies
 (Bissinger), then top and back plate modes from the dimensions of Woodhouse's model. The
-strings act through a rocking bridge with two feet, so bowing-direction force drives
-the body most. The bridge resonance near 2.4 kHz is a gain applied to each mode. Modal
+strings act through a bridge with two feet (next section), so bowing-direction force drives
+the body most. Modal
 masses and foot participations are assumed: a plausible violin, not a
 measured one (radiation: see below). The body detunes notes by a few cents near its resonances, by coupling.
+
+## Bridge of the violin family
+
+`Bridge` has two parts joined by springs, after Woodhouse's model. The foot part moves with the
+two feet. The top part rocks sideways about the waist (first resonance) and bounces up and down
+(second resonance). Editable: mass, the two stiffnesses, their Q, height of the strings above the
+waist, and a mute clamped on top. `changed(mass=..., stiffness=..., mute=...)` scales a bridge, and the MIDI players
+have `--bridge-mass`, `--bridge-stiffness` and `--mute`.
+
+The two motions are added to the body modes, and the modes of the whole are computed once (symmetric
+eigenvalue problem), before rendering. The kernel is unchanged and the result is passive: only the damping between modes is
+left out. The entered body resonances are those with the usual bridge; another bridge moves them.
+
+| Bridge | Mass | Resonances, feet clamped | Waist to strings | Source |
+|---|---|---|---|---|
+| Violin | 2.4 g | 2900 and 6000 Hz | 19 mm | Woodhouse; inertia 4.3e-7 kg m2 |
+| Viola | 3.6 g | 2300 and 4700 Hz | 22 mm | assumed, from the violin |
+| Cello | 19 g | 1400 and 2800 Hz | 49 mm | mass measured; first resonance from measurements in place; the rest assumed |
+| Double bass | 60 g | 1500 and 3000 Hz | 90 mm | assumed |
+
+- Each string has its own bow direction, tangent to the top of the bridge (radius 42 to 90 mm, assumed). This is how
+  the bow reaches the bouncing motion, most on the outer strings.
+- Shares of the mass that rock (50 %) and bounce (60 %) and the Q of the springs (15) are assumed, except
+  the rocking share of the violin, which follows from the measured inertia. The hill is damped mostly by the body.
+- Not modelled: forward and backward motion, bending of the legs, contact of the feet with the top.
 
 ## Cello
 
@@ -195,9 +220,9 @@ measured on a cello D string and the Q of steel strings, 34.
 `cello_like_body` is built like the violin body, with its own numbers:
 
 - modes entered at 98, 144, 172, 203, 219 and 281 Hz (Bynum and Rossing; Zhang and Woodhouse);
-- main mode at 172 Hz, its mass set so that the conductance along the bow is 0.115 s/kg; Fleischer
-  measured 0.10 to 0.13 near 165 Hz;
-- bridge resonance at 1350 Hz (1200 to 1500 on three cellos, Zhang and Woodhouse).
+- main mode at 172 Hz, its mass set so that the conductance along the bow is 0.115 s/kg on average
+  (0.15 on C to 0.085 on A, as the bow is tilted); Fleischer measured 0.10 to 0.13 near 165 Hz;
+- bridge: 19 g; measured in place at 1200 to 1500 Hz on three cellos (Zhang and Woodhouse).
 
 The other masses, plate dimensions, foot participations and damping (violin trend, moved down)
 are assumed: a plausible cello, not a measured one.
@@ -250,7 +275,7 @@ for basses). Diameters, stiffness and losses are assumed, close to those of the 
   600 Hz) from 60 to 8000 Hz, the difference is 3.0 dB rms; single real notes scatter by 4.3 dB around
   their own mean curve;
 - no absolute bridge mobility of a double bass was found. Masses, plate dimensions, participations, damping
-  and the bridge resonance (1000 Hz) are assumed. The conductance along the bow is 0.024 s/kg at 113 Hz.
+  and the bridge are assumed. The conductance along the bow is 0.024 s/kg at 113 Hz.
 
 `render_bowed_contrabass.py` bows 140 to 170 mm from the bridge at 0.22 m/s with 1.9 (G) to 3.6 N (A). No
 table of double bass bow forces was found: these come from trials on the model. A string left by the bow
@@ -283,7 +308,10 @@ Mean share of the energy of a note in each band, in dB, same pitches, real notes
   below the air mode.
 - The back faces away from the top: its sound has the opposite sign, at half the level (assumed).
 - A gain by frequency on the plate modes (`radiation_trim`) stands for what the plate formula leaves
-  out: arching, f-holes, the second bridge resonance. It is a fit, not a prediction.
+  out: arching, f-holes. It is a fit, not a prediction. It was fitted again when the bridge became
+  a mechanical part. In bands of a third of an octave up to 6.5 kHz, notes played by the model are then 3.2 (violin and
+  viola), 2.6 (cello) and 4.2 dB rms (double bass) from the recorded ones; 4.1, 3.5, 3.7 and 3.1 before.
+  The double bass lacks sound above 5 kHz, where its body model stops.
 - The recordings include their room and microphone, so the balance is no finer than a few dB. The
   listener is in one direction; real instruments radiate differently all around above 1 kHz.
 
@@ -400,6 +428,7 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - E. Jansson, [Acoustics for Violin and Guitar Makers, chapter 8](https://www.speech.kth.se/music/acviguit4/part8.pdf), KTH: spectra of good and poor violins.
 - E. Jansson, [Acoustics for Violin and Guitar Makers, chapter 4](https://www.speech.kth.se/music/acviguit4/part4.pdf), KTH: violin string masses, partial frequencies and bandwidths.
 - G. Bissinger, [Structural acoustics of good and bad violins](http://strad3d.org/files/bissinger/JASA%202008%20Struct%20Acoust%20good%20bad%20violins.pdf), JASA, 2008: signature modes, damping trend.
+- J. Woodhouse, [Tonal adjustment in the violin: the bridge](https://euphonics.org/7-5-tonal-adjustment-in-the-violin/): rocking and bouncing resonances, inertia, masses, mutes.
 - J. Woodhouse, [On the "bridge hill" of the violin](https://archive.violinbridges.co.uk/wp-content/uploads/2015/06/Bridgehill.pdf), 2004: plate and bridge dimensions.
 - I. Barbancho et al., [Inharmonicity-Based Method for the Automatic Generation of Guitar Tablature](https://riuma.uma.es/entities/publication/a6596b84-8c45-4440-827c-d79247375685), IEEE, 2012, table II: average `B` of classical and electric guitar strings.
 - [Inharmonicity of Sounds from Electric Guitars](https://www.ce.cit.tum.de/fileadmin/w00cgn/mmk/Lehre/Musikalische_Akustik/PDF/1048.pdf), table 1: `B` of electric strings, attributed to Zollner 2007.
@@ -416,3 +445,24 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - J. Pakarinen, [Spatially Distributed Computational Modeling of a Nonlinear Vibrating String](https://core.ac.uk/download/80700836.pdf), 2004, and J. O. Smith, [Tension Modulation](https://ccrma.stanford.edu/%7Ejos/pasp/Tension_Modulation.html): elongation from waves, delay variation.
 - D. Chadefaux, J.-L. Le Carrou, B. Fabre, [Experimentally based description of harp plucking](https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A5_Chadefaux_HarpPluckingDescription.pdf), 2012, and its [modelling companion](https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A6_Chadefaux_HarpPluckingModeling.pdf): sticking and slipping phases, durations.
 - VibeReverb 1.6.0, `docs/ARCHITECTURE.md` and `docs/REFERENCES.md` of its repository: origin of the room reverb, with its own sources (Allen and Berry 1979, Jot and Chaigne 1991, Schroeder 1962, Moorer 1979, Schlecht and Habets 2015, Valimaki and Liski 2017).
+
+## MIDI files
+
+`play_midi.py` bows a MIDI file on the violin, viola, cello or double bass; `pluck_midi.py` plucks it on
+a classical guitar or on one of those four instruments. One file is one instrument: `--voices` selects
+tracks and `--transpose` moves the notes. A MIDI file has no fingering and no bowing, so
+`midi_score.py` chooses the strings with costs set by hand (low position, span of the hand, changes of
+string, strings that still sound), and `play_midi.py` changes bow on each quarter note. This is not a model of a
+musician. A chord that needs two notes on one string, or a note out of range, stops the program with the
+name of the notes and the bar.
+
+- Bow: two strings at most under the hair. In chords of three or four notes the low strings come first,
+  for 0.20 to 0.25 s. Each part is played up to four times to correct the finger, as in the quartet.
+- Plucked strings: each note is a run of the whole instrument with the held notes stopped and the others
+  free, and the runs are added. Two notes that sound together are therefore not coupled in tension.
+- Tuning of four bars with chords: 1 to 2 cents rms (violin, viola, cello). On the double bass, played
+  alone in a single line, 6 cents rms, median 1; the worst is a note of 0.15 s, 36 cents off.
+  Single plucked notes over the whole range are within 6 cents, except at body resonances: up to 12 on the
+  double bass, 9 on the viola and guitar, 8 on the cello.
+- Limits: 12 semitones above the open string on the highest string, 9 on the others (12 on the guitar);
+  no slur, tempo rubato or dynamics beyond the velocities and tempo changes of the file, besides small default ones.
