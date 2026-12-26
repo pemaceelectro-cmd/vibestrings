@@ -25,6 +25,15 @@ class ModalBody:
     radiation: np.ndarray   # m^2, pressure at 1 m = rho/(2 pi) sum(R q'' + 2 pi f S q')
     quadrature: np.ndarray | None = None    # m^2, S above: part a quarter period late
 
+    side: np.ndarray | None = None          # m^2, [2, mode]: R and S of half the difference of two microphones
+
+    @property
+    def side_factors(self):
+        """Factors of q'' and q' in the difference signal; no column when the body is heard in mono."""
+        if self.side is None:
+            return np.zeros((2, 0))
+        return self.side * np.array([np.ones(len(self.freq)), 2 * np.pi * self.freq])
+
     @property
     def velocity_radiation(self):
         """Factor of q' in the radiated pressure."""
@@ -503,12 +512,37 @@ PIANO_BRIDGE = ((1, 7, 16, 33, 53, 71, 88),                      # keys
                 (0.44, 0.47, 0.59, 0.54, 0.88, 1.16, 1.27),      # m, across, then along the case
                 (1.75, 1.63, 1.26, 0.83, 0.23, 0.05, 0.03))
 PIANO_LOSS = ((0, 60, 200, 1200, 1500, 2000, 9000), (0.045, 0.040, 0.023, 0.021, 0.028, 0.020, 0.020))
-PIANO_TRIM = ((50, -10), (63, -6), (80, 3), (100, 7), (140, 2), (200, -6), (300, 0), (800, 2), (1000, -3),
-              (1250, -12), (1600, -9), (2000, -10), (2500, -14), (3200, -14), (4000, -21), (5000, -32), (8000, -30))
+PIANO_TRIM = ((50, -21), (65, -13), (80, -7), (100, -4), (130, -5), (165, -8), (210, -7), (270, -6),
+              (350, -7), (450, -4), (600, 0), (800, 1), (1000, -6), (1250, -17), (1600, -14),
+              (2000, -13), (2500, -16), (3200, -22), (4200, -28), (5500, -34), (8000, -40))
+PIANO_MOBILITY = ((60, 1.2e-3), (150, 1.0e-3), (300, 6e-4), (600, 3e-4), (1160, 1.2e-4),
+                  (2000, 1e-4))     # Hz, s/kg
+# The board narrows towards the treble, where it cannot follow low frequencies: key, Hz. Set on the
+# attack of recorded notes, whose low thump almost vanishes in the treble.
+PIANO_NARROW = ((28, 40, 52, 64, 70, 76, 88), (70, 200, 380, 520, 800, 1400, 2000))
+PIANO_TREBLE = ((46, 58, 66, 74, 82), (0, 12, 20, 22, 14))        # key, dB: level of recorded high notes
 RIB_CUTOFF = 1160.0          # Hz
 
 
-def piano_like_body(keys, mobility=7.0e-4, high_mobility=2.8e-4, max_freq=8000.0, trim=PIANO_TRIM):
+# Two microphones above the board, m, in the axes of the plate (across, along, up): assumed.
+PIANO_MICROPHONES = ((0.40, 0.45, 0.35), (0.95, 0.75, 0.35))
+
+
+def _clamped(m, u):
+    """Shape of bending mode m of a beam clamped at both ends, u from 0 to 1. Mean square 1."""
+    k = (m + 0.5) * np.pi
+    even = -1.0 if m % 2 else 1.0
+    return np.sin(k * u) - np.cos(k * u) + np.exp(-k * u) - even * np.exp(-k * (1 - u))
+
+
+def _heard(motion, distance, f):
+    """Sum of the motion seen from each microphone, times exp(-j k (r - nearest)) / r. Complex, m^2."""
+    k = 2 * np.pi * f / AIR_SOUND_SPEED
+    nearest = min(np.min(r) for r in distance)
+    return np.array([np.sum(motion * np.exp(-1j * k * (r - nearest)) / r) for r in distance])
+
+
+def piano_like_body(keys, mobility=PIANO_MOBILITY, max_freq=8000.0, trim=PIANO_TRIM):
     """Soundboard under the strings of `keys` (1 to 88, one entry per string).
 
     Below 1160 Hz, the modes of a clamped plate with the mean mobility (s/kg) wanted at the
@@ -521,28 +555,41 @@ def piano_like_body(keys, mobility=7.0e-4, high_mobility=2.8e-4, max_freq=8000.0
     y = 0.05 + 0.74 * np.interp(keys, PIANO_BRIDGE[0], PIANO_BRIDGE[2])
     edge = 1.0 - np.exp(-(y / 0.16) ** 2)       # a clamped edge holds the end of the treble bridge
     speed = 1.39 * 0.91 / (2 * 0.0513)          # m^2/s, sqrt(D / mass per area)
+    narrow = np.interp(keys, *PIANO_NARROW)
     rows, shape = [], []
+    grid = 48
+    gx, gy = (np.arange(grid) + 0.5) * a / grid, (np.arange(grid) + 0.5) * b / grid
+    distance = [np.sqrt((gx[:, None] - mx) ** 2 + (gy[None, :] - my) ** 2 + mz**2) for mx, my, mz in PIANO_MICROPHONES]
     for m in range(1, 40):
         for n in range(1, 40):
             f = np.pi / 2 * speed * (((m + 0.45) / a) ** 2 + ((n + 0.45) / b) ** 2)
             if f > RIB_CUTOFF:
                 continue
-            k_air = 2 * np.pi * f / AIR_SOUND_SPEED
-            weight = (_sin_integral(m, a, k_air * np.sin(np.radians(25)))
-                      * _sin_integral(n, b, k_air * np.sin(np.radians(20))))
-            sign = 1.0 if (weight.real if abs(weight.real) > abs(weight.imag) else weight.imag) >= 0 else -1.0
-            rows.append((f, np.abs(weight) * sign))
-            shape.append(2 * edge * np.sin(m * np.pi * x / a) * np.sin(n * np.pi * y / b))
+            motion = np.outer(_clamped(m, gx / a), _clamped(n, gy / b)) * (a / grid) * (b / grid)
+            rows.append((f, _heard(motion, distance, f)))
+            shape.append(_clamped(m, x / a) * _clamped(n, y / b) / (1 + (narrow / f) ** 2))
     density = len(rows) / RIB_CUTOFF
-    mass = [density / (4 * mobility)] * len(rows)
+    wanted = np.log([p[0] for p in mobility]), np.log([p[1] for p in mobility])
+
+    def mean_mobility(f):
+        return np.exp(np.interp(np.log(f), *wanted))
+
+    mass = [density / (4 * mean_mobility(f)) for f, _ in rows]
     # Between the ribs: cut-off, then f = cut-off + 11.7 n^2 (one mode per 250 Hz at 2.5 kHz).
     spaces = 12
+    span = 0.8                                  # m, length of a space that moves
+    along = np.linspace(-span / 2, span / 2, 200)
+    window = np.cos(np.pi * along / span)
     centre = np.linspace(1, 88, spaces)
     width = centre[1] - centre[0]
     rng = np.random.default_rng(88)
     for i, c in enumerate(centre):
         near = np.exp(-0.5 * ((keys - c) / (0.75 * width)) ** 2) * np.sqrt(edge)
-        treble = 10 ** (np.interp(c, (52, 72), (0.0, 8.0)) / 20)    # level of recorded high notes
+        treble = 10 ** (np.interp(c, *PIANO_TREBLE) / 20)    # level of recorded high notes
+        middle = (0.05 + 0.85 * np.interp(c, PIANO_BRIDGE[0], PIANO_BRIDGE[1]),
+                  0.05 + 0.74 * np.interp(c, PIANO_BRIDGE[0], PIANO_BRIDGE[2]))
+        reach = [np.sqrt((middle[0] + 0.7 * along - mx) ** 2 + (middle[1] + 0.7 * along - my) ** 2 + mz**2)
+                 for mx, my, mz in PIANO_MICROPHONES]
         cutoff = RIB_CUTOFF * rng.uniform(0.97, 1.12)       # ribs are not evenly spaced
         for n in range(1, 40):
             f = cutoff + 11.7 * (n - 0.5 + rng.uniform(-0.2, 0.2)) ** 2
@@ -550,12 +597,17 @@ def piano_like_body(keys, mobility=7.0e-4, high_mobility=2.8e-4, max_freq=8000.0
                 break
             step = 2 * np.sqrt(11.7 * (f - cutoff) + 30.0**2)
             overlap = 0.75 * np.sqrt(np.pi)                 # sum of near^2 over the spaces
-            level = np.interp(np.log(f), np.log((RIB_CUTOFF, 2000.0)), (mobility, high_mobility))
-            rows.append((f, 0.10 * treble * np.sqrt(1000.0 / f) * rng.choice((-1.0, 1.0))))
+            # Half waves along the space between the ribs, which crosses the bridge.
+            motion = np.sin((n + 0.5) * np.pi * along / span + rng.uniform(0, np.pi)) * window
+            strength = 0.10 * treble * np.sqrt(1000.0 / f) * rng.choice((-1.0, 1.0))
+            rows.append((f, strength * _heard(motion / np.sqrt(np.sum(motion**2)), reach, f)))
             shape.append(near)
-            mass.append(overlap / (4 * level * step))
-    freq, area = np.array(rows).T
-    area = area * 10 ** (np.interp(np.log(freq), np.log([p[0] for p in trim]), [p[1] for p in trim]) / 20)
+            mass.append(overlap / (4 * mean_mobility(f) * step))
+    freq = np.array([f for f, _ in rows])
+    gain = 10 ** (np.interp(np.log(freq), np.log([p[0] for p in trim]), [p[1] for p in trim]) / 20)
+    left, right = np.array([w for _, w in rows]).T * gain
     ports = np.zeros((len(freq), 2 * len(keys)))
     ports[:, 0::2] = np.array(shape)
-    return ModalBody(freq, 1 / np.interp(freq, *PIANO_LOSS), np.array(mass), ports, area)
+    middle, side = 0.5 * (left + right), 0.5 * (left - right)
+    return ModalBody(freq, 1 / np.interp(freq, *PIANO_LOSS), np.array(mass), ports,
+                     middle.real, -middle.imag, np.array([side.real, -side.imag]))

@@ -55,7 +55,7 @@ def tour():
 def main():
     presses, pedals, seconds = {"prelude": prelude, "tour": tour}[sys.argv[1]]()
     piano = Piano({p.key for p in presses}, KEYS)
-    out = finish(piano.render(presses, pedals, seconds), 1.0)
+    out = finish(piano.render(presses, pedals, seconds, stereo=True), 1.0)
     sf.write(sys.argv[2], 0.89 * out / np.max(np.abs(out)), FS_OUT, subtype="FLOAT")
     print(f"{len(presses)} notes, {len(piano.strings)} strings, {len(out) / FS_OUT:.1f} s")
 

@@ -336,6 +336,7 @@ class StringSimulator:
         self.resting, self.rest_in = np.zeros(ns, np.int64), np.zeros(ns, np.int64)
         self.place = np.zeros((len(p.read_string), 2))   # of the strings above the coils, m
         self.emf = np.zeros((len(p.pickups), 0))         # V, voltages of the pickups
+        self.side = np.zeros(0)
         self.sample = 0
 
     def _apply(self, event):
@@ -430,13 +431,13 @@ class StringSimulator:
                 bend[s] = p.bend_delay(s, self.cents[s])
         return speed, force, bend
 
-    def _run(self, body_out, bridge_out, controls, emf):
+    def _run(self, body_out, bridge_out, side_out, controls, emf):
         p = self.p
         read = np.zeros((len(p.read_string), 2, len(body_out)))
         string_kernel.render(
             len(body_out), p.fs, p.z0, p.dist, p.far_delay, p.ap_coef, p.ap_m, p.loss, p.loss_n,
             p.period, p.stretch,
-            p.cv, p.cq, p.cf, p.body.ports, p.body.radiation, p.body.velocity_radiation,
+            p.cv, p.cq, p.cf, p.body.ports, p.body.radiation, p.body.velocity_radiation, p.body.side_factors,
             p.solve, p.drive, p.moving, p.place, p.place_share, p.place_z, p.move_ports, p.move_ports_t, p.move_solve,
             self.pos, self.r1, self.l1, self.n2, self.ap_state, self.loss_hist,
             self.square, self.square_sum, self.smooth, self.q, self.v, self.f_old, self.stage, self.ext,
@@ -447,7 +448,7 @@ class StringSimulator:
             self.hammer_strings, self.hammer, self.hammer_on, self.hammer_v, self.hammer_f,
             self.absorb, self.absorb_target, p.axes, p.first_fast, self.resting, self.rest_in,
             p.read_string, p.read_first, p.read_weight,
-            self.counters, body_out, bridge_out, read)
+            self.counters, body_out, bridge_out, side_out, read)
         electric.transduce(read, p.read_owner, p.read_law, self.place, p.fs, emf)
 
     def tension_ratio(self, i):
@@ -460,11 +461,13 @@ class StringSimulator:
 
         events: Pluck, Strike, Damp, BowStroke (one at a time per string) and PitchCurve (one per
         string). Times count from the start of this call. The voltages of the pickups are
-        left in `emf` [pickup, sample].
+        left in `emf` [pickup, sample], and half the difference between two
+        microphones in `side` for a body heard in stereo (the pressure is then their mean).
         """
         fs = self.p.fs
         body_out, bridge_out = np.zeros(frames), np.zeros(frames)
         self.emf = np.zeros((len(self.p.pickups), frames))
+        self.side = np.zeros(frames)
         strokes = sorted((e for e in events if isinstance(e, BowStroke)), key=lambda e: e.time)
         for s in {b.string for b in strokes}:
             mine = [b for b in strokes if b.string == s]
@@ -481,9 +484,10 @@ class StringSimulator:
             stop = min(i + block, frames)
             if k < len(queue):
                 stop = min(stop, int(round(queue[k].time * fs)))
-            self._run(body_out[i:stop], bridge_out[i:stop],
+            self._run(body_out[i:stop], bridge_out[i:stop], self.side[i:stop],
                       self._controls(i, stop, strokes, curves), self.emf[:, i:stop])
             i = stop
+        self.side *= AIR_DENSITY / (2 * np.pi)
         self.sample += frames
         for s, c in curves.items():
             x, values = np.asarray(c.points, dtype=float).T

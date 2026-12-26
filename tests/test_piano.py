@@ -158,12 +158,31 @@ def test_block_size_and_matrix_solution():
 
 def test_soundboard_is_passive_with_the_wanted_mobility():
     f = np.linspace(100, 1000, 4000)
-    keys = np.arange(1, 50, 4)
+    keys = np.arange(1, 30, 4)
     body = piano_like_body(keys)
     y = np.array([body.admittance(f, FS, 2 * i, 2 * i).real for i in range(len(keys))])
     assert np.min(y) > 0
-    assert 4e-4 < np.mean(y) < 1.1e-3
+    low, high = np.mean(y[:, f < 300]), np.mean(y[:, f > 700])
+    assert 4e-4 < low < 1.3e-3 and 1e-4 < high < 0.6 * low
     assert np.all(body.ports[:, 1::2] == 0)
+
+
+def test_the_two_microphones_hear_the_board_differently(three_keys):
+    """Same energy on both sides, little correlation, and their mean is the mono sound."""
+    press = [piano_midi.Press(0.0, 1.0, 40, 1.5)]
+    x = three_keys.render(press, (), 0.6, stereo=True)
+    assert x.shape == (int(0.6 * three_keys.fs), 2)
+    assert x.mean(axis=1) == pytest.approx(three_keys.render(press, (), 0.6), abs=1e-12)
+    left, right = np.sqrt(np.mean(x**2, axis=0))
+    assert 0.5 < left / right < 2 and abs(np.corrcoef(x.T)[0, 1]) < 0.7
+
+
+def test_the_attack_has_no_thump_under_the_note(three_keys):
+    """C4: little energy under the note in the first 40 ms (18 to 23 dB below the whole on recorded notes near it)."""
+    fs = three_keys.fs
+    x = three_keys.render([piano_midi.Press(0.0, 1.0, 40, 1.5)], (), 0.04, stereo=True)
+    power, f = np.sum(np.abs(np.fft.rfft(x, fs, axis=0)) ** 2, axis=1), np.arange(fs // 2 + 1)
+    assert 10 * np.log10(power[f < 0.7 * 261.6].sum() / power.sum()) < -9
 
 
 @pytest.mark.parametrize("number", [4, 16, 30, 40, 52, 64, 76])

@@ -189,21 +189,24 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
   from C3 to C6 except F#2 (30 % low); in the bass it is 2 to 3 times lower. The C5 is shorter (about 2 m against 2.74 m).
 - **Hammers.** Mass, `K` and `p` of the same table. The five felts scatter a lot, so straight lines are fitted along the
   keyboard. Felt damping `h` = 0.10 s/m is assumed. The strike point is 12 to 13 % of the length, as published.
-- **Unisons.** Strings are 0.3 to 0.7 cent apart (assumed) and always the same for a key. They push the
+- **Unisons.** Strings are 0.15 to 0.35 cent apart (assumed; twice more made high partials beat and fade too early) and always the same for a key. They push the
   bridge together, then drift apart: the fast then slow decay described by Weinreich comes from this.
 - **Tuning.** Octaves are stretched on the partials of the strings: -3 cents at A0, 0 at A4, 16 at C7, 33 at C8. The bridge pulls strings that
   move together more than one alone, so `unison_offsets` puts the mean of partials 1 to 5 in tune. Seven keys tested: within 2.5 cents.
 - **Soundboard.** Below 1160 Hz, modes of a clamped plate with the density (0.05 per Hz and 1.26 m2) and losses (about 2.3 %)
   measured by Ege, Boutillon and Rebillat. Above, where they found that waves run between the ribs, twelve spaces have their own modes,
   one per 250 Hz at 2.5 kHz, felt by the strings near them. Only the motion perpendicular to the board is coupled.
-- **Mobility.** 7e-4 s/kg on average below 1.1 kHz, 2.8e-4 above, less near the treble edge. The boards measured by others
-  have 1e-3 or more: these lower values were set so that notes die away like the recorded ones, 20 to 40 dB/s for the first second in the
-  middle and treble, a few dB/s after.
-- **Radiation** is set on the balance of notes C1 to A7 of the Salamander Grand Piano (Yamaha C5, microphones close to the strings),
+- **Mobility.** 1e-3 s/kg on average at 150 Hz, near the boards measured by others, falling to 3e-4 at 600 Hz and 1e-4 at 2 kHz: set on the decay
+  of 20 recorded notes. Median decay of the partials in the first second, in dB/s, from 60 Hz to 7 kHz (limits 200, 400, 800, 1600, 3200):
+  7 / 9 / 9 / 14 / 30 / 35, recorded 10 / 11 / 12 / 13 / 22 / 31. An earlier version had 27 between 800 and 1600 Hz, twice too fast.
+- **Narrow treble.** The strings of the treble hardly move the board at low frequency: a factor 1 / (1 + (f_n / f)^2) on the modes, f_n from 70 Hz at C3 to
+  2 kHz at the top, and the shapes of a beam clamped at its ends. The form and `f_n` are assumed and set on the attack of recorded notes. Without it every note had the
+  same thump. Energy under the note in the first 40 ms: 5 dB more than the recorded notes on average from C3 up, 10 before.
+- **Radiation** is the pressure of each mode at two microphones 35 cm above the board (places assumed), summed over its shape, so the sound is in stereo.
+  Levels per band and for the treble are set on notes A0 to D#7 of the Salamander Grand Piano (Yamaha C5, microphones close to the strings),
   as for the violin family. Only levels, decays and partial frequencies were measured: no sound is used and nothing is converted into modes.
-  In third octaves of single notes the difference is still 8.5 dB rms, weighted by level: the partials of one note of the model are
-  not those of the same note of the C5. The spectral centroid is within about 35 % on most notes, but 60 to 90 % too high on A3 and A1
-  and half of the recorded one on A7.
+  The difference is still 8 to 9 dB rms in third octaves of single notes, weighted by level, no better than before: the partials of one note of the
+  model are not those of the same note of the C5. Levels from key to key are within 4 dB of the recorded ones on most keys, up to 9 on a few in the fifth and sixth octaves.
 - **Dampers** take a share of the wave at each round trip (60 dB in 0.5 s in the bass to 0.12 s at F6, assumed), equal for all
   partials. No damper above F6. Sustain, sostenuto and una corda pedals; the last one strikes two strings of three.
 - **One run.** A piece is one run of the whole instrument, so a key can be struck again while its strings move, and
@@ -498,7 +501,7 @@ These checks compare the reverb with its own room model, not with recordings of 
 
 ## Measured results
 
-918 tests pass. Linux container, 4 cores.
+920 tests pass. Linux container, 4 cores.
 
 | Check | Result |
 |---|---|
