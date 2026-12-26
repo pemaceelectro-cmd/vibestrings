@@ -168,10 +168,53 @@ modes are solved jointly at each sample, without an added delay, so sympathetic
 vibration comes from bridge motion. Each mode is a mass, spring and damper discretized
 by the trapezoidal rule with exact pole placement.
 
-Modes come from an orthotropic plate formula plus one hand-entered air mode. No
-impulse response is used. Radiated pressure is a fixed weighted sum of modal
+Low modes are entered by hand from published measurements; the modes above come from an
+orthotropic plate formula. No impulse response is used by the model or converted into its modes. Radiated pressure is a fixed weighted sum of modal
 accelerations and, for the violin, viola and cello plates, velocities: the parts of a plate are at
-different distances from the listener, so part of its sound comes a quarter period late. The body is a plausible guitar-like set, not a measured guitar.
+different distances from the listener, so part of its sound comes a quarter period late.
+
+## Bodies against measurements
+
+Published data sets give the bridge mobility (velocity per newton) of real instruments. Averages by
+third of an octave were computed from them once, to correct and check the bodies. The entered values
+are typed constants: medians for the guitar, rounded averages for the violin.
+
+| Body | Measurements | Difference in mobility, dB rms, before | now |
+|---|---|---|---|
+| Guitar | 39 classical and flamenco guitars of full size (Mores 2021), 80 to 8000 Hz | 6.2 | 3.3 |
+| Violin | 3 violins (CNSM data set 2026), 250 to 8000 Hz | 4.6 | 3.1 |
+| Cello | 1 beginner's cello, wooden bridge (Mayer and Pamies-Vila 2026), 80 to 5000 Hz | 6.5 | 6.1 |
+| Viola, double bass | none found | | |
+
+- **Guitar:** eight modes are entered with their median frequency, Q and peak: neck, air (100 Hz), top
+  with back, top against back, cross mode, and three from 352 to 443 Hz. Two are moved inside the
+  measured range so that they do not sit on an open string: neck 78 Hz (76 to 90), top 204 Hz (184 to 209).
+  Above 450 Hz, a plate carries the bridge as a rigid part, which lowers the mobility above 2 kHz as measured.
+  Below the air mode the flow of the hole cancels that of the top. The other radiation areas are assumed;
+  the levels of the air and top modes agree with microphones 10 cm above the same guitars.
+- **Violin:** the B1 modes of the three violins move about twice as much as assumed before, and are more
+  damped (Q 13 to 26); the model has Q 22. Bissinger found about 41 on violins hung freely: a held
+  violin is more damped. All three have a strong mode near 1000 to 1050 Hz, now entered at 1020 Hz. The hill near 2.5 kHz
+  is broad: the rocking spring has Q 2 and the bridge rocks at 3.1 kHz (Bissinger: 2.6 to 3.6). The mode A1
+  (469 Hz) is left out. B1- and B1+ radiate about as much as each
+  other and the air mode less than half of it (0.6, 0.7 and 0.24 Pa/N at 1 m in one direction; Bissinger's averages: 1.0, 0.95 and 0.3).
+- **Cello:** the main mode has Q 24 (18 to 26 measured on cellos, about 39 on this one) and the mode at
+  281 Hz moves twice as much. The bridge rocks at 1050 Hz: the hill is near 800 to 1000 Hz on this cello. The
+  model still moves too much near 1250 Hz (13 dB) and its main mode is lower than on this cello (194 Hz).
+- **Viola and double bass:** no table of bridge mobility was found. They follow the damping and bridge changes of
+  the violin and the cello; the bass bridge resonances are lower than the cello's (Askenfelt). This stays assumed.
+
+**Folk guitar** (`folk_guitar_like_body`): mode frequencies from the modal analysis of one large flat-top guitar
+(Russell); main top mode at about 0.007 s/kg times Q, where Gore gives about 0.012 for the best factory
+steel-string guitars; the other levels, Q, radiation, bridge mass and brace share are assumed. The strings are steel (B, E) and
+phosphor bronze presets with the published gauges and tensions of a light set (.012 to .053); core sizes and losses
+are assumed. `render_folk_guitar.py` plays a short original piece with picks.
+
+Next to a body resonance the bridge pulls the fundamental of a note and not its other partials. On both guitars,
+`pluck_midi.by_ear` therefore puts partials 1 to 5 in tune on average instead of the fundamental: offsets reach 20 cents,
+on G2 near the air mode. A real fret does not follow each note this way.
+
+`tests/test_body_measurements.py` holds the measured averages of the guitar and the violin.
 
 ## Violin
 
@@ -182,9 +225,8 @@ and 4.9). Partial 10 is 19, 17, 1 and 4 cents sharp on G, D, A and E.
 `violin_like_body`: modes A0, CBR, B1- and B1+ at published average frequencies
 (Bissinger), then top and back plate modes from the dimensions of Woodhouse's model. The
 strings act through a bridge with two feet (next section), so bowing-direction force drives
-the body most. Modal
-masses and foot participations are assumed: a plausible violin, not a
-measured one (radiation: see below). The body detunes notes by a few cents near its resonances, by coupling.
+the body most. Modal masses are set on measured bridge mobilities (previous section); foot
+participations are assumed (radiation: see below). The body detunes notes by a few cents near its resonances, by coupling.
 
 ## Bridge of the violin family
 
@@ -200,15 +242,15 @@ left out. The entered body resonances are those with the usual bridge; another b
 
 | Bridge | Mass | Resonances, feet clamped | Waist to strings | Source |
 |---|---|---|---|---|
-| Violin | 2.4 g | 2900 and 6000 Hz | 19 mm | Woodhouse; inertia 4.3e-7 kg m2 |
-| Viola | 3.6 g | 2300 and 4700 Hz | 22 mm | assumed, from the violin |
-| Cello | 19 g | 1400 and 2800 Hz | 49 mm | mass measured; first resonance from measurements in place; the rest assumed |
-| Double bass | 60 g | 1500 and 3000 Hz | 90 mm | assumed |
+| Violin | 2.4 g | 3100 and 6000 Hz | 19 mm | Woodhouse; inertia 4.3e-7 kg m2; Bissinger |
+| Viola | 3.6 g | 2450 and 4700 Hz | 22 mm | assumed, from the violin |
+| Cello | 19 g | 1050 and 2800 Hz | 49 mm | mass measured; first resonance set on a measured hill; the rest assumed |
+| Double bass | 60 g | 900 and 2000 Hz | 90 mm | assumed |
 
 - Each string has its own bow direction, tangent to the top of the bridge (radius 42 to 90 mm, assumed). This is how
   the bow reaches the bouncing motion, most on the outer strings.
-- Shares of the mass that rock (50 %) and bounce (60 %) and the Q of the springs (15) are assumed, except
-  the rocking share of the violin, which follows from the measured inertia. The hill is damped mostly by the body.
+- Shares of the mass that rock (50 %) and bounce (60 %) are assumed, except the rocking share of the violin, which follows from the
+  measured inertia. The Q of the rocking spring is 2 to 2.5, set on the measured hills; the other spring has 15, assumed.
 - Not modelled: forward and backward motion, bending of the legs, contact of the feet with the top.
 
 ## Cello
@@ -220,9 +262,9 @@ measured on a cello D string and the Q of steel strings, 34.
 `cello_like_body` is built like the violin body, with its own numbers:
 
 - modes entered at 98, 144, 172, 203, 219 and 281 Hz (Bynum and Rossing; Zhang and Woodhouse);
-- main mode at 172 Hz, its mass set so that the conductance along the bow is 0.115 s/kg on average
-  (0.15 on C to 0.085 on A, as the bow is tilted); Fleischer measured 0.10 to 0.13 near 165 Hz;
-- bridge: 19 g; measured in place at 1200 to 1500 Hz on three cellos (Zhang and Woodhouse).
+- main mode at 172 Hz, its mass set so that the conductance along the bow is 0.10 s/kg on average
+  (as the bow is tilted, more on C than on A); Fleischer measured 0.10 to 0.13 near 165 Hz;
+- bridge: 19 g; its resonance was measured in place at 1200 to 1500 Hz on three cellos (Zhang and Woodhouse), lower on the cello of the previous section.
 
 The other masses, plate dimensions, foot participations and damping (violin trend, moved down)
 are assumed: a plausible cello, not a measured one.
@@ -309,8 +351,9 @@ Mean share of the energy of a note in each band, in dB, same pitches, real notes
 - The back faces away from the top: its sound has the opposite sign, at half the level (assumed).
 - A gain by frequency on the plate modes (`radiation_trim`) stands for what the plate formula leaves
   out: arching, f-holes. It is a fit, not a prediction. It was fitted again when the bridge became
-  a mechanical part. In bands of a third of an octave up to 6.5 kHz, notes played by the model are then 3.2 (violin and
-  viola), 2.6 (cello) and 4.2 dB rms (double bass) from the recorded ones; 4.1, 3.5, 3.7 and 3.1 before.
+  a mechanical part, and again on the measured bodies. In bands of a third of an octave up to 6.5 kHz, notes played by the model are then 2.8 (violin and
+  viola), 2.3 (cello) and 4.1 dB rms (double bass) from the recorded ones; 3.2, 3.2, 2.6 and 4.2 before the bodies
+  were set on measurements. The table above dates from before the bridge.
   The double bass lacks sound above 5 kHz, where its body model stops.
 - The recordings include their room and microphone, so the balance is no finer than a few dB. The
   listener is in one direction; real instruments radiate differently all around above 1 kHz.
@@ -357,7 +400,7 @@ These checks compare the reverb with its own room model, not with recordings of 
 
 ## Measured results
 
-482 tests pass. Linux container, 4 cores.
+685 tests pass. Linux container, 4 cores.
 
 | Check | Result |
 |---|---|
@@ -425,6 +468,11 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - A. Brown, [Double bass plate modes by laser vibrometer](https://awbmusic.com/wp-content/uploads/2021/06/2004_Documentation_of_Double_Bass_Plate_Modes_Using_the_Scanning_Laser_Vibrometer.pdf), 2004: modes of two double basses.
 - J. Kirkness, [Double bass string tensions](https://jordankirkness.tripod.com/dbstringtension.html): tensions of published string sets.
 - K. Guettler, [The bowed string](https://knutsacoustics.com/files/thesis-guettler-020607.pdf), thesis, KTH, 2002: impedances of double bass strings.
+- D. Russell, [Modal Analysis of an Acoustic Folk Guitar](https://www.acs.psu.edu/drussell/guitars/hummingbird.html), Penn State: mode frequencies.
+- D'Addario, [EJ16 phosphor bronze set](https://daddario.com/products/guitar/acoustic-guitar/phosphor-bronze/ej16-phosphor-bronze-acoustic-guitar-strings-light-12-53): tensions.
+- R. Mores, [Archive for the acoustical documentation of classical Spanish guitars, flamenco guitars and romantic guitars](https://zenodo.org/records/4604577), 2021, CC BY 4.0: bridge mobility and near-field sound of 65 guitars.
+- [CNSM Dataset](https://zenodo.org/records/18696786), 2026, CC BY 4.0: bridge admittance of three violins.
+- A. Mayer, M. Pamies-Vila, [A Comparative Study of 3D-Printed Cello Bridges, data set](https://zenodo.org/records/20797149), 2026, CC BY 4.0: hammer measurements on a cello; the wooden bridge is used here.
 - E. Jansson, [Acoustics for Violin and Guitar Makers, chapter 8](https://www.speech.kth.se/music/acviguit4/part8.pdf), KTH: spectra of good and poor violins.
 - E. Jansson, [Acoustics for Violin and Guitar Makers, chapter 4](https://www.speech.kth.se/music/acviguit4/part4.pdf), KTH: violin string masses, partial frequencies and bandwidths.
 - G. Bissinger, [Structural acoustics of good and bad violins](http://strad3d.org/files/bissinger/JASA%202008%20Struct%20Acoust%20good%20bad%20violins.pdf), JASA, 2008: signature modes, damping trend.
