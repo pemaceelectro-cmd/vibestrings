@@ -371,6 +371,13 @@ Use this table during technical design and code review.
   - US10978031B2 and US7429699B2 could not be opened: **not checked**.
   - VS-P01, VS-P02 (its text names longitudinal vibration) and VS-P06 remain open. A screening, not an exhaustive search.
 
+### 6.7 Electromagnetic sustainer (2026-12-26)
+
+- **Origin:** principle of US4075921 (Heet, two coils and an amplifier, reversed current for harmonics), indexed as expired; own discretisation on the lines of the string.
+- **Searched** (web, two queries on simulated sustainers and on simulated feedback): US4941388 (sustainer with coils balanced against direct coupling), indexed as expired. US7572972B2 (Softube, feedback through an amplifier, a room and a string emulator),
+  indexed as expired for fees; no amplifier or room is in the loop here. Other results are physical devices. No claim on a sustainer acting on a simulated string was seen. A screening, not an exhaustive search.
+- The product name of the device is a trademark: code and documentation say "electromagnetic sustainer". This does not change VS-P06.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

@@ -13,6 +13,7 @@ from ..exciters.bow import Bow, BowStroke
 from ..exciters.finger import PitchCurve
 from ..exciters.hammer import Strike
 from ..exciters.pluck import F_REF, Damp, Pluck
+from ..exciters.sustainer import Sustain, Sustainer
 from ..resonators.modal_body import AIR_DENSITY, rigid_body
 
 
@@ -38,6 +39,7 @@ class PreparedStrings:
     fast: number of strings, the last ones, computed at 2 fs on a body at fs. For high
     strings, whose loops are too short at fs. planar: leave out the vibration along the
     plate, for a body that does not feel it. axial: `AxialWaves`, or None.
+    sustainer: a `Sustainer` that `Sustain` events bring over a string, or None.
     pickups: `MagneticPickup`s; their voltages are in `StringSimulator.emf` after a render. Counts and delays of a string are at its rate.
     """
 
@@ -46,7 +48,8 @@ class PreparedStrings:
     def __init__(self, strings, fs, body=None, pluck_position=0.2,
                  loss_half_order=None, tuning_cents=None,
                  tension_variation=True, tuning_axis=0, bow=None, matrix=None, fast=0,
-                 planar=False, pickups=(), axial=None):
+                 planar=False, pickups=(), axial=None,
+                 sustainer: Sustainer | None = None):
         self.strings = list(strings)
         self.fs = float(fs)
         self.tuning_axis = tuning_axis
@@ -57,9 +60,9 @@ class PreparedStrings:
             raise ValueError("this body moves along the plate too")
         self.axes = 1 if planar else 2
         self.first_fast = ns - fast
-        self.pickups = tuple(pickups)
-        if self.pickups and fast:
-            raise ValueError("no pickup on strings at twice the rate")
+        self.pickups, self.sustainer = tuple(pickups), sustainer
+        if (self.pickups or sustainer) and fast:
+            raise ValueError("no pickup or sustainer on strings at twice the rate")
         self.rate = np.where(np.arange(ns) < self.first_fast, self.fs, 2 * self.fs)
         self.z0 = np.array([s.impedance for s in self.strings])
         self.dist = np.zeros(ns, np.int64)
@@ -100,6 +103,7 @@ class PreparedStrings:
                                  for i, s in enumerate(self.strings)])
         self._bend = [None] * ns
         self._prepare_pickups()
+        self._prepare_sustainer()
         self.cv, self.cq, self.cf = self.body.discretize(self.fs)
         g = (self.body.ports * self.cf[:, None]).T @ self.body.ports
         z = np.repeat(self.z0, 2)
@@ -155,6 +159,8 @@ class PreparedStrings:
         # Groups of hairs on each side of the contact point, where the line leaves room.
         reach = int(np.ceil(self._half_width(i, self.bow.width)))
         coils = [x + p.aperture for p in self.pickups for x in p.places(i)]
+        if self.sustainer:
+            coils += [x + self.sustainer.aperture for x in self.sustainer.coils]
         nut_reach = max([reach] + [int(np.ceil(x / self._spacing(i, f_target))) - int(self.dist[i]) for x in coils])
         self.nut_gap[i] = max(0, min(nut_reach, int(self.far_delay[i] - 8) // 2))
         self.bridge_gap[i] = min(reach, self.dist[i] - 1)
@@ -215,6 +221,25 @@ class PreparedStrings:
             w[:len(r[2])] = r[2]
         self.read_owner = np.array(owner, np.int64)
         self.read_law = np.array(law, dtype=float).reshape(-1, 5)
+
+    def _prepare_sustainer(self):
+        """One row per string that is long enough to pass under the whole device."""
+        d, rows, weights = self.sustainer, [], []
+        for i, s in enumerate(self.strings) if d else ():
+            if d.coils[1] + d.aperture >= s.length:
+                continue
+            step, reach = self._spacing(i, self.pitch[i]), int(self.dist[i] + self.nut_gap[i])
+            # One sample away from the bridge, where a wave has already been taken.
+            found = [electric.window(x, d.aperture, step, 1, reach) for x in d.coils]
+            rows.append((i, *(int(self.dist[i]) - first - len(w) + 1 for first, w in found)))
+            weights.append([w[::-1] for _, w in found])
+        self.sus = np.array(rows, np.int64).reshape(-1, 3)
+        self.sus_weight = np.zeros((len(rows), 2, max((len(w) for pair in weights for w in pair), default=0)))
+        for r, pair in enumerate(weights):
+            for k, w in enumerate(pair):
+                self.sus_weight[r, k, :len(w)] = w
+        law = (d.gain, d.noise * np.sqrt(self.fs / 48000), *d.corners(self.fs)) if d else (0.0,) * 5
+        self.sus_law = np.tile(law, (len(rows), 1))
 
     def _prepare_axial(self, axial, matrix):
         """One row per string with waves along it: whole numbers of samples and of cells, so
@@ -374,6 +399,8 @@ class StringSimulator:
         self.axial_history = np.zeros((rows, 4 * half + 2))
         self.axial_slow = np.zeros(rows)
         self.axial_square, self.axial_near, self.axial_away = (np.zeros((rows, cells)) for _ in range(3))
+        self.sus_polarity, self.sus_state = np.zeros(ns), np.zeros((len(p.sus), 3))
+        self.sus_seed = np.arange(1, len(p.sus) + 1, dtype=np.int64)
         self.side = np.zeros(0)
         self.sample = 0
 
@@ -384,6 +411,13 @@ class StringSimulator:
             self._strike(event)
             return
         s = event.string
+        if isinstance(event, Sustain):
+            if s not in self.p.sus[:, 0]:
+                raise ValueError("no sustainer over this string, or the string is too short for it")
+            self.sus_polarity[s] = -1.0 if event.harmonic else 1.0
+            self.absorb_target[s] = self.damper_target[s] = 0.0
+            self.resting[s] = self.rest_in[s] = 0
+            return
         if isinstance(event, Damp):
             self.damper_target[s] = event.resistance
             self.absorb_target[s] = event.absorption
@@ -451,10 +485,10 @@ class StringSimulator:
             self.ext[s] = self.u_old[s] = 0.0
             self.axial_on[self.p.axial[:, 0] == s] = 1
 
-    def _controls(self, start, stop, strokes, curves):
-        """Bow speed, bow force and finger delay for samples start..stop of a render."""
+    def _controls(self, start, stop, strokes, curves, sustains):
+        """Bow speed, bow force, finger delay and largest force of the sustainer for samples start..stop of a render."""
         p, shape = self.p, (len(self.p.strings), stop - start)
-        speed, force, bend = np.zeros(shape), np.zeros(shape), np.zeros(shape)
+        speed, force, bend, limit = (np.zeros(shape) for _ in range(4))
         t = np.arange(start, stop) / p.fs
         for b in strokes:
             if b.time <= t[-1] and b.end >= t[0]:
@@ -462,13 +496,17 @@ class StringSimulator:
                 x, v, f = np.asarray(b.points, dtype=float).T
                 speed[b.string, on] = np.interp(t[on], x, v)
                 force[b.string, on] = np.interp(t[on], x, f)
+        for b in sustains:
+            if b.time <= t[-1] and b.end >= t[0]:
+                x, f = np.asarray(b.points, dtype=float).T
+                limit[b.string] += np.interp(t, b.time + x, f, 0.0, 0.0)
         for s in range(shape[0]):
             if s in curves:
                 x, c = np.asarray(curves[s].points, dtype=float).T
                 bend[s] = p.bend_delay(s, np.interp(t, x, c))
             elif self.cents[s] != 0.0:
                 bend[s] = p.bend_delay(s, self.cents[s])
-        return speed, force, bend
+        return speed, force, bend, limit
 
     def _run(self, body_out, bridge_out, side_out, controls, emf):
         p = self.p
@@ -483,12 +521,13 @@ class StringSimulator:
             self.u_old, self.fade, self.damper, self.damper_target, self.gesture,
             p.torsion, p.nut_gap, self.share, p.hair_r, p.hair_k, p.friction, p.friction_step, p.hair, p.bow.grain,
             p.heat, self.bow_dir, self.n3, self.temperature, self.hair_x, self.travel, self.tors_b, self.tors_n,
-            self.tors_lp, self.bowed, *controls,
+            self.tors_lp, self.bowed, *controls[:3],
             self.hammer_strings, self.hammer, self.hammer_on, self.hammer_v, self.hammer_f,
             self.absorb, self.absorb_target, p.axes, p.first_fast, self.resting, self.rest_in,
             p.axial, p.axial_law, p.move_mobility, self.axial_on, self.axial_at,
             self.axial_history, self.axial_slow, self.axial_square, self.axial_near, self.axial_away,
             p.read_string, p.read_first, p.read_weight,
+            p.sus, p.sus_weight, p.sus_law, controls[3], self.sus_polarity, self.sus_state, self.sus_seed,
             self.counters, body_out, bridge_out, side_out, read)
         electric.transduce(read, p.read_owner, p.read_law, self.place, p.fs, emf)
 
@@ -500,7 +539,7 @@ class StringSimulator:
     def render(self, frames, events=(), block=512):
         """Return (pressure at 1 m in Pa, normal bridge force in N).
 
-        events: Pluck, Strike, Damp, BowStroke (one at a time per string) and PitchCurve (one per
+        events: Pluck, Strike, Damp, BowStroke and Sustain (one at a time per string) and PitchCurve (one per
         string). Times count from the start of this call. The voltages of the pickups are
         left in `emf` [pickup, sample], and half the difference between two
         microphones in `side` for a body heard in stereo (the pressure is then their mean).
@@ -514,6 +553,9 @@ class StringSimulator:
             mine = [b for b in strokes if b.string == s]
             if any(a.end >= b.time for a, b in zip(mine, mine[1:])):
                 raise ValueError("strokes overlap on one string; use one stroke with more points")
+        sustains = sorted((e for e in events if isinstance(e, Sustain)), key=lambda e: e.time)
+        if any(a.string == b.string and a.end > b.time for k, a in enumerate(sustains) for b in sustains[k + 1:]):
+            raise ValueError("sustains overlap on one string; use one with more points")
         curves = {e.string: e for e in events if isinstance(e, PitchCurve)}
         if len(curves) != sum(isinstance(e, PitchCurve) for e in events):
             raise ValueError("give one pitch curve per string")
@@ -526,7 +568,7 @@ class StringSimulator:
             if k < len(queue):
                 stop = min(stop, int(round(queue[k].time * fs)))
             self._run(body_out[i:stop], bridge_out[i:stop], self.side[i:stop],
-                      self._controls(i, stop, strokes, curves), self.emf[:, i:stop])
+                      self._controls(i, stop, strokes, curves, sustains), self.emf[:, i:stop])
             i = stop
         self.side *= AIR_DENSITY / (2 * np.pi)
         self.sample += frames

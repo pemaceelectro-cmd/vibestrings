@@ -23,6 +23,7 @@
 | Metallic bass and noise of the piano | Waves along the strings in a second waveguide, noise of the keys from damped modes set on recorded levels | Tested, listening pending |
 | Speed of the piano | Strings below C#6 and the soundboard at 48 kHz, the others at 96 kHz; damped strings not computed once still; one vibration axis | Tested, listening pending |
 | Pickups | Published flux law read on the lines, passive circuit integrated exactly, 96 kHz; the pickup never acts on the string | Tested, listening pending |
+| Electromagnetic sustainer | Sensing and driving coils on the lines, saturated amplifier, force limit as the gesture | Tested, listening pending |
 | Neck of solid instruments | Bending modes lumped at the bridge, participation from the stopped length | Tested, Q assumed |
 | License | GPL-3.0, "only" or "or later". `acoustics/` and `dsp/band_filter.py` derive from VibeReverb, which is under GPL v3 | Open |
 
