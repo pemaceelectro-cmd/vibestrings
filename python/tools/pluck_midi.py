@@ -3,14 +3,15 @@ or electric guitar and bass, dry.
 
 Usage: python python/tools/pluck_midi.py INPUT.mid OUTPUT.wav [--instrument cello]
            [--transpose SEMITONES] [--bars N] [--voices N ...] [--let-ring]
-           [--pickup POSITION] [--volume 0-1] [--tone 0-1]
+           [--pickup POSITION] [--volume 0-1] [--tone 0-1] [--sustainer] [--harmonic]
            [--bridge-mass FACTOR] [--bridge-stiffness FACTOR] [--mute GRAMS]
 Output: 48 kHz / 32-bit float WAV. All the tracks played are voices of the same instrument.
 A note is stopped at the end written in the file, or when its string is plucked again;
 with --let-ring, only when its string is plucked again. Every note is a run of the whole
 instrument, so the free strings ring in sympathy; the runs are computed in parallel and
 added up. Electric instruments (single-coils, humbuckers, split-bass, two-coil-bass, fretless-bass) give the
-raw signal of their pickups, without amplifier; it is computed at 96 kHz.
+raw signal of their pickups, without amplifier; it is computed at 96 kHz. With --sustainer, an
+electromagnetic sustainer drives each note instead of a pick; --harmonic reverses its polarity.
 """
 from __future__ import annotations
 
@@ -28,6 +29,7 @@ from vibestrings.electric.circuit import Electronics
 from vibestrings.electric.instruments import ELECTRIC, ElectricInstrument
 from vibestrings.exciters.finger import PitchCurve
 from vibestrings.exciters.pluck import BASS_FINGER
+from vibestrings.exciters.sustainer import Sustain, Sustainer
 from vibestrings.instruments.simulator import PreparedStrings, StringSimulator
 from vibestrings.resonators.modal_body import (
     ModalBody,
@@ -59,6 +61,8 @@ class Plucked:
     spread: float = 0.018    # s, between the notes of a chord, low strings first
     ring: float = 5.0        # s, longest note
     electric: ElectricInstrument | None = None       # then `body` is not used
+    sustainer: Sustainer | None = None               # drives the notes instead of a pluck
+    harmonic: bool = False   # polarity of the sustainer reversed
 
 
 def bowed_family(names, tuning, body, force, from_bridge, damping, span):
@@ -74,6 +78,16 @@ def electric(name, force, **kw):
     # The pick or finger moves mostly along the plate.
     return Plucked(tuple(STR[k] for k in e.strings), e.tuning, None, force, angle=0.9, damping=6.0,
                    by="finger" if e.fretless else "fret", reach=12, ring=8.0, electric=e, **{**hand, **kw})
+
+
+DRIVE = 0.006                # N, largest force of the sustainer per newton of the pick, assumed
+
+
+def swell(force, seconds):
+    """The device pressed on the note, then held more lightly, then lifted: points of a `Sustain`."""
+    seconds = max(seconds, 0.12)
+    points = ((0.0, 0.0), (0.03, 2.5 * force), (0.5, 2.5 * force), (0.9, force))
+    return (*(p for p in points if p[0] < seconds - 0.06), (seconds - 0.05, force), (seconds, 0.0))
 
 
 INSTRUMENTS = {
@@ -131,10 +145,13 @@ def render_note(job):
     body = solid_body(e.neck, [s.length for s in strings]) if e else p.body
     offsets = by_ear(strings, body, axis, fs=fs) if p.by == "fret" else None
     prepared = PreparedStrings(strings, fs, body, position, tuning_cents=offsets, tuning_axis=axis,
-                               pickups=e.pickups if e else ())
+                               pickups=e.pickups if e else (), sustainer=p.sustainer)
     events = [Pluck(0.0, string, force, angle=p.angle, profile=p.profile[string])]
     ring = p.ring
-    if stop < p.ring:
+    if p.sustainer:
+        ring = max(ring, stop + 1.2)
+        events = [Sustain(0.0, string, swell(DRIVE * force * (3 if p.harmonic else 1), stop), p.harmonic)]
+    if stop < ring:
         events.append(Damp(stop, string, p.damping))
         ring = min(ring, stop + 1.2)
     if bends:
@@ -180,11 +197,15 @@ def plan(groups, seconds, p, let_ring=False):
 
 
 def perform(path, instrument="guitar", transpose=0, bars=None, voices=None, let_ring=False,
-            body=None, controls=None):
+            body=None, controls=None,
+            sustainer=None, harmonic=False):
     """(sound, notes). controls: of the circuit of an electric instrument, see `Circuit`."""
     p = INSTRUMENTS[instrument]
     if body is not None:
         p = replace(p, body=body)
+    if sustainer:
+        p = replace(p, sustainer=sustainer, harmonic=harmonic)
+        let_ring = False
     groups, seconds, _, bar = load(path, transpose, bars, voices)
     choose_strings(groups, p.tuning, p.reach, p.span, skip=0.0, bar=bar)
     starts, jobs = plan(groups, seconds, p, let_ring)
@@ -207,17 +228,22 @@ def main():
     parser.add_argument("--pickup", help="switch position of an electric instrument, such as neck")
     parser.add_argument("--volume", type=float, help="of an electric instrument, 0 to 1")
     parser.add_argument("--tone", type=float, help="of an electric instrument, 0 to 1")
+    parser.add_argument("--sustainer", action="store_true", help="drive an electric instrument with a sustainer")
+    parser.add_argument("--harmonic", action="store_true", help="reverse the polarity of the sustainer")
     args = parser.parse_args()
     controls = {k: v for k, v in (("volume", args.volume), ("tone", args.tone)) if v is not None}
     e = INSTRUMENTS[args.instrument].electric
     if (controls or args.pickup) and not e:
         parser.error("this instrument has no pickup")
+    if (args.sustainer or args.harmonic) and not e:
+        parser.error("the sustainer needs steel strings: choose an electric instrument")
     if args.pickup:
         if args.pickup not in e.positions:
             parser.error(f"--pickup is one of: {', '.join(e.positions)}")
         controls["selected"] = e.positions[args.pickup]
     out, notes = perform(args.midi, args.instrument, args.transpose, args.bars, args.voices,
-                         args.let_ring, chosen_body(args), controls)
+                         args.let_ring, chosen_body(args), controls,
+                         Sustainer() if args.sustainer or args.harmonic else None, args.harmonic)
     if not np.all(np.isfinite(out)):
         raise RuntimeError("non-finite output")
     sf.write(args.wav, 0.89 * out / np.max(np.abs(out)), FS, subtype="FLOAT")

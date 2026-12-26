@@ -273,6 +273,22 @@ and three basses, `solid_body` their neck. The output is the raw voltage at the 
   highest frets, a neck pickup is read a few samples nearer the bridge than it is.
 - **Cost** at 96 kHz, one core: about 0.35 s per second of sound for a guitar, 0.2 for a bass.
 
+## Electromagnetic sustainer
+
+`exciters/sustainer.py`: a hand-held device with two coils in line over one string. One hears the velocity of the string, an amplifier saturates, the other drives the string.
+
+- **Force:** `F = low-pass[limit tanh(gain x)]`, `x` the velocity under the sensing coil through a high-pass at 30 Hz and a low-pass at 6 kHz. The coils are 33 mm apart (1.3 inches, measured by
+  an owner who opened a device), read and driven over the same window as a pickup. `limit`, in newtons, is the gesture: pressing or tilting the device. Everything except the spacing is assumed.
+- **Coil current.** The low-pass is set at 120 Hz: a mostly inductive coil. Without it (2 kHz), an open string sounded an octave higher, as the device sits near
+  a quarter of its length; the guide of the maker says that the normal mode favours the fundamental. At 120 Hz the fundamental wins on guitar strings except on the open low E at weak drive, where partial 2 still wins, as on the
+  low string of a bass with the device at 0.2 m.
+- **Start.** A still string starts from the noise of the amplifier (1e-4 m/s, assumed), in about 0.3 to 1.5 s, the low strings last. The level then follows `limit`; the examples use 3 to 60 mN, more with the polarity reversed.
+- **Reversed polarity.** Partials that were driven are braked, those with a node between the coils are driven. Held at a quarter of an open string (162 mm, the default place), partial 4 takes over, two octaves up.
+  A pickup under the device then hears almost nothing, as it is at the node: use the bridge pickup.
+- **Not modelled:** magnets that pull or brake the string (excluded by the specification), a force that depends on the distance of the moving string, direct pickup of the driving coil by the guitar or by the sensing coil, a device that
+  slides during a note, resting on the neighbouring strings. A strong drive on a loose string raises its pitch, more than one semitone on the low E.
+- **Use:** `Sustainer` in `PreparedStrings`, `Sustain` events, `pluck_midi.py --sustainer` or `--harmonic`, `render_sustainer.py`.
+
 ## Bridge and body
 
 Each string has two force/velocity ports (normal and in-plane). All ports and body
@@ -512,7 +528,7 @@ These checks compare the reverb with its own room model, not with recordings of 
 
 ## Measured results
 
-924 tests pass. Linux container, 4 cores.
+932 tests pass. Linux container, 4 cores.
 
 | Check | Result |
 |---|---|
@@ -577,6 +593,7 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - G. Weinreich, [The coupled motion of piano strings](https://www.speech.kth.se/music/5_lectures/weinreic/motion.html), KTH: two decays of unison strings.
 - B. Bank, L. Sujbert, [Generation of longitudinal vibrations in piano strings](https://web.phys.ntnu.no/~stovneng/TFY4160_2007/oving8/longitudinal_vibrations_in_piano_strings.pdf), JASA, 2005, and [A piano model including longitudinal string vibrations](https://dafx.de/paper-archive/2004/P_089.PDF), DAFx 2004: phantom partials, decay of the longitudinal modes.
 - A. Askenfelt, E. Jansson, [From touch to string vibrations](https://www.speech.kth.se/music/5_lectures/askenflt/keybott.html), KTH: timing of the key bottom.
+- Maker's [player's guide](https://ebow.com/players-guide) of a hand-held sustainer: places, normal and harmonic modes. [Description of its inside](https://diystompboxes.com/smfforum/index.php?msg=449987) by an owner: coils 1.3 inches apart. G. Heet, [US4075921](https://patents.google.com/patent/US4075921), expired: principle, reversed current.
 - A. Holm, Salamander Grand Piano V3 (Yamaha C5), CC BY 3.0, [compressed copy](https://www.npmjs.com/package/@audio-samples/piano-velocity9): recorded notes used to set decay and balance.
 - J. H. Smith, J. Woodhouse, [Modelling the friction of rosin](https://www.ioa.org.uk/system/files/proceedings/jh_smith_j_woodhouse_modelling_the_friction_of_rosin.pdf): steady-sliding friction, thermal model.
 - P. Galluzzo, J. Woodhouse, H. Mansour, [Assessing friction laws for simulating bowed-string motion](https://api.repository.cam.ac.uk/server/api/core/bitstreams/d7446362-cc0c-4385-9030-9c1e745e5458/content): comparison of friction models, contact radius and layer, torsion data.

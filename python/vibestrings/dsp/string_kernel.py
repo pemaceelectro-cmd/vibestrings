@@ -275,6 +275,14 @@ def render(
     # pickups, one row per coil and string: string, first sample read (from the contact point,
     # positive towards the bridge) and weights of the samples
     read_string, read_first, read_weight,
+    # electromagnetic sustainer, one row per string: string, first sample sensed, first sample
+    # driven (counted as above), then weights [row, coil, sample] and
+    # gain, noise, filter coefficients (high-pass, sensing coil, driving coil)
+    sus, sus_weight, sus_law,
+    # largest force per string and sample; polarity per string (0: device never there)
+    sus_limit, sus_polarity,
+    # state per row: slow part, sensed velocity, force; state of the noise generator
+    sus_state, sus_seed,
     # diagnostics: contact solves not converged, tension limiter hits, max steps
     counters,
     # outputs
@@ -671,4 +679,43 @@ def render(
                         a = n2[j, wrap(slow_at + o, size)] + n3[j, wrap(slow_at - nut_gap[s] - o, size)]
                     acc += w * a
                 out_read[r, ax, i] = acc
+        # --- sustainer: hears one place, pushes another from the next sample on --
+        for r in range(sus.shape[0]):
+            s = sus[r, 0]
+            if sus_polarity[s] == 0.0:
+                continue
+            j = 2 * s
+            acc = 0.0
+            for m in range(sus_weight.shape[2]):
+                w = sus_weight[r, 0, m]
+                if w == 0.0:
+                    continue
+                o = sus[r, 1] + m
+                if o >= 0:
+                    a = r1[j, wrap(slow_at - o, size)] + l1[j, wrap(slow_at - dist[s] + o, size)]
+                else:
+                    a = n2[j, wrap(slow_at + o, size)] + n3[j, wrap(slow_at - nut_gap[s] - o, size)]
+                acc += w * a
+            # Even noise, from a congruential generator: the same at each run.
+            sus_seed[r] = (sus_seed[r] * 1103515245 + 12345) % 2147483648
+            acc += sus_law[r, 1] * 3.4641 * (sus_seed[r] / 2147483648.0 - 0.5)
+            sus_state[r, 0] += sus_law[r, 2] * (acc - sus_state[r, 0])
+            sus_state[r, 1] += sus_law[r, 3] * (acc - sus_state[r, 0] - sus_state[r, 1])
+            x = sus_limit[s, i] * np.tanh(sus_polarity[s] * sus_law[r, 0] * sus_state[r, 1])
+            sus_state[r, 2] += sus_law[r, 4] * (x - sus_state[r, 2])
+            f = sus_state[r, 2] / (2.0 * z0[s])
+            for m in range(sus_weight.shape[2]):
+                w = sus_weight[r, 1, m]
+                if w == 0.0:
+                    continue
+                o = sus[r, 2] + m
+                if o > 0:
+                    r1[j, wrap(slow_at - o, size)] += w * f
+                    l1[j, wrap(slow_at - dist[s] + o, size)] += w * f
+                elif o == 0:
+                    r1[j, slow_at] += w * f
+                    n2[j, slow_at] += w * f
+                else:
+                    n2[j, wrap(slow_at + o, size)] += w * f
+                    n3[j, wrap(slow_at - nut_gap[s] - o, size)] += w * f
         pos[0] = now_at + 1
