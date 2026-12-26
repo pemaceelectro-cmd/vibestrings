@@ -2,7 +2,7 @@
 
 Usage: python python/tools/piano_midi.py INPUT.mid OUTPUT.wav [--transpose SEMITONES]
            [--seconds N] [--una-corda] [--only-played]
-Output: 48 kHz / 32-bit float WAV. Keys from C#6 on are computed at 96 kHz, the rest at 48. All the tracks are played on one piano,
+Output: 48 kHz / 32-bit float WAV, stereo: two microphones above the soundboard. Keys from C#6 on are computed at 96 kHz, the rest at 48. All the tracks are played on one piano,
 except the percussion channel. The whole piece is one run of one instrument: strings keep
 their motion between notes and ring through the soundboard. The three pedals are read from
 the file (controllers 64, 66, 67). Strings that are not played are left out when the
@@ -110,20 +110,21 @@ class Piano:
                 out.append(Strike(time, group, what.speed, self.keys[what.key].hammer))
         return out
 
-    def render(self, presses, pedals=(), seconds=None):
+    def render(self, presses, pedals=(), seconds=None, stereo=False):
+        """Sound at 1 m scale, [sample] or, in stereo, [sample, left and right microphone]."""
         end = seconds or max(p.end for p in presses) + 1.5
         simulator = StringSimulator(self.prepared)
         sound, _ = simulator.render(int(end * self.fs), self.events(presses, pedals))
         if simulator.counters[0] or not np.all(np.isfinite(sound)):
             raise RuntimeError("the hammer contact did not converge")
-        return sound
+        return np.stack([sound + simulator.side, sound - simulator.side], 1) if stereo else sound
 
 
 def finish(sound, fade=0.5):
     """Sound at FS_OUT, faded at the end."""
     out = resample_poly(sound, FS_OUT, FS) if FS != FS_OUT else sound.copy()
     n = min(len(out), int(fade * FS_OUT))
-    out[-n:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, n)))
+    out[-n:] = (out[-n:].T * 0.5 * (1 + np.cos(np.linspace(0, np.pi, n)))).T
     return out
 
 
@@ -166,7 +167,7 @@ def main():
         pedals = [(0.0, UNA_CORDA, 127)] + [p for p in pedals if p[1] != UNA_CORDA]
     used = any(c == SUSTAIN and v >= 64 for _, c, v in pedals)
     piano = Piano({p.key for p in presses}, KEYS if used and not args.only_played else ())
-    out = finish(piano.render(presses, pedals))
+    out = finish(piano.render(presses, pedals, stereo=True))
     sf.write(args.wav, 0.89 * out / np.max(np.abs(out)), FS_OUT, subtype="FLOAT")
     print(f"{args.wav}: {len(presses)} notes, {len(piano.strings)} strings, {len(out) / FS_OUT:.1f} s")
 

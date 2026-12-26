@@ -180,7 +180,7 @@ def render(
     # prepared, per string
     z0, dist, far_delay, ap_coef, ap_m, loss, loss_n, period, stretch,
     # prepared, body
-    cv, cq, cf, ports, radiation, velocity_radiation, solve, drive,
+    cv, cq, cf, ports, radiation, velocity_radiation, side_radiation, solve, drive,
     # the same joint solution in matrix form, for many strings: the ports that move, their
     # place on the bridge (strings of one key share theirs) and their share of the impedance
     # there, then per place: impedance, participations, their transpose and `solve`
@@ -223,7 +223,7 @@ def render(
     # diagnostics: contact solves not converged, tension limiter hits, max steps
     counters,
     # outputs
-    out_body, out_bridge,
+    out_body, out_bridge, out_side,
     # velocity seen by each row of the pickups, [row, axis, sample]
     out_read,
 ):
@@ -245,6 +245,7 @@ def render(
     f_mode = np.empty(modes)
     v_hist = np.empty(modes)
     many = moving.shape[0]
+    stereo = side_radiation.shape[1] > 0
     places = place_z.shape[0]
     twice, drop, v_move = np.empty(places), np.empty(places), np.empty(places)
     f_move = np.empty(places)
@@ -316,7 +317,7 @@ def render(
                 for j in range(0, ports_n, 2):
                     tot += force_b[j]
                 out_bridge[i] = tot
-                rad = late = 0.0
+                rad = late = across = 0.0
                 for k in range(modes):
                     if many:
                         fm = f_mode[k]
@@ -327,10 +328,15 @@ def render(
                     vn = v_hist[k] + cf[k] * fm
                     rad += radiation[k] * (vn - v[k])
                     late += velocity_radiation[k] * 0.5 * (vn + v[k])
+                    if stereo:
+                        across += (side_radiation[0, k] * (vn - v[k]) * fs
+                                   + side_radiation[1, k] * 0.5 * (vn + v[k]))
                     q[k] += 0.5 * dt * (vn + v[k])
                     v[k] = vn
                     f_old[k] = fm
                 out_body[i] = rad * fs + late
+                if stereo:
+                    out_side[i] = across
             if part == 2:
                 first, last, p, t = 0, fast, now_at, dt
             else:
