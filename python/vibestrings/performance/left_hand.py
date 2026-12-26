@@ -6,6 +6,7 @@ import math
 import numpy as np
 
 from ..exciters.finger import EndMotion, PitchCurve, Touch
+from . import vibrato
 
 LANDING = 0.008           # s, a finger that lands or leaves
 # Orders of magnitude, assumed: height of the string above the fret, and how far a finger
@@ -85,12 +86,14 @@ class LeftHand:
         self._move_end(string, (time - drag, 0.0, 0.0), (time - 0.0005, -0.3 * side, side),
                        (time + 0.0005, 0.0, 0.0))
 
-    def vibrato(self, start, end, string, depth, rate, delay=0.08, rise=0.25, below=0.35):
-        """Depth in cents each way, mostly below the note. It starts after `delay` and grows during `rise`."""
-        base = 100 * self.at(string)
-        for t in np.arange(max(delay, LANDING), end - start - LANDING, 0.008):
-            swing = depth * min(1.0, (t - delay) / rise) * (below + math.sin(2 * math.pi * rate * (t - delay)))
-            self._go(string, start + t, (base - swing) / 100)
+    def vibrato(self, start, end, string, depth, rate, below=0.35, life=1.0, seed=0):
+        """Depth in cents each way, mostly below the note, as irregular as a real hand (life=1)."""
+        base, rng = 100 * self.at(string), np.random.default_rng((seed, len(self.curve[string]), string))
+        times = np.arange(LANDING, end - start - LANDING, vibrato.STEP)
+        swing, drift = vibrato.wave(times, rate, rng, life)
+        cents = base + vibrato.grow(times, rng, life=life) * (drift - depth * (below + swing))
+        for t, c in zip(times.tolist(), cents.tolist()):
+            self._go(string, start + t, c / 100)
 
     def harmonic(self, time, string, node, resistance=0.5):
         """A finger lies lightly at `node`, in metres from the bridge."""

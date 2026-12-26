@@ -18,7 +18,7 @@ from vibestrings.exciters.finger import EndMotion, PitchCurve, Touch  # noqa: E4
 from vibestrings.exciters.pluck import Pluck  # noqa: E402
 from vibestrings.instruments.simulator import PreparedStrings, StringSimulator  # noqa: E402
 from vibestrings.model.definitions import load_string  # noqa: E402
-from vibestrings.performance import fingering, plucked  # noqa: E402
+from vibestrings.performance import fingering, plucked, vibrato  # noqa: E402
 from vibestrings.performance.bowed import Note  # noqa: E402
 from vibestrings.performance.fingering import Neck, Request, choose  # noqa: E402
 from vibestrings.performance.left_hand import LeftHand, node  # noqa: E402
@@ -312,3 +312,37 @@ def test_a_hammer_on_adds_brightness_that_a_mere_change_of_length_does_not():
         spectrum = np.abs(np.fft.rfft(part * np.hanning(len(part)))) ** 2
         high.append(np.sum(spectrum[np.fft.rfftfreq(len(part), 1 / FS) > 1500]))
     assert high[0] > 2.0 * high[1]
+
+
+# --- vibrato --------------------------------------------------------------------------------
+
+def test_vibrato_is_as_irregular_as_measured_hands():
+    """Spread of rate and depth from cycle to cycle, against the quartiles of recorded notes, widened."""
+    rate, depth = [], []
+    for seed in range(40):
+        times = np.arange(0.0, 4.0, 0.002)
+        swing, drift = vibrato.wave(times, 5.5, np.random.default_rng(seed))
+        assert np.max(np.abs(swing)) < 2.5 and np.max(np.abs(drift)) < 10
+        up = np.flatnonzero((swing[:-1] < 0) & (swing[1:] >= 0))
+        cycles = np.diff(times[up])
+        rate.append(np.std(1 / cycles) / np.mean(1 / cycles))
+        size = [np.ptp(swing[a:b]) for a, b in zip(up, up[1:])]
+        depth.append(np.std(size) / np.mean(size))
+        assert np.mean(1 / cycles) == pytest.approx(5.5, rel=0.06)
+    assert 0.03 < np.median(rate) < 0.07
+    assert 0.12 < np.median(depth) < 0.29
+
+
+def test_a_vibrato_without_life_is_a_sine():
+    times = np.arange(0.0, 2.0, 0.002)
+    swing, drift = vibrato.wave(times, 5.0, np.random.default_rng(1), life=0.0)
+    assert np.allclose(swing, np.sin(2 * np.pi * 5.0 * times), atol=1e-9) and not drift.any()
+
+
+def test_vibrato_has_no_jump_and_two_notes_differ():
+    times = np.arange(0.0, 3.0, vibrato.STEP)
+    a, b = (vibrato.wave(times, 5.5, np.random.default_rng(s))[0] for s in (1, 2))
+    assert np.max(np.abs(np.diff(a))) < 0.6 and np.std(a - b) > 0.5
+    curve = [e for e in FIDDLER.bow_phrase([Note(71, 2.0), Note(71, 2.0)], 0.5)[0] if isinstance(e, PitchCurve)]
+    again = [e for e in FIDDLER.bow_phrase([Note(71, 2.0), Note(71, 2.0)], 0.5)[0] if isinstance(e, PitchCurve)]
+    assert curve == again                                    # the same seed gives the same gestures

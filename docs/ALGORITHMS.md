@@ -327,6 +327,26 @@ vibration of their string.
   usual gestures, harmonics were 20 to 60 cents flat. Natural harmonics are now within 6 cents, artificial ones 10 to 20 cents flat before the
   correction by ear.
 
+## Vibrato
+
+`performance/vibrato.py`. No cycle has quite the rate or the depth of the one before. The spreads come from recorded notes
+(TinySOL, ordinary playing, 813 notes in which a vibrato of at least 4 cents was found): the pitch of the strongest of the first
+four partials, by demodulation, then each cycle between 3 and 9.5 Hz. Medians over the notes of each instrument:
+
+| | Rate | Spread of the rate in a note | Depth each way | Spread of the depth in a note |
+|---|---|---|---|---|
+| Violin | 5.2 Hz | 4.2 % | 8 cents | 21 % |
+| Viola | 5.5 Hz | 3.4 % | 11 cents | 16 % |
+| Cello | 5.2 Hz | 4.7 % | 14 cents | 15 % |
+| First version of this program | 5.2 to 5.6 Hz | 0.3 % | 13 to 15 cents | 1 to 2 % |
+
+- The rate of a cycle hardly depends on that of the one before on the violin and viola; the depths of two cycles that follow each other are correlated (0.55 to 0.65).
+- The pitch also wanders by about 3 cents, and the movement has a second harmonic of about 10 % on the violin.
+- The model draws these five things with one set of values for all instruments, plus the start (delay and growth) and a mean rate and depth
+  for each note, which are assumed. `vibrato_life=0` gives back a perfect sine.
+- The mean depth was not changed: these isolated notes have less vibrato than the 13 cents used here on the violin.
+- The bow does not yet move with the vibrato, and musical context (length, place in the phrase) only acts through the length of the note.
+
 ## Bridge and body
 
 Each string has two force/velocity ports (normal and in-plane). All ports and body

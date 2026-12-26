@@ -17,6 +17,7 @@ from ..exciters.hammer import Hammer, Strike
 from ..exciters.pluck import FINGER, Damp, Pluck
 from ..instruments.simulator import PreparedStrings, StringSimulator
 from ..resonators.modal_body import ModalBody
+from . import vibrato
 from .fingering import Neck, Request, choose
 from .left_hand import highest_stops, node, touch_range
 
@@ -72,7 +73,7 @@ class Player:
     speed: float             # m/s
     attack: float            # s, to reach the bow speed
     vibrato_cents: float
-    vibrato_rate: float      # Hz
+    vibrato_rate: float      # Hz, mean; each note has its own
     ear_partial: int = 1     # partial listened to for the pitch; low ones can be weak.
                              # 0: the period of each note, with its vibrato
     high_relief: float = 0.5 # bow force falls as (length of the stopped string)^this
@@ -88,6 +89,7 @@ class Player:
     pluck_damping: float = 3.0     # N s/m, hand that stops a plucked note
     stick_speed: float = 1.0       # m/s, col legno
     high_force: float = 1.0        # share of the force kept from 13 semitones above the open string
+    vibrato_life: float = 1.0      # 0: a perfect sine, 1: as irregular as a real hand, see `vibrato`
     reach: int = 19                # semitones above the open string, within the fingerboard
     top_reach: int = 27            # the same on the highest string
     tremolo_rate: float = 13.0     # strokes per second, assumed
@@ -254,12 +256,17 @@ class Player:
                 c.append((0.0, base))
             c.append((t + landing, base))
             depth = self.vibrato_cents * n.vibrato * (semitones > 0) * n.bowed * min(1.0, length / 0.5)
-            rate = rng.normal(self.vibrato_rate, 0.15)
+            rate = rng.normal(self.vibrato_rate, 0.20)
             steps = np.arange(landing + 0.008, length - 0.012, 0.008)
-            grow = np.clip((steps - landing - 0.076) / 0.25, 0, 1)
-            phase = 2 * np.pi * rate * steps
-            c.extend(zip((t + steps).tolist(),
-                         (base - depth * grow * (0.35 + np.sin(phase))).tolist()))
+            if depth > 0:
+                # A generator of its own: the rest of the phrase does not depend on it.
+                own = np.random.default_rng((seed, k))
+                depth *= np.exp(self.vibrato_life * 0.15 * own.standard_normal())
+                swing, drift = vibrato.wave(steps, rate, own, self.vibrato_life)
+                share = vibrato.grow(steps - landing, own, life=self.vibrato_life)
+                c.extend(zip((t + steps).tolist(), (base + share * (drift - depth * (0.35 + swing))).tolist()))
+            else:
+                c.extend(((t + x), base) for x in steps.tolist())
             last, t = s if n.bowed else None, t + length
         close(0.8)                                   # the last note is left to ring
         events += [PitchCurve(s, tuple(c)) for s, c in curves.items() if c]

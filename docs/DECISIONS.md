@@ -27,6 +27,7 @@
 | Fingering | One hand per instrument, beam search with costs set by hand | Tested on two MIDI files |
 | Notes that cannot be played | Refused and reported, never moved or given a string of their own; the MIDI tools stop unless `--skip-unplayable` | Provisional, to be validated |
 | Harmonics, sul ponticello, sul tasto, hammer-on, pull-off | Light finger, travelling bow and moving string end in the kernel | Tested, listening pending |
+| Vibrato | Irregular from cycle to cycle, as measured on recorded notes; mean depth unchanged | Tested, listening pending |
 | Neck of solid instruments | Bending modes lumped at the bridge, participation from the stopped length | Tested, Q assumed |
 | License | GPL-3.0, "only" or "or later". `acoustics/` and `dsp/band_filter.py` derive from VibeReverb, which is under GPL v3 | Open |
 

@@ -386,6 +386,14 @@ Use this table during technical design and code review.
   2003, shortest path of hand movement). The first and the last are indexed as expired for fees; the page of the second was not opened. Claims read only in summary. No active patent on simulated
   harmonics, bow position or slurs was seen. A screening, not an exhaustive search. This does not change VS-P06.
 
+### 6.9 Irregular vibrato (2026-12-26)
+
+- **Origin:** random rate and depth for each cycle, with spreads measured on recorded notes (TinySOL, CC BY 4.0). No recording is stored or played; own code.
+- **Searched** (web, one query on vibrato synthesis with random variation), pages read through a text extraction:
+  - US5763807 (priority 1996-09-12): vibrato by a sinusoid plus a weaker second harmonic, which is close to the wave used here. Google Patents lists it as expired for unpaid fees; its 20 years have passed in any case.
+  - US6175073: claim 1 is about a loop with a switched nonlinear conversion, not vibrato. Its status was not checked.
+- This is one query, not a full search.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:
