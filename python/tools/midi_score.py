@@ -1,8 +1,8 @@
 """Reads a MIDI file as a score for one string instrument, and chooses the strings.
 
 Shared by play_midi.py (bow) and pluck_midi.py (plucked strings). Every track with notes
-is one voice; the percussion channel is left out. A MIDI file has no fingering, so the
-strings are chosen here with simple costs, not by a musician.
+is one voice; the percussion channel is left out. A MIDI file has no fingering, so strings,
+fingers and positions are chosen with simple costs, not by a musician.
 """
 from __future__ import annotations
 
@@ -14,9 +14,8 @@ from pathlib import Path
 
 import numpy as np
 
+from vibestrings.performance.fingering import choose, describe
 from vibestrings.resonators import modal_body
-
-BEAM = 60                 # fingerings kept at each step of the search
 
 
 @dataclass
@@ -28,7 +27,11 @@ class Sound:
     voice: int
     velocity: int = 100
     bends: list = field(default_factory=list)  # (tick, then s; semitones)
-    string: int = -1
+    string: int | None = None
+    finger: int | None = None
+    position: int | None = None
+    refused: bool = False
+    cut: float | None = None   # tick at which the hand had to leave it
     start: float = 0.0    # s, played from here
     end: float = 0.0      # s, to here
     release: float = 0.0  # s, end written in the file
@@ -118,64 +121,26 @@ def clock(tempo, division):
     return seconds
 
 
-def describe(chord):
-    names = "C C# D D# E F F# G G# A A# B".split()
-    return " ".join(f"{names[n.pitch % 12]}{n.pitch // 12 - 1}" for n in chord)
+def choose_strings(groups, neck, bar=None, skip_unplayable=False, second=960.0):
+    """String, finger and position of every note, see `vibestrings.performance.fingering`.
 
-
-def fingerings(chord, tuning, reach, skip):
-    """Ways to put the notes (sorted by pitch) on different strings: (cost, strings, fingers)."""
-    out, top = [], len(tuning) - 1
-    for strings in itertools.combinations(range(top + 1), len(chord)):
-        x = [n.pitch - tuning[s] for n, s in zip(chord, strings)]
-        if min(x) < 0 or any(a > (12 if s == top else reach) for a, s in zip(x, strings)):
-            continue
-        cost = sum(0.15 * a + 3.0 * (a > 7 and s < top) + 0.8 * (a == 0 and len(x) == 1)
-                   for a, s in zip(x, strings))
-        cost += skip * (strings[-1] - strings[0] - len(strings) + 1)
-        out.append((cost, strings, x))
-    return out
-
-
-def choose_strings(groups, tuning, reach=9, span=5, skip=4.0, bar=None):
-    """Cheapest path through the piece (beam search).
-
-    It likes low positions, a hand span of at most `span` semitones, few changes of string,
-    and leaves the strings that still sound alone. skip: cost of a string left out inside a
-    chord, high for a bow. bar: ticks per bar, for the error message.
+    A note that the hand has to leave early ends there. Notes that cannot be played are
+    left out of the groups, or raise ValueError. second: ticks per second.
     """
-    # State: cost, per string (end tick, semitones, voice), last string, link to the past.
-    beam = [(0.0, ((0, 0, -1),) * len(tuning), None, None)]
-    for chord in groups:
-        ways = fingerings(chord, tuning, reach, skip)
-        if not ways:
-            where = f" in bar {chord[0].on // bar + 1}" if bar else ""
-            raise ValueError(f"{describe(chord)}{where} cannot be played on this instrument; "
-                             "try --transpose or --voices")
-        now, found = chord[0].on, {}
-        for cost, held, last, link in beam:
-            for own, strings, x in ways:
-                total, state = cost + own, list(held)
-                for n, s, a in zip(chord, strings, x):
-                    end, _, voice = held[s]
-                    if end > now and voice != n.voice:
-                        total += 3.0
-                    state[s] = n.off, a, n.voice
-                stopped = [a for end, a, _ in state if end > now and a > 0]
-                if stopped:
-                    total += 5.0 * max(0, max(stopped) - min(stopped) - span)
-                lead = strings[min(range(len(chord)), key=lambda i: (chord[i].voice, -i))]
-                if last is not None:
-                    total += 0.8 * abs(lead - last)
-                key = tuple(state), lead
-                if key not in found or total < found[key][0]:
-                    found[key] = total, tuple(state), lead, (strings, link)
-        beam = sorted(found.values(), key=lambda b: b[0])[:BEAM]
-    link = beam[0][3]
-    for chord in reversed(groups):
-        strings, link = link
-        for n, s in zip(chord, strings):
-            n.string = s
+    try:
+        lost = choose([n for g in groups for n in g], neck, skip_unplayable, second, bar)
+    except ValueError as error:
+        raise ValueError(f"{error}; try --transpose, --voices or --skip-unplayable") from None
+    if lost:
+        print(f"{len(lost)} notes cannot be played and are left out: {describe(lost[:12])}"
+              + (" ..." if len(lost) > 12 else ""))
+    for g in groups:
+        g[:] = [n for n in g if not n.refused]
+        for n in g:
+            if n.cut is not None:
+                n.off = max(n.on + 1, int(n.cut))
+    groups[:] = [g for g in groups if g]
+    return lost
 
 
 def options(text, instruments, default):
@@ -188,6 +153,8 @@ def options(text, instruments, default):
     p.add_argument("--bars", type=int, help="play only the first bars")
     p.add_argument("--voices", type=int, nargs="+", metavar="N",
                    help="play only these tracks (1 is the first one that has notes)")
+    p.add_argument("--skip-unplayable", action="store_true",
+                   help="leave out the notes that the hand cannot take, instead of stopping")
     bridge = p.add_argument_group("bridge (not for the guitar)")
     bridge.add_argument("--bridge-mass", type=float, default=1.0, metavar="FACTOR")
     bridge.add_argument("--bridge-stiffness", type=float, default=1.0, metavar="FACTOR")

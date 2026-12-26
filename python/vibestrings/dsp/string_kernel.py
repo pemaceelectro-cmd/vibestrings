@@ -14,6 +14,10 @@ The bow touches the string over its width, as groups of hairs one sample of trav
 Each group adds its force to the waves passing under it, in the lines themselves. N3 is
 there so that the groups on the nut side find the waves that come back from the nut.
 
+The bow can travel along the string: its hair is then shared among the groups anew at each
+sample. A finger that only touches the string is a resistance at any point of it, spread on
+two samples. The stopped end can move: its speed adds to the wave that the nut sends back.
+
 A bowed string also carries torsional waves, as surface speed: the bow turns the string
 as well as pushing it. They reflect at both ends with losses and do not reach the body.
 
@@ -222,6 +226,44 @@ def axial_step(wave, history, write, half, cells, scale, keep, old, square, near
 
 
 @njit(cache=True, nogil=True)
+def spread_hair(share, place, half, nut_gap, bridge_gap):
+    """Share of the bow force on each group, for hair centred `place` samples from the contact point."""
+    centre = share.shape[0] // 2
+    half = max(half, 0.5)
+    total = 0.0
+    for g in range(share.shape[0]):
+        x = g - centre
+        share[g] = 0.0
+        if -nut_gap <= x <= bridge_gap:
+            share[g] = max(0.0, min(x + 0.5, place + half) - max(x - 0.5, place - half))
+            total += share[g]
+    for g in range(share.shape[0]):
+        share[g] /= total
+
+
+@njit(cache=True, nogil=True)
+def rub(place, rho, s, axes, at, size, dist, nut_gap, r1, l1, n2, n3):
+    """Light finger on string s, `place` samples from the contact point: a resistance 2 Z0 rho."""
+    whole = int(np.floor(place))
+    for k in range(2):
+        x = place - whole
+        x = rho * (x if k else 1.0 - x)
+        x /= 1.0 + x
+        o = whole + k
+        if o == 0 or x == 0.0:                       # the contact point has its own damper
+            continue
+        for j in range(2 * s, 2 * s + axes):
+            if o > 0:
+                a = x * (r1[j, wrap(at - o, size)] + l1[j, wrap(at - dist + o, size)])
+                r1[j, wrap(at - o, size)] -= a
+                l1[j, wrap(at - dist + o, size)] -= a
+            else:
+                a = x * (n2[j, wrap(at + o, size)] + n3[j, wrap(at - nut_gap - o, size)])
+                n2[j, wrap(at + o, size)] -= a
+                n3[j, wrap(at - nut_gap - o, size)] -= a
+
+
+@njit(cache=True, nogil=True)
 def render(
     n, fs,
     # prepared, per string
@@ -251,6 +293,15 @@ def render(
     n3, temperature, hair_x, travel, tors_b, tors_n, tors_lp, bowed,
     # controls, per string and sample: bow speed, bow force, delay added by the finger
     bow_speed, bow_force, bend,
+    # travel of the bow, per string and sample: samples from the contact point towards the bridge
+    # (nan: the hair stays as in `share`); empty if no bow moves. Then half the width of the hair
+    # and the last group on the bridge side, per string
+    bow_place, hair_half, bridge_gap,
+    # speed of the stopped end [2 string + axis, sample], m/s; empty if no end moves
+    end_speed,
+    # finger that touches the string, per string: samples from the contact point towards the
+    # bridge, resistance (state) and its target
+    touch_at, touch, touch_target,
     # hammers, one row per hammer: strings struck (-1: none), then mass, K, p, h
     hammer_strings, hammer,
     # state per hammer: 1 while it moves freely or touches, speed, force of the sample before
@@ -479,6 +530,8 @@ def render(
                         acc += loss[s, m] * loss_hist[j, m]
                     loss_hist[j, 0] = x
                     n3[j, at] = -acc * (1.0 - absorb[s])        # rigid nut
+                    if end_speed.shape[1] > 0:                  # or an end that is moved
+                        n3[j, at] += end_speed[j, i]
                     arriving[s, ax, 0] = n3[j, wrap(at - nut_gap[s], size)]
                     arriving[s, ax, 1] = l1[j, wrap(at - dist[s], size)]
                 far[s] = delay
@@ -548,11 +601,15 @@ def render(
                 if bowed[s]:
                     # Torsional waves reaching the bow, from the bridge and from the nut.
                     zt = 2.0 * torsion[s, 0]
-                    d = torsion[s, 1]
+                    # Way from the bow to the bridge and back; the rest is on the nut side.
+                    moved = 0.0
+                    if bow_place.shape[1] > 0 and not np.isnan(bow_place[s, i]):
+                        moved = 2.0 * bow_place[s, i]
+                    d = max(1.0, torsion[s, 1] - moved / torsion[s, 2])
                     whole = int(d)
                     from_b = -((1.0 - d + whole) * tors_b[s, wrap(at - whole, size)]
                                + (d - whole) * tors_b[s, wrap(at - whole - 1, size)])
-                    d = max(1.0, (delay + torsion[s, 5]) / torsion[s, 2])
+                    d = max(1.0, (delay + torsion[s, 5] + moved) / torsion[s, 2])
                     whole = int(d)
                     x = ((1.0 - d + whole) * tors_n[s, wrap(at - whole, size)]
                          + (d - whole) * tors_n[s, wrap(at - whole - 1, size)])
@@ -560,6 +617,8 @@ def render(
                     from_n = -tors_lp[s]
                     normal = bow_force[s, i]
                     if normal > 0.0 and gate == 0.0:
+                        if bow_place.shape[1] > 0 and not np.isnan(bow_place[s, i]):
+                            spread_hair(share[s], bow_place[s, i], hair_half[s], nut_gap[s], bridge_gap[s])
                         speed = bow_speed[s, i]
                         travel[s] += speed * t
                         twist = from_b + from_n
@@ -640,6 +699,9 @@ def render(
                     vs = qd * (incoming[ax, 0] + incoming[ax, 1] + fa / zz)
                     r1[j, at] = vs - incoming[ax, 1]
                     n2[j, at] = vs - incoming[ax, 0]
+                touch[s] += damp_c * (touch_target[s] - touch[s])
+                if touch[s] > 1e-6:
+                    rub(touch_at[s], touch[s] / zz, s, axes, at, size, dist[s], nut_gap[s], r1, l1, n2, n3)
                 if stage[s] == PULLING and force >= gesture[s, 6]:
                     stage[s] = RELEASING
                     fade[s] = 0.0

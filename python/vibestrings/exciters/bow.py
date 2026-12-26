@@ -92,7 +92,9 @@ class BowStroke:
 
     Times are in seconds from the start of the render, speeds in m/s (the sign is the
     direction), forces in N. The bow is off the string before and after the points.
-    The bowing point is the contact position given to `PreparedStrings`.
+    The bowing point is the contact position given to `PreparedStrings`, unless the points
+    have a fourth value, the distance from the bridge in m: the bow then travels along the
+    string (sul ponticello, sul tasto), within the `bow_range` given there.
     """
     string: int
     points: tuple
@@ -101,8 +103,8 @@ class BowStroke:
 
     def __post_init__(self):
         p = np.asarray(self.points, dtype=float)
-        if p.ndim != 2 or p.shape[1] != 3 or len(p) < 2 or not np.all(np.isfinite(p)):
-            raise ValueError("a stroke needs at least two finite (time, speed, force) points")
+        if p.ndim != 2 or p.shape[1] not in (3, 4) or len(p) < 2 or not np.all(np.isfinite(p)):
+            raise ValueError("a stroke needs at least two finite (time, speed, force[, place]) points")
         if np.any(np.diff(p[:, 0]) <= 0) or p[0, 0] < 0:
             raise ValueError("stroke times must be >= 0 and increasing")
         if np.any(p[:, 2] < 0):
@@ -110,6 +112,10 @@ class BowStroke:
 
         if self.width is not None and self.width < 0:
             raise ValueError("hair width must be >= 0")
+
+    @property
+    def moves(self):
+        return len(self.points[0]) == 4
 
     @property
     def time(self):
