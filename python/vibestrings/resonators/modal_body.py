@@ -513,14 +513,14 @@ PIANO_BRIDGE = ((1, 7, 16, 33, 53, 71, 88),                      # keys
                 (1.75, 1.63, 1.26, 0.83, 0.23, 0.05, 0.03))
 PIANO_LOSS = ((0, 60, 200, 1200, 1500, 2000, 9000), (0.045, 0.040, 0.023, 0.021, 0.028, 0.020, 0.020))
 PIANO_TRIM = ((50, -21), (65, -13), (80, -7), (100, -4), (130, -5), (165, -8), (210, -7), (270, -6),
-              (350, -7), (450, -4), (600, 0), (800, 1), (1000, -6), (1250, -17), (1600, -14),
+              (350, -7), (450, -4), (600, 0), (800, 3), (1000, -2), (1250, -18), (1600, -14),
               (2000, -13), (2500, -16), (3200, -22), (4200, -28), (5500, -34), (8000, -40))
 PIANO_MOBILITY = ((60, 1.2e-3), (150, 1.0e-3), (300, 6e-4), (600, 3e-4), (1160, 1.2e-4),
                   (2000, 1e-4))     # Hz, s/kg
 # The board narrows towards the treble, where it cannot follow low frequencies: key, Hz. Set on the
 # attack of recorded notes, whose low thump almost vanishes in the treble.
-PIANO_NARROW = ((28, 40, 52, 64, 70, 76, 88), (70, 200, 380, 520, 800, 1400, 2000))
-PIANO_TREBLE = ((46, 58, 66, 74, 82), (0, 12, 20, 22, 14))        # key, dB: level of recorded high notes
+PIANO_NARROW = ((28, 40, 52, 64, 70, 76, 88), (70, 200, 380, 520, 900, 2200, 3500))
+PIANO_TREBLE = ((46, 58, 66, 74, 82), (2, 13, 21, 30, 22))        # key, dB: level of recorded high notes
 RIB_CUTOFF = 1160.0          # Hz
 
 
@@ -601,7 +601,7 @@ def piano_like_body(keys, mobility=PIANO_MOBILITY, max_freq=8000.0, trim=PIANO_T
             motion = np.sin((n + 0.5) * np.pi * along / span + rng.uniform(0, np.pi)) * window
             strength = 0.10 * treble * np.sqrt(1000.0 / f) * rng.choice((-1.0, 1.0))
             rows.append((f, strength * _heard(motion / np.sqrt(np.sum(motion**2)), reach, f)))
-            shape.append(near)
+            shape.append(near / (1 + (narrow / f) ** 2))
             mass.append(overlap / (4 * mean_mobility(f) * step))
     freq = np.array([f for f, _ in rows])
     gain = 10 ** (np.interp(np.log(freq), np.log([p[0] for p in trim]), [p[1] for p in trim]) / 20)

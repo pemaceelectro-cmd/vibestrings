@@ -200,13 +200,25 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
   of 20 recorded notes. Median decay of the partials in the first second, in dB/s, from 60 Hz to 7 kHz (limits 200, 400, 800, 1600, 3200):
   7 / 9 / 9 / 14 / 30 / 35, recorded 10 / 11 / 12 / 13 / 22 / 31. An earlier version had 27 between 800 and 1600 Hz, twice too fast.
 - **Narrow treble.** The strings of the treble hardly move the board at low frequency: a factor 1 / (1 + (f_n / f)^2) on the modes, f_n from 70 Hz at C3 to
-  2 kHz at the top, and the shapes of a beam clamped at its ends. The form and `f_n` are assumed and set on the attack of recorded notes. Without it every note had the
-  same thump. Energy under the note in the first 40 ms: 5 dB more than the recorded notes on average from C3 up, 10 before.
+  3.5 kHz at the top, and the shapes of a beam clamped at its ends. The form and `f_n` are assumed and set on the attack of recorded notes. Without it every note had the
+  same thump. Energy under the note in the first 40 ms: 5 to 6 dB more than the recorded notes on average from C3 up.
 - **Radiation** is the pressure of each mode at two microphones 35 cm above the board (places assumed), summed over its shape, so the sound is in stereo.
-  Levels per band and for the treble are set on notes A0 to D#7 of the Salamander Grand Piano (Yamaha C5, microphones close to the strings),
+  Levels per band and for the treble are set on notes A0 to C8 of the Salamander Grand Piano (Yamaha C5, microphones close to the strings),
   as for the violin family. Only levels, decays and partial frequencies were measured: no sound is used and nothing is converted into modes.
-  The difference is still 8 to 9 dB rms in third octaves of single notes, weighted by level, no better than before: the partials of one note of the
-  model are not those of the same note of the C5. Levels from key to key are within 4 dB of the recorded ones on most keys, up to 9 on a few in the fifth and sixth octaves.
+  Difference with the recorded notes in third octaves, weighted by level: 7.2, 6.7 and 6.9 dB rms (0 to 40 ms, 40 to 250 ms, 0.25 to 1 s), against 8.0, 8.4 and 9.0
+  before the waves along the strings and the noise of the keys. Levels from key to key are within 4 dB of the recorded ones on most keys, up to 11 on a few in the fifth and sixth octaves.
+- **Waves along the strings** (`axial_step`, keys up to F4). The transverse motion stretches the string: `T = EA (du/dx + y'^2 / 2)`. The square of the slope,
+  mean over cells of one sample of longitudinal travel, feeds a small second waveguide with fixed ends (time constant 0.1 s, after Bank and Sujbert).
+  This gives the phantom partials, at sums and doubles of the frequencies of the partials and strongest near the longitudinal modes, and their growth with the square of the level.
+  The slope is read in the waves that reach the bridge, one period long, so these waves are late by half a period (18 ms at A0, 4 ms at C3). They push the bridge
+  across the board through a first-order high-pass at 1 kHz (rocking the bridge moves the board less at long wavelengths), with 0.8 of the change of tension for the wound strings and 0.15 for
+  the plain ones: assumed, set on the phantom partials of five recorded notes. Between 0.6 and 2.2 kHz these are 4 dB too weak on average at forte (from 19 below to 11 above) and
+  12 dB at mezzo forte. They take no energy from the transverse motion. Longitudinal modes fall within half a sample of travel, up to 8 % at F4.
+- **Noise of the keys** (`exciters/action_noise.py`). The key hits its bottom, then the damper lands and the key comes back on its rest. About 130 damped modes from 28 Hz to 3.8 kHz, at frequencies
+  drawn once, each key with its own shares and small changes at each blow. Level per band and decay are set on the notes C7 to C8, where no partial hides them, level in proportion to the
+  hammer speed as on three nuances. It fills the treble below the note, 20 to 50 dB too quiet before. The key bottom comes 12 ms after the blow when soft, with it at mezzo forte
+  and 3 ms before when loud (signs and order after Askenfelt and Jansson, values assumed). The release noise has the spectrum of recorded releases, 10 to 25 dB under the
+  key bottom; its level comes from the settings of a sampler, not from a measurement. The noise is added to the sound and does not shake the strings. `render(noise=0)` leaves it out.
 - **Dampers** take a share of the wave at each round trip (60 dB in 0.5 s in the bass to 0.12 s at F6, assumed), equal for all
   partials. No damper above F6. Sustain, sostenuto and una corda pedals; the last one strikes two strings of three.
 - **One run.** A piece is one run of the whole instrument, so a key can be struck again while its strings move, and
@@ -221,12 +233,11 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
 - **One axis.** The soundboard has no motion along its plane, so the horizontal vibration of the strings, never heard, is left out (`planar=`).
 - **Shared bridge points.** The strings of a key meet the soundboard at the same point, solved once.
 - **Cost**, first 6 s of the Bach prelude, 122 strings, one core: 1.4 s per second of sound with the pedal, 0.65 without
-  (3.9 before these five changes), plus about 13 s to prepare the instrument.
+  (3.9 before these five changes), plus about 13 s to prepare the instrument. The waves along the strings and the noise do not change it measurably.
   Against the engine at 96 kHz throughout, on 13 single notes: partials within 0.1 cent except the fifth of keys 60 and 64
   (0.9), level within 0.12 dB except key 60 (+1.0 dB, as its strike point falls on another whole sample).
   On the prelude: octave bands from 40 Hz to 10 kHz within 0.9 dB with the pedal and 1.5 dB without.
-- **Not modelled:** longitudinal waves and their phantom partials, the duplex scale, the noise of the keys and of the action, hammer width and shank, damper
-  noise, half pedal, horizontal motion of the bridge, windings stopped short of the ends. At 96 kHz, the second
+- **Not modelled:** the duplex scale, the noise of the pedals, hammer width and shank, half pedal, horizontal motion of the bridge, windings stopped short of the ends. At 96 kHz, the second
   partial of C8 is 46 cents off and the preparation warns about it.
 
 ## Electric guitars and basses
@@ -501,7 +512,7 @@ These checks compare the reverb with its own room model, not with recordings of 
 
 ## Measured results
 
-920 tests pass. Linux container, 4 cores.
+924 tests pass. Linux container, 4 cores.
 
 | Check | Result |
 |---|---|
@@ -564,6 +575,8 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - K. Ege, X. Boutillon, M. Rebillat, [Vibroacoustics of the piano soundboard](https://arxiv.org/pdf/1212.3068), and X. Boutillon, K. Ege, [Synthetic description of the piano soundboard mechanical mobility](https://arxiv.org/pdf/1210.5688): modal density, losses, waves between the ribs, mobility.
 - J. Bensa et al., [The simulation of piano string vibration](https://core.ac.uk/download/28975049.pdf), JASA, 2003: orders of magnitude of string losses.
 - G. Weinreich, [The coupled motion of piano strings](https://www.speech.kth.se/music/5_lectures/weinreic/motion.html), KTH: two decays of unison strings.
+- B. Bank, L. Sujbert, [Generation of longitudinal vibrations in piano strings](https://web.phys.ntnu.no/~stovneng/TFY4160_2007/oving8/longitudinal_vibrations_in_piano_strings.pdf), JASA, 2005, and [A piano model including longitudinal string vibrations](https://dafx.de/paper-archive/2004/P_089.PDF), DAFx 2004: phantom partials, decay of the longitudinal modes.
+- A. Askenfelt, E. Jansson, [From touch to string vibrations](https://www.speech.kth.se/music/5_lectures/askenflt/keybott.html), KTH: timing of the key bottom.
 - A. Holm, Salamander Grand Piano V3 (Yamaha C5), CC BY 3.0, [compressed copy](https://www.npmjs.com/package/@audio-samples/piano-velocity9): recorded notes used to set decay and balance.
 - J. H. Smith, J. Woodhouse, [Modelling the friction of rosin](https://www.ioa.org.uk/system/files/proceedings/jh_smith_j_woodhouse_modelling_the_friction_of_rosin.pdf): steady-sliding friction, thermal model.
 - P. Galluzzo, J. Woodhouse, H. Mansour, [Assessing friction laws for simulating bowed-string motion](https://api.repository.cam.ac.uk/server/api/core/bitstreams/d7446362-cc0c-4385-9030-9c1e745e5458/content): comparison of friction models, contact radius and layer, torsion data.

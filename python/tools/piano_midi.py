@@ -23,14 +23,19 @@ from midi_score import read_midi
 from scipy.signal import resample_poly
 
 from vibestrings.calibration.pitch import unison_offsets
+from vibestrings.exciters.action_noise import ActionNoise
 from vibestrings.exciters.hammer import Strike
 from vibestrings.exciters.pluck import Damp
-from vibestrings.instruments.simulator import PreparedStrings, StringSimulator
-from vibestrings.model.piano import KEYS, make_key
+from vibestrings.instruments.simulator import AxialWaves, PreparedStrings, StringSimulator
+from vibestrings.model.piano import KEYS, LAST_WOUND, make_key
 from vibestrings.resonators.modal_body import piano_like_body
 
 FS, FS_OUT = 48000, 48000
 FIRST_FAST = 65          # keys from here on are computed at 2 FS, their strings are short
+LAST_AXIAL = 45          # F4: higher up, the waves along the strings are too short and too weak
+# Share of the change of tension that pushes the bridge across the board, wound strings (on
+# the bass bridge) and plain ones: set on the phantom partials of recorded notes.
+AXIAL_SHARE = (0.8, 0.15)
 SUSTAIN, SOSTENUTO, UNA_CORDA = 64, 66, 67
 
 
@@ -64,8 +69,14 @@ class Piano:
         body = piano_like_body(numbers)
         first_fast = sum(n < FIRST_FAST for n in numbers)
         offsets = unison_offsets(self.strings, self.groups.values(), body, fs, first_fast=first_fast)
+        rung = {i for n in keys if n <= LAST_AXIAL for i in self.groups[n]}
+        axial = None
+        if rung and any(AXIAL_SHARE):
+            rung = tuple(sorted(rung))
+            axial = AxialWaves(rung, tuple(AXIAL_SHARE[numbers[i] > LAST_WOUND] for i in rung))
+        self.noise = ActionNoise(fs)
         self.prepared = PreparedStrings(self.strings, fs, body, position, tuning_cents=offsets,
-                                        fast=len(numbers) - first_fast, planar=True)
+                                        fast=len(numbers) - first_fast, planar=True, axial=axial)
 
     def damper(self, time, key, down):
         """Events that lay the damper of a key on its strings, or lift it."""
@@ -110,14 +121,18 @@ class Piano:
                 out.append(Strike(time, group, what.speed, self.keys[what.key].hammer))
         return out
 
-    def render(self, presses, pedals=(), seconds=None, stereo=False):
-        """Sound at 1 m scale, [sample] or, in stereo, [sample, left and right microphone]."""
+    def render(self, presses, pedals=(), seconds=None, stereo=False, noise=1.0):
+        """Sound at 1 m scale, [sample] or, in stereo, [sample, left and right microphone].
+        noise: level of the noise of the keys."""
         end = seconds or max(p.end for p in presses) + 1.5
         simulator = StringSimulator(self.prepared)
         sound, _ = simulator.render(int(end * self.fs), self.events(presses, pedals))
         if simulator.counters[0] or not np.all(np.isfinite(sound)):
             raise RuntimeError("the hammer contact did not converge")
-        return np.stack([sound + simulator.side, sound - simulator.side], 1) if stereo else sound
+        out = np.stack([sound + simulator.side, sound - simulator.side], 1)
+        if noise:
+            out += self.noise.render(len(out), [(p.start, p.end, p.key, p.speed) for p in presses], noise)
+        return out if stereo else out.mean(1)
 
 
 def finish(sound, fade=0.5):

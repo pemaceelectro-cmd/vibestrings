@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import warnings
+from dataclasses import dataclass
 
 import numpy as np
 from scipy.optimize import brentq
@@ -18,6 +19,15 @@ from ..resonators.modal_body import AIR_DENSITY, rigid_body
 REST_DROP = 80.0      # dB, fall of a damped string before it is no longer computed
 
 
+@dataclass(frozen=True)
+class AxialWaves:
+    """Waves along the strings, driven by the stretch of their transverse motion."""
+    strings: tuple            # indices
+    share: tuple              # per string, force on the bridge across the plate / change of tension
+    decay: float = 0.1        # s, time constant
+    corner: float = 1000.0    # Hz: lower down, the bridge rocks but hardly moves the board
+
+
 class PreparedStrings:
     """Rate-specific coefficients. Not modified while rendering.
 
@@ -27,7 +37,7 @@ class PreparedStrings:
     bridge with matrix products, faster above a dozen strings; the result is the same.
     fast: number of strings, the last ones, computed at 2 fs on a body at fs. For high
     strings, whose loops are too short at fs. planar: leave out the vibration along the
-    plate, for a body that does not feel it.
+    plate, for a body that does not feel it. axial: `AxialWaves`, or None.
     pickups: `MagneticPickup`s; their voltages are in `StringSimulator.emf` after a render. Counts and delays of a string are at its rate.
     """
 
@@ -36,7 +46,7 @@ class PreparedStrings:
     def __init__(self, strings, fs, body=None, pluck_position=0.2,
                  loss_half_order=None, tuning_cents=None,
                  tension_variation=True, tuning_axis=0, bow=None, matrix=None, fast=0,
-                 planar=False, pickups=()):
+                 planar=False, pickups=(), axial=None):
         self.strings = list(strings)
         self.fs = float(fs)
         self.tuning_axis = tuning_axis
@@ -97,7 +107,7 @@ class PreparedStrings:
         self.drive = 2.0 * self.solve @ (g * z)
         # Many strings: the same solution with matrix products, on the places that can move.
         if matrix is None:
-            matrix = ns > 12
+            matrix = ns > 12 or axial is not None
         ports = self.body.ports
         self.moving = np.flatnonzero(np.any(ports != 0.0, axis=0)) if matrix else np.zeros(0, np.int64)
         columns, self.place = np.unique(ports[:, self.moving], axis=1, return_inverse=True)
@@ -109,6 +119,8 @@ class PreparedStrings:
         self.move_ports_t = np.ascontiguousarray(columns.T)
         g = (columns * self.cf[:, None]).T @ columns
         self.move_solve = np.linalg.inv(np.eye(len(self.place_z)) + g * self.place_z)
+        self.move_mobility = g
+        self._prepare_axial(axial, matrix)
 
     def _loss_half_order(self, f0, fs):
         """Long loops need, and have room for, a finer loss filter."""
@@ -203,6 +215,27 @@ class PreparedStrings:
             w[:len(r[2])] = r[2]
         self.read_owner = np.array(owner, np.int64)
         self.read_law = np.array(law, dtype=float).reshape(-1, 5)
+
+    def _prepare_axial(self, axial, matrix):
+        """One row per string with waves along it: whole numbers of samples and of cells, so
+        the longitudinal modes are placed to within half a cell."""
+        rows, law = [], []
+        for i, share in zip(axial.strings, axial.share, strict=True) if axial else ():
+            s = self.strings[i]
+            port = np.flatnonzero(self.moving == 2 * i)
+            if not matrix or i >= self.first_fast or not len(port):
+                raise ValueError("waves along a string need the matrix solution, the rate of the body "
+                                 "and a bridge that moves")
+            cells = int(round(s.length * self.fs / np.sqrt(s.axial_stiffness / s.linear_density)))
+            half = int(round(0.5 * self.fs / self.pitch[i]))
+            if not 2 <= cells <= half:
+                raise ValueError(f"{s.id}: too short for waves along the string")
+            c = 2 * s.length * self.pitch[i]
+            rows.append((i, half, cells, self.place[port[0]]))
+            law.append((s.axial_stiffness / (2 * c**2), np.exp(-cells / (self.fs * axial.decay)), share,
+                        1 - np.exp(-2 * np.pi * axial.corner / self.fs)))
+        self.axial = np.array(rows, np.int64).reshape(-1, 4)
+        self.axial_law = np.array(law, float).reshape(-1, 4)
 
     def _bridge_lag(self, i, f):
         """Phase lag (rad) of the reflection of string i at the bridge."""
@@ -336,6 +369,11 @@ class StringSimulator:
         self.resting, self.rest_in = np.zeros(ns, np.int64), np.zeros(ns, np.int64)
         self.place = np.zeros((len(p.read_string), 2))   # of the strings above the coils, m
         self.emf = np.zeros((len(p.pickups), 0))         # V, voltages of the pickups
+        rows, half, cells = len(p.axial), p.axial[:, 1].max(initial=0), p.axial[:, 2].max(initial=0)
+        self.axial_on, self.axial_at = np.zeros(rows, np.int64), np.zeros(rows, np.int64)
+        self.axial_history = np.zeros((rows, 4 * half + 2))
+        self.axial_slow = np.zeros(rows)
+        self.axial_square, self.axial_near, self.axial_away = (np.zeros((rows, cells)) for _ in range(3))
         self.side = np.zeros(0)
         self.sample = 0
 
@@ -411,6 +449,7 @@ class StringSimulator:
             self.resting[s] = self.rest_in[s] = 0
             self.gesture[s, :2] = np.cos(event.angle), np.sin(event.angle)
             self.ext[s] = self.u_old[s] = 0.0
+            self.axial_on[self.p.axial[:, 0] == s] = 1
 
     def _controls(self, start, stop, strokes, curves):
         """Bow speed, bow force and finger delay for samples start..stop of a render."""
@@ -447,6 +486,8 @@ class StringSimulator:
             self.tors_lp, self.bowed, *controls,
             self.hammer_strings, self.hammer, self.hammer_on, self.hammer_v, self.hammer_f,
             self.absorb, self.absorb_target, p.axes, p.first_fast, self.resting, self.rest_in,
+            p.axial, p.axial_law, p.move_mobility, self.axial_on, self.axial_at,
+            self.axial_history, self.axial_slow, self.axial_square, self.axial_near, self.axial_away,
             p.read_string, p.read_first, p.read_weight,
             self.counters, body_out, bridge_out, side_out, read)
         electric.transduce(read, p.read_owner, p.read_law, self.place, p.fs, emf)
