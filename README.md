@@ -6,7 +6,8 @@ finger-stopped notes) and first versions of stage 2 (nonlinear pluck) and stage 
 reverb reduced from VibeReverb. A first bow (stage 4) plays violin, viola,
 cello and double bass strings. A felt hammer (stage 5) plays a grand piano of 88 keys with
 its three pedals. MIDI files can be rendered offline. Two electric guitars and three basses give the raw signal
-of their pickups. An electromagnetic sustainer can drive their strings. There is no live MIDI or GUI yet.
+of their pickups. An electromagnetic sustainer can drive their strings. Fingering is chosen automatically, and articulations (harmonics,
+spiccato, tremolo, hammer-ons, bends...) can be played. There is no live MIDI or GUI yet.
 
     python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
     pip install -e "python[dev]"
@@ -23,6 +24,7 @@ of their pickups. An electromagnetic sustainer can drive their strings. There is
     python python/tools/pluck_midi.py piece.mid piece.wav --instrument single-coils --pickup neck  # electric guitar
     python python/tools/render_electric.py electric    # electric guitars and basses, raw signal
     python python/tools/render_sustainer.py sustainer.wav  # the same with an electromagnetic sustainer
+    python python/tools/render_articulations.py violin violin.wav  # articulations (or: guitar, electric)
     python python/tools/piano_midi.py piece.mid piece.wav  # MIDI file, grand piano
     python python/tools/render_piano.py prelude piano.wav  # piano: Bach prelude (or: tour)
 

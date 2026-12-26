@@ -33,6 +33,11 @@ class PluckProfile:
         slip = self.slip_length * (force / F_REF) ** (1.0 / self.exponent)
         return 2.0 * impedance * slip / (self.slip_ratio * force)
 
+    def pull_time(self, force, compliance):
+        """Seconds from the first contact to the slip, on a string of this static compliance (m/N)."""
+        way = force * compliance + (force / self.stiffness) ** (1.0 / self.exponent)
+        return way / (self.speed * force / F_REF)
+
 
 # Assumed orders of magnitude, not calibrated. Slip lengths and ratio are set so
 # that release times agree with published ones (docs/ALGORITHMS.md).

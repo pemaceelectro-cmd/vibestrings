@@ -378,6 +378,14 @@ Use this table during technical design and code review.
   indexed as expired for fees; no amplifier or room is in the loop here. Other results are physical devices. No claim on a sustainer acting on a simulated string was seen. A screening, not an exhaustive search.
 - The product name of the device is a trademark: code and documentation say "electromagnetic sustainer". This does not change VS-P06.
 
+### 6.8 Fingering and articulations (2026-12-26)
+
+- **Origin:** beam search over hand positions, common in published work on automatic fingering; light finger as a lossy junction, moving end as a boundary velocity,
+  both textbook waveguide elements; own code.
+- **Searched** (web, two queries on simulated articulations and on automatic fingering): US7238876, US7345236 and US7518057 (automated finger finding, priority
+  2003, shortest path of hand movement). The first and the last are indexed as expired for fees; the page of the second was not opened. Claims read only in summary. No active patent on simulated
+  harmonics, bow position or slurs was seen. A screening, not an exhaustive search. This does not change VS-P06.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

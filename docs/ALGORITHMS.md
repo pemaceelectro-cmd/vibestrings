@@ -289,6 +289,44 @@ and three basses, `solid_body` their neck. The output is the raw voltage at the 
   slides during a note, resting on the neighbouring strings. A strong drive on a loose string raises its pitch, more than one semitone on the low E.
 - **Use:** `Sustainer` in `PreparedStrings`, `Sustain` events, `pluck_midi.py --sustainer` or `--harmonic`, `render_sustainer.py`.
 
+## Fingering and articulations
+
+`performance/` turns notes into gestures. One simulation plays a whole phrase, so slurred notes share the
+vibration of their string.
+
+- **Fingering** (`fingering.py`). A hand stands at a position; each finger reaches a few stops and holds one note,
+  or neighbouring strings at the same stop (all of them for a barre). A beam search takes the cheapest path: low positions,
+  few shifts, more costly when there is little time, few changes of string, held notes left in place. String,
+  finger and position can be imposed. The costs are preferences set by hand. The order of finger offsets follows usual
+  tutors: whole or half step for the violin, half steps for the cello, 1-2-4 for the double bass, one finger per fret for
+  the guitar. High on the cello and double bass, the thumb lies on the string and the third finger is
+  five or six half steps above it. A note that the hand cannot take is refused, or stops the program;
+  it is never moved. A note whose finger or string is needed elsewhere ends there.
+- **Range.** Semitones above the open string, on the lower strings and on the highest one: violin 19 and 27, viola 19 and 24, cello 19 and 27,
+  double bass 17 and 24, classical guitar 19, folk guitar 20, electric guitar 21, electric basses 20, pizzicato 12 and 19. They lie within the
+  fingerboards or are the usual number of frets. Above the octave the bow comes nearer the bridge, in proportion to the string, and on
+  the cello and double bass it presses half as much. Climbing 21 to 24 semitones on the highest string, the notes above the first are within
+  4 cents after the correction by ear.
+- **Room in the loop** (`highest`). A short string leaves little delay for the filters. A string that goes above the octave in a
+  phrase is prepared at its lowest note in that phrase, and its stiffness filter is told how far it climbs: it then uses fewer sections.
+  On the G string of the double bass, open to two octaves in one phrase, partial 8 is 2 cents flat and partial 20 is 14 cents flat.
+- **Light finger** (`Touch`). A resistance `R` at a point of the string: both waves lose `rho/(1+rho)` of the local velocity,
+  with `rho = R/(2 Z0)`, shared between two samples. This can only take energy. The finger is put at the
+  node on the bridge side of the middle: the partials damped are the same as with a real finger near the nut, the transient
+  is not. Plucked, the other partials are at least 40 dB down after 0.2 s.
+- **Moving bow.** Points of a `BowStroke` can carry a distance to the bridge. The hair is then shared among the
+  groups of the finite-width bow at each sample, and the torsional delays follow. Near the bridge the player bows more slowly and
+  presses more: at the usual speed the simulated string jumps to the octave.
+- **Moving end** (`EndMotion`). The nut end of the sounding part moves: its speed is added to the reflected wave. A hammer-on
+  brings the end down by 1 mm in 2 ms, a pull-off drags it 1.2 mm sideways and lets it go (both assumed), while the
+  length changes. No other energy is added, so on a nylon string each slurred note is weaker than the one before.
+- **Bowing techniques.** Staccato stops the bow on the string; spiccato is one contact of at most 90 ms, landing in motion; tremolo
+  has 13 strokes per second; col legno is a free mass of 4 g with hard contact. These values are assumed. When a phrase has pizzicato or
+  col legno, the contact point is 95 mm from the bridge and the bow is placed by its points.
+- **Harmonics with the bow.** The bow is nearer the bridge (1.8/k of the usual distance) with 0.4 of the usual force. With the
+  usual gestures, harmonics were 20 to 60 cents flat. Natural harmonics are now within 6 cents, artificial ones 10 to 20 cents flat before the
+  correction by ear.
+
 ## Bridge and body
 
 Each string has two force/velocity ports (normal and in-plane). All ports and body
@@ -554,14 +592,16 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 
 - Longitudinal waves and fret contact are not implemented. A `PitchCurve` keeps the
   stiffness and loss filters of the prepared string: partials of plucked notes far above it are stretched too much. Prepare a new string for those.
+  The same fixed filters limit how high a curve can go. Players ask for the room they need (`highest`, `highest_stops`).
+- Slurs in MIDI files are not read: `pluck_midi.py` plucks every note and `play_midi.py` slurs within its bow strokes.
+- A pluck and a hammer act at the contact point only, which is one place per string and render.
 - Tension variation has no ripple at twice the string frequency, so no force on the
   bridge from it, no phantom partials, no coupling between the two axes. With a moving
   delay, stability is tested, not proven.
 - While the string is held, the stretch is estimated from the bridge side only and is
   too large. It becomes right one round trip after release.
 - Bow: pressure is even over the width, the hair in use is fixed during a stroke, and twist
-  is taken as equal over the width; the bowing
-  point is fixed during a render; the stick does not bend or bounce, and the force is the
+  is taken as equal over the width; the stick does not bend or bounce (spiccato is an imposed gesture), and the force is the
   one asked for. Bowing and plucking one string at the same time is not possible: the pluck wins.
 - Bow: compute at 96 kHz. At 48 kHz it is stable but the timing of each slip is coarser.
 - Winding noise (fingers scraping) and wear are not modelled.
@@ -605,6 +645,7 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - S. Serafin et al., [Torsion waves and friction characteristics](https://ccrma.stanford.edu/~serafin/SerafinEtAl.pdf), 1999: torsional speed ratio and Q.
 - A. Askenfelt, [Measurement of the bowing parameters in violin playing](https://scispace.com/pdf/measurement-of-the-bowing-parameters-in-violin-playing-57d39anzgo.pdf): force, speed and distance used by players.
 - K. Guettler, [paper on bowed attacks](https://viennatalk.mdw.ac.at/papers/Pap_01_20_Guettler.pdf): accepted durations of attack noise, 50 to 90 ms.
+- [Bimanual coordination of bowing and fingering in violinists](https://core.ac.uk/download/20649867.pdf): fingers land 26 to 41 ms before the bow turns, on average. Not used yet.
 - C. E. Cella et al., [TinySOL](https://zenodo.org/records/3685367), CC BY 4.0: recorded notes used to set the radiated balance.
 - Knut's Acoustics, [Typical string properties](https://knutsacoustics.com/files/Typical-string-properties.pdf), and Larsen, [Aurora viola strings](https://larsenstrings.com/wp-content/uploads/2025/09/larsen-aurora-viola-44-2025.pdf): viola string tensions.
 - H. Johannsson, [Acoustics](https://www.hansjohannsson.com/rapidweaver%20export/rapidweaver%20export/ac.html): main resonances of violas.
@@ -643,10 +684,9 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 `play_midi.py` bows a MIDI file on the violin, viola, cello or double bass; `pluck_midi.py` plucks it on
 a classical guitar or on one of those four instruments. One file is one instrument: `--voices` selects
 tracks and `--transpose` moves the notes. A MIDI file has no fingering and no bowing, so
-`midi_score.py` chooses the strings with costs set by hand (low position, span of the hand, changes of
-string, strings that still sound), and `play_midi.py` changes bow on each quarter note. This is not a model of a
-musician. A chord that needs two notes on one string, or a note out of range, stops the program with the
-name of the notes and the bar.
+strings, fingers and positions are chosen as in "Fingering and articulations", and `play_midi.py` changes bow on each quarter note. This is not a model of a
+musician. A chord that the hand cannot take, or a note out of range, stops the program with the
+name of the notes and the bar; with `--skip-unplayable`, those notes are left out.
 
 - Bow: two strings at most under the hair. In chords of three or four notes the low strings come first,
   for 0.20 to 0.25 s. Each part is played up to four times to correct the finger, as in the quartet.
@@ -656,5 +696,5 @@ name of the notes and the bar.
   alone in a single line, 6 cents rms, median 1; the worst is a note of 0.15 s, 36 cents off.
   Single plucked notes over the whole range are within 6 cents, except at body resonances: up to 12 on the
   double bass, 9 on the viola and guitar, 8 on the cello.
-- Limits: 12 semitones above the open string on the highest string, 9 on the others (12 on the guitar);
+- Limits: range of "Fingering and articulations";
   no slur, tempo rubato or dynamics beyond the velocities and tempo changes of the file, besides small default ones.

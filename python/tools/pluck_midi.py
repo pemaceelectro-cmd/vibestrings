@@ -4,7 +4,7 @@ or electric guitar and bass, dry.
 Usage: python python/tools/pluck_midi.py INPUT.mid OUTPUT.wav [--instrument cello]
            [--transpose SEMITONES] [--bars N] [--voices N ...] [--let-ring]
            [--pickup POSITION] [--volume 0-1] [--tone 0-1] [--sustainer] [--harmonic]
-           [--bridge-mass FACTOR] [--bridge-stiffness FACTOR] [--mute GRAMS]
+           [--skip-unplayable] [--bridge-mass FACTOR] [--bridge-stiffness FACTOR] [--mute GRAMS]
 Output: 48 kHz / 32-bit float WAV. All the tracks played are voices of the same instrument.
 A note is stopped at the end written in the file, or when its string is plucked again;
 with --let-ring, only when its string is plucked again. Every note is a run of the whole
@@ -31,6 +31,8 @@ from vibestrings.exciters.finger import PitchCurve
 from vibestrings.exciters.pluck import BASS_FINGER
 from vibestrings.exciters.sustainer import Sustain, Sustainer
 from vibestrings.instruments.simulator import PreparedStrings, StringSimulator
+from vibestrings.performance import fingering
+from vibestrings.performance.fingering import Hand, Neck
 from vibestrings.resonators.modal_body import (
     ModalBody,
     cello_like_body,
@@ -56,8 +58,9 @@ class Plucked:
     angle: float             # rad, 0 = perpendicular to the plate
     damping: float           # N s/m, hand that stops a string
     by: str = "finger"       # what stops the string: "fret" or "finger"
-    reach: int = 9           # semitones above the open string, 12 on the highest one
-    span: int = 5            # semitones under the hand
+    hand: Hand = fingering.VIOLIN
+    reach: int = 12          # semitones above the open string
+    top_reach: int = 19      # the same on the highest string
     spread: float = 0.018    # s, between the notes of a chord, low strings first
     ring: float = 5.0        # s, longest note
     electric: ElectricInstrument | None = None       # then `body` is not used
@@ -65,19 +68,20 @@ class Plucked:
     harmonic: bool = False   # polarity of the sustainer reversed
 
 
-def bowed_family(names, tuning, body, force, from_bridge, damping, span):
+def bowed_family(names, tuning, body, force, from_bridge, damping, hand):
     return Plucked(tuple(STR[k] for k in names), tuning, body, force, from_bridge, (FINGER,) * 4,
-                   1.22, damping, span=span)
+                   1.22, damping, hand=hand)
 
 
 def electric(name, force, **kw):
     e = ELECTRIC[name]
     bass = e.neck == "bass"
-    hand = dict(from_bridge=0.17, profile=(BASS_FINGER,) * 4, span=3) if bass else dict(
-        from_bridge=0.12, profile=(PICK,) * 6, span=4)
+    hand = dict(from_bridge=0.17, profile=(BASS_FINGER,) * 4, hand=fingering.CELLO) if bass else dict(
+        from_bridge=0.12, profile=(PICK,) * 6, hand=fingering.GUITAR)
     # The pick or finger moves mostly along the plate.
     return Plucked(tuple(STR[k] for k in e.strings), e.tuning, None, force, angle=0.9, damping=6.0,
-                   by="finger" if e.fretless else "fret", reach=12, ring=8.0, electric=e, **{**hand, **kw})
+                   by="finger" if e.fretless else "fret", reach=20 if bass else 21,
+                   top_reach=20 if bass else 21, ring=8.0, electric=e, **{**hand, **kw})
 
 
 DRIVE = 0.006                # N, largest force of the sustainer per newton of the pick, assumed
@@ -93,20 +97,20 @@ def swell(force, seconds):
 INSTRUMENTS = {
     "guitar": Plucked(tuple(GUITAR), (40, 45, 50, 55, 59, 64), guitar_like_body(6),
                       (3.0, 2.8, 2.6, 2.2, 2.2, 2.2), 0.13, (FINGER,) * 3 + (NAIL,) * 3, 0.5, 5.0,
-                      by="fret", reach=12, span=4),
+                      by="fret", reach=19, hand=fingering.GUITAR),
     "folk": Plucked(tuple(STR[k] for k in ("bronze_e2", "bronze_a2", "bronze_d3", "bronze_g3",
                                            "steel_b3", "steel_e4")),
                     (40, 45, 50, 55, 59, 64), folk_guitar_like_body(6),
                     (2.6, 2.8, 2.8, 2.6, 2.6, 2.6), 0.12, (PICK,) * 6, 0.5, 6.0,
-                    by="fret", reach=12, span=4, ring=6.0),
+                    by="fret", reach=20, top_reach=20, hand=fingering.GUITAR, ring=6.0),
     "violin": bowed_family(("violin_g3", "violin_d4", "violin_a4", "violin_e5"), (55, 62, 69, 76),
-                           violin_like_body(4), (1.8, 1.6, 1.5, 1.7), 0.095, 3.0, 5),
+                           violin_like_body(4), (1.8, 1.6, 1.5, 1.7), 0.095, 3.0, fingering.VIOLIN),
     "viola": bowed_family(("viola_c3", "viola_g3", "viola_d4", "viola_a4"), (48, 55, 62, 69),
-                          viola_like_body(4), (2.0, 1.8, 1.6, 1.5), 0.105, 3.5, 5),
+                          viola_like_body(4), (2.0, 1.8, 1.6, 1.5), 0.105, 3.5, fingering.VIOLIN),
     "cello": bowed_family(("cello_c2", "cello_g2", "cello_d3", "cello_a3"), (36, 43, 50, 57),
-                          cello_like_body(4), (2.2, 2.0, 1.8, 1.8), 0.17, 6.0, 4),
+                          cello_like_body(4), (2.2, 2.0, 1.8, 1.8), 0.17, 6.0, fingering.CELLO),
     "bass": bowed_family(("contrabass_e1", "contrabass_a1", "contrabass_d2", "contrabass_g2"),
-                         (28, 33, 38, 43), contrabass_like_body(4), (4.5, 4.5, 4.2, 4.0), 0.30, 6.0, 2),
+                         (28, 33, 38, 43), contrabass_like_body(4), (4.5, 4.5, 4.2, 4.0), 0.30, 6.0, fingering.BASS),
     **{k: electric(k, (2.0, 2.0, 1.8, 1.6, 1.5, 1.4)) for k in ("single-coils", "humbuckers")},
     **{k: electric(k, (5.0, 5.0, 4.5, 4.0)) for k in ("split-bass", "two-coil-bass", "fretless-bass")},
 }
@@ -141,7 +145,8 @@ def render_note(job):
     # In tune along the axis that is pulled the most.
     e = p.electric
     axis = 0 if e else int(p.angle > 0.8)        # a pickup hears the motion towards it
-    fs = FS_ELECTRIC if e else FS
+    # Short loops have no room for the filters at the lower rate.
+    fs = FS_ELECTRIC if e or max(s.f0 for s in strings) * 2 ** (max([0.0] + [x for _, x in bends]) / 12) > 1300 else FS
     body = solid_body(e.neck, [s.length for s in strings]) if e else p.body
     offsets = by_ear(strings, body, axis, fs=fs) if p.by == "fret" else None
     prepared = PreparedStrings(strings, fs, body, position, tuning_cents=offsets, tuning_axis=axis,
@@ -166,6 +171,8 @@ def render_note(job):
     sound, _ = simulator.render(int(ring * fs), events)
     if e:
         sound = simulator.emf.astype(np.float32)
+    elif fs != FS:
+        sound, fs = resample_poly(sound, FS, fs), FS
     n = min(sound.shape[-1], int(0.3 * fs))
     sound[..., -n:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, n)))
     return sound
@@ -198,7 +205,7 @@ def plan(groups, seconds, p, let_ring=False):
 
 def perform(path, instrument="guitar", transpose=0, bars=None, voices=None, let_ring=False,
             body=None, controls=None,
-            sustainer=None, harmonic=False):
+            sustainer=None, harmonic=False, skip_unplayable=False):
     """(sound, notes). controls: of the circuit of an electric instrument, see `Circuit`."""
     p = INSTRUMENTS[instrument]
     if body is not None:
@@ -206,8 +213,9 @@ def perform(path, instrument="guitar", transpose=0, bars=None, voices=None, let_
     if sustainer:
         p = replace(p, sustainer=sustainer, harmonic=harmonic)
         let_ring = False
-    groups, seconds, _, bar = load(path, transpose, bars, voices)
-    choose_strings(groups, p.tuning, p.reach, p.span, skip=0.0, bar=bar)
+    groups, seconds, division, bar = load(path, transpose, bars, voices)
+    neck = Neck(p.tuning, p.hand, p.reach, p.top_reach, skip=0.0)
+    choose_strings(groups, neck, bar, skip_unplayable, division / seconds(division))
     starts, jobs = plan(groups, seconds, p, let_ring)
     with ProcessPoolExecutor(os.cpu_count()) as pool:
         parts = list(pool.map(render_note, jobs, chunksize=4))
@@ -243,7 +251,8 @@ def main():
         controls["selected"] = e.positions[args.pickup]
     out, notes = perform(args.midi, args.instrument, args.transpose, args.bars, args.voices,
                          args.let_ring, chosen_body(args), controls,
-                         Sustainer() if args.sustainer or args.harmonic else None, args.harmonic)
+                         Sustainer() if args.sustainer or args.harmonic else None, args.harmonic,
+                         args.skip_unplayable)
     if not np.all(np.isfinite(out)):
         raise RuntimeError("non-finite output")
     sf.write(args.wav, 0.89 * out / np.max(np.abs(out)), FS, subtype="FLOAT")

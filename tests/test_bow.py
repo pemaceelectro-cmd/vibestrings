@@ -215,5 +215,5 @@ def test_strokes_and_curves_are_checked():
     one = BowStroke(0, ((0.0, 0.1, 0.5), (0.2, 0.1, 0.5)))
     with pytest.raises(ValueError, match="overlap"):
         sim.render(100, [one, replace(one, points=((0.1, 0.1, 0.5), (0.3, 0.1, 0.5)))])
-    with pytest.raises(ValueError, match="outside"):
+    with pytest.raises(ValueError, match="outside|too high"):
         sim.render(100, [PitchCurve(0, ((0.0, 3000.0),))])

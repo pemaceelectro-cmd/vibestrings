@@ -11,9 +11,11 @@ import midi_score  # noqa: E402
 import play_midi  # noqa: E402
 import pluck_midi  # noqa: E402
 
+from vibestrings.performance import fingering  # noqa: E402
+from vibestrings.performance.fingering import Neck  # noqa: E402
 from vibestrings.calibration.pitch import cents, partial_frequency, period_cents  # noqa: E402
 
-VIOLIN = (55, 62, 69, 76)
+VIOLIN = Neck((55, 62, 69, 76), fingering.VIOLIN)
 
 
 def number(x):
@@ -94,7 +96,7 @@ def test_an_impossible_chord_names_its_bar():
 def test_a_pluck_is_stopped_by_the_next_one_on_its_string(tmp_path):
     path = write(tmp_path / "a.mid", [note(0, 960, 40) + note(480, 960, 41)])
     groups, seconds, _, bar = midi_score.load(path)
-    midi_score.choose_strings(groups, pluck_midi.INSTRUMENTS["guitar"].tuning, bar=bar)
+    midi_score.choose_strings(groups, Neck(pluck_midi.INSTRUMENTS["guitar"].tuning, fingering.GUITAR), bar=bar)
     starts, jobs = pluck_midi.plan(groups, seconds, pluck_midi.INSTRUMENTS["guitar"])
     assert jobs[0][4] == pytest.approx(starts[1])
     _, ringing = pluck_midi.plan(groups, seconds, pluck_midi.INSTRUMENTS["guitar"], let_ring=True)

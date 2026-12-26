@@ -2,7 +2,7 @@
 
 Usage: python python/tools/play_midi.py INPUT.mid OUTPUT.wav [--instrument cello]
            [--transpose SEMITONES] [--bars N] [--voices N ...]
-           [--bridge-mass FACTOR] [--bridge-stiffness FACTOR] [--mute GRAMS]
+           [--skip-unplayable] [--bridge-mass FACTOR] [--bridge-stiffness FACTOR] [--mute GRAMS]
 Output: 48 kHz / 32-bit float WAV. All the tracks played are voices of the same instrument.
 A MIDI file has no bowing, so it is chosen here with simple rules, not by a musician:
 - the bow changes on each quarter note and holds two strings at most: chords of three or
@@ -28,12 +28,14 @@ from vibestrings.calibration.pitch import cents, partial_frequency, period_cents
 from vibestrings.exciters.bow import BowStroke
 from vibestrings.exciters.finger import PitchCurve
 from vibestrings.exciters.pluck import Damp
+from vibestrings.performance import fingering
+from vibestrings.performance.fingering import Hand, Neck
 
 
 @dataclass(frozen=True)
 class Style:
     player: Player
-    span: int             # semitones under the hand
+    hand: Hand
     roll: float           # s, low strings of a broken chord before the others
     stroke: float         # s, longest bow stroke
 
@@ -41,10 +43,10 @@ class Style:
 # Heavier than in the quartet on low violin strings: a light bow makes short notes speak at
 # the octave. Likewise for the cello.
 STYLES = {
-    "violin": Style(replace(VIOLIN, force=(0.75, 0.60, 0.41, 0.23)), 5, 0.20, 3.3),
-    "viola": Style(VIOLA, 5, 0.20, 3.0),
-    "cello": Style(replace(CELLO, force=(1.00, 0.95, 0.90, 0.85)), 4, 0.22, 3.0),
-    "bass": Style(CONTRABASS, 2, 0.25, 2.5),
+    "violin": Style(replace(VIOLIN, force=(0.75, 0.60, 0.41, 0.23)), fingering.VIOLIN, 0.20, 3.3),
+    "viola": Style(VIOLA, fingering.VIOLIN, 0.20, 3.0),
+    "cello": Style(replace(CELLO, force=(1.00, 0.95, 0.90, 0.85)), fingering.CELLO, 0.22, 3.0),
+    "bass": Style(CONTRABASS, fingering.BASS, 0.25, 2.5),
 }
 RING = 1.5                # s, kept after each part
 TAKES = 4
@@ -118,6 +120,8 @@ def gestures(style, notes, fixes, seed=0):
     changes = sorted({n.stroke: n.start for n in reversed(notes)}.items())
     changes = [(t, k) for k, t in changes]
     fix = {id(n): c for n, c in zip(notes, fixes)}
+    usual = np.broadcast_to(player.distance, len(player.open))
+    travels = any(player.closer(n.pitch - player.open[n.string]) < 1 for n in notes)
     for s in range(len(player.open)):
         mine = sorted((n for n in notes if n.string == s and n.end - n.start > 0.03),
                       key=lambda n: n.start)
@@ -125,8 +129,8 @@ def gestures(style, notes, fixes, seed=0):
 
         def close():
             if points:
-                t, v, _ = points[-1]
-                points.append((t + 0.03, player.lift * v, 0.0))
+                t, v = points[-1][:2]
+                points.append((t + 0.03, player.lift * v, 0.0, *points[-1][3:]))
                 events.append(BowStroke(s, tuple(points)))
                 points.clear()
 
@@ -138,16 +142,18 @@ def gestures(style, notes, fixes, seed=0):
                     a = max(a, before[0] + 0.035)
             v = player.speed * n.level**0.7 * (-1) ** k
             x = n.pitch - player.open[s]
-            f = player.force[s] * n.level**0.8 * 2 ** (-x * player.high_relief / 12)
+            f = player.weight(s, x, n.level)
             f *= 1.3 if n.roll else 1.0
             fast = min(player.attack, 0.2 * (b - a))
+            new = []
             if not points:
-                points.append((a, moving * v, weight * f))
+                new.append((a, moving * v, weight * f))
             elif not slur:
-                points.append((max(a, points[-1][0] + 1e-3) + 0.3 * fast, 0.0, 0.6 * f))
-            points.append((a + fast, 0.9 * v, (1.0 if slur else player.bite) * f))
-            points.append((a + max(fast + 0.01, 0.45 * (b - a)), v, 1.05 * f))
-            points.append((b - 0.25 * fast, 0.85 * v, 0.9 * f))
+                new.append((max(a, points[-1][0] + 1e-3) + 0.3 * fast, 0.0, 0.6 * f))
+            new.append((a + fast, 0.9 * v, (1.0 if slur else player.bite) * f))
+            new.append((a + max(fast + 0.01, 0.45 * (b - a)), v, 1.05 * f))
+            new.append((b - 0.25 * fast, 0.85 * v, 0.9 * f))
+            points += [(*p, usual[s] * player.closer(x)) for p in new] if travels else new
             before = b, k
         close()
         if player.damping:
@@ -230,14 +236,14 @@ def play_part(job):
     return start, best[1], best[2]
 
 
-def perform(path, instrument="violin", transpose=0, bars=None, voices=None, body=None):
+def perform(path, instrument="violin", transpose=0, bars=None, voices=None, body=None, skip_unplayable=False):
     """(sound, notes of each part, their tuning errors)."""
     style = STYLES[instrument]
     if body is not None:
         style = replace(style, player=replace(style.player, body=body))
     groups, seconds, division, bar = load(path, transpose, bars, voices)
     groups = [[Bowed(**vars(n)) for n in g] for g in groups]
-    choose_strings(groups, style.player.open, span=style.span, bar=bar)
+    choose_strings(groups, Neck(style.player.open, style.hand, style.player.reach, style.player.top_reach), bar, skip_unplayable, division / seconds(division))
     schedule(groups, seconds, division, style)
     count = 0
     for g in groups:
@@ -268,7 +274,7 @@ def perform(path, instrument="violin", transpose=0, bars=None, voices=None, body
 def main():
     args = options(__doc__, STYLES, "violin").parse_args()
     out, _, errors = perform(args.midi, args.instrument, args.transpose, args.bars, args.voices,
-                             chosen_body(args))
+                             chosen_body(args), args.skip_unplayable)
     if not np.all(np.isfinite(out)):
         raise RuntimeError("non-finite output")
     sf.write(args.wav, 0.89 * out / np.max(np.abs(out)), FS_OUT, subtype="FLOAT")
