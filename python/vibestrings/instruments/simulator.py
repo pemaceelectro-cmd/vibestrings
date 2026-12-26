@@ -9,6 +9,7 @@ from scipy.optimize import brentq
 from ..dsp import dispersion, fractional_delay, loss, string_kernel
 from ..exciters.bow import Bow, BowStroke
 from ..exciters.finger import PitchCurve
+from ..exciters.hammer import Strike
 from ..exciters.pluck import F_REF, Damp, Pluck
 from ..resonators.modal_body import AIR_DENSITY, rigid_body
 
@@ -18,14 +19,15 @@ class PreparedStrings:
 
     pluck_position: contact point of the finger, pick or bow, as a share of the string
     length from the bridge. tuning_axis: vibration axis in tune once the string is
-    coupled to the body, 0 normal to the plate, 1 along the bow.
+    coupled to the body, 0 normal to the plate, 1 along the bow. matrix: solve the
+    bridge with matrix products, faster above a dozen strings; the result is the same.
     """
 
     BEND_STEP = 5.0      # cents, grid of the pitch curve table
 
     def __init__(self, strings, fs, body=None, pluck_position=0.2,
                  loss_half_order=None, tuning_cents=None,
-                 tension_variation=True, tuning_axis=0, bow=None):
+                 tension_variation=True, tuning_axis=0, bow=None, matrix=None):
         self.strings = list(strings)
         self.fs = float(fs)
         self.tuning_axis = tuning_axis
@@ -74,6 +76,14 @@ class PreparedStrings:
         z = np.repeat(self.z0, 2)
         self.solve = np.linalg.inv(np.eye(2 * ns) + g * z)
         self.drive = 2.0 * self.solve @ (g * z)
+        # Many strings: the same solution with matrix products, on the ports that can move.
+        if matrix is None:
+            matrix = ns > 12
+        ports = self.body.ports
+        self.moving = np.flatnonzero(np.any(ports != 0.0, axis=0)) if matrix else np.zeros(0, np.int64)
+        self.move_ports = np.ascontiguousarray(ports[:, self.moving])
+        self.move_ports_t = np.ascontiguousarray(self.move_ports.T)
+        self.move_solve = np.ascontiguousarray(self.solve[np.ix_(self.moving, self.moving)])
 
     def _loss_half_order(self, f0):
         """Long loops need, and have room for, a finer loss filter."""
@@ -244,13 +254,25 @@ class StringSimulator:
         self.tors_b, self.tors_n = np.zeros((ns, size)), np.zeros((ns, size))
         self.bowed = np.zeros(ns, np.bool_)
         self.cents = np.zeros(ns)         # pitch held between renders
+        self.hammer_strings = np.full((ns, 3), -1, np.int64)
+        self.hammer = np.ones((ns, 4))
+        self.hammer_on = np.zeros(ns, np.int64)
+        self.hammer_v, self.hammer_f = np.zeros(ns), np.zeros(ns)
+        self.absorb, self.absorb_target = np.zeros(ns), np.zeros(ns)
         self.sample = 0
 
     def _apply(self, event):
+        if isinstance(event, Strike):
+            self._strike(event)
+            return
         s = event.string
         if isinstance(event, Damp):
             self.damper_target[s] = event.resistance
+            self.absorb_target[s] = event.absorption
             return
+        self.absorb_target[s] = 0.0
+        if self._struck(s):
+            raise ValueError("a string cannot be plucked or bowed while a hammer touches it")
         if isinstance(event, BowStroke):
             self.damper_target[s] = 0.0
             self.bow_dir[s] = np.cos(event.angle), np.sin(event.angle)
@@ -268,6 +290,25 @@ class StringSimulator:
                            max(1.0, release * self.p.fs))
         self.ext[s] = self.u_old[s] = 0.0
         self.stage[s] = string_kernel.PULLING
+
+    def _struck(self, s):
+        return any(self.hammer_on[g] and s in self.hammer_strings[g] for g in range(len(self.hammer)))
+
+    def _strike(self, event):
+        """The hammer arrives on its strings. The row of the hammer is that of its first string."""
+        for g in range(len(self.hammer)):     # struck again before the hammer has left
+            if self.hammer_on[g] and set(event.strings) & set(self.hammer_strings[g]):
+                self.hammer_on[g] = 0
+        g, h = event.strings[0], event.hammer
+        self.hammer_strings[g] = -1
+        self.hammer_strings[g, :len(event.strings)] = event.strings
+        self.hammer[g] = h.mass, h.stiffness, h.exponent, h.damping
+        self.hammer_on[g], self.hammer_v[g], self.hammer_f[g] = 1, event.speed, 0.0
+        for s in event.strings:
+            self.stage[s] = string_kernel.IDLE
+            self.damper_target[s] = self.absorb_target[s] = 0.0
+            self.gesture[s, :2] = np.cos(event.angle), np.sin(event.angle)
+            self.ext[s] = self.u_old[s] = 0.0
 
     def _controls(self, start, stop, strokes, curves):
         """Bow speed, bow force and finger delay for samples start..stop of a render."""
@@ -294,13 +335,15 @@ class StringSimulator:
             len(body_out), p.fs, p.z0, p.dist, p.far_delay, p.ap_coef, p.ap_m, p.loss, p.loss_n,
             p.period, p.stretch,
             p.cv, p.cq, p.cf, p.body.ports, p.body.radiation, p.body.velocity_radiation,
-            p.solve, p.drive,
+            p.solve, p.drive, p.moving, p.move_ports, p.move_ports_t, p.move_solve,
             self.pos, self.r1, self.l1, self.n2, self.ap_state, self.loss_hist,
             self.square, self.square_sum, self.smooth, self.q, self.v, self.f_old, self.stage, self.ext,
             self.u_old, self.fade, self.damper, self.damper_target, self.gesture,
             p.torsion, p.nut_gap, self.share, p.hair_r, p.hair_k, p.friction, p.friction_step, p.hair, p.bow.grain,
             p.heat, self.bow_dir, self.n3, self.temperature, self.hair_x, self.travel, self.tors_b, self.tors_n,
             self.tors_lp, self.bowed, *controls,
+            self.hammer_strings, self.hammer, self.hammer_on, self.hammer_v, self.hammer_f,
+            self.absorb, self.absorb_target,
             self.counters, body_out, bridge_out)
 
     def tension_ratio(self, i):
@@ -311,7 +354,7 @@ class StringSimulator:
     def render(self, frames, events=(), block=512):
         """Return (pressure at 1 m in Pa, normal bridge force in N).
 
-        events: Pluck, Damp, BowStroke (one at a time per string) and PitchCurve (one per
+        events: Pluck, Strike, Damp, BowStroke (one at a time per string) and PitchCurve (one per
         string). Times count from the start of this call.
         """
         fs = self.p.fs

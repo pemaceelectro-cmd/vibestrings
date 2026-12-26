@@ -17,6 +17,7 @@ However, several newer patent families deserve claim-by-claim analysis before th
 |---|---|---|
 | P1 | [US7915515B2](https://patents.google.com/patent/US7915515B2/en), [EP2047455B1](https://patents.google.com/patent/EP2047455B1/en), [FR2904462B1](https://patents.google.com/patent/FR2904462B1/fr) — Modartt | Physical keyboard-string instrument parameters, presynthesis of modal partials, real-time piano/harpsichord |
 | P1 | [US8115092B2](https://patents.google.com/patent/US8115092B2/en), [EP2261891B1](https://patents.google.com/patent/EP2261891B1/en) — Yamaha | Multi-axis string vibration, modal string/body coupling and acoustic radiation |
+| P1 | [US8530736B2](https://patents.google.com/patent/US8530736B2/en) — Yamaha (added 2026-12-26) | String as a delay loop, force on its support, body in modal coordinates: the core of the engine, for every instrument |
 | P1 | [EP3800630B1](https://patents.google.com/patent/EP3800630B1/en), [US11562723B2](https://patents.google.com/patent/US11562723B2/en) — Casio | Sympathetic resonance through coupled pitch-specific feedback loops |
 | P1 | [US8908875B2](https://patents.google.com/patent/US8908875B2/en) — King's College London | Scattering delay network (SDN) room reverberation, if present in VibeReverb |
 | P1/P2 | [US9805704B1](https://patents.google.com/patent/US9805704B1/en), [US11049482B1](https://patents.google.com/patent/US11049482B1/en) and related documents | Modal filter identification from room impulse responses; spatially varying modal reverberation |
@@ -189,6 +190,31 @@ Academic references for study, not licenses:
 
 **Action:** Separate body/bridge mechanical modelling from room reverberation. Defer the automatic measured-IR-to-parallel-modal-filter synthesis workflow pending review of the entire family, particularly claim 14 of US11049482B1; a static source and the absence of amplitude thresholding alone are not sufficient distinctions. Continue with manually specified physical modal parameters, mechanics-based calculations and permitted validation measurements while that review is pending. A mathematical modal resonator by itself is not equivalent to the complete claimed methods.
 
+### VS-P06 — Yamaha: delay-loop string driving a modal body (found 2026-12-26)
+
+| Field | Observation |
+|---|---|
+| Inventors | Encai Liu, Masatsugu Okazaki, Eiji Tominaga |
+| Assignee | Yamaha Corporation |
+| Priority | 2010-12-02 |
+| US | [US8530736B2](https://patents.google.com/patent/US8530736B2/en), granted 2013-09-10; indexed active, anticipated expiry 2031-12-02 |
+| Other members | Not established: no EP or FR member was seen, which does not prove that there is none |
+
+**Claim 1, paraphrased from the [Justia text](https://patents.justia.com/patent/8530736):** an excitation based on performance information enters a
+closed loop with a delay element and an element that changes amplitude or frequency; the signal of the loop gives the
+force of the string on a support; this force drives an equation of motion of the body in modal coordinates; the sound is
+calculated from the displacement of the modes or its derivatives. Claim 2 adds the motion of the support fed back to the loop.
+Claim 5 is a storage medium. The rest of the claims was not read in full.
+
+**Potential overlap:** the whole engine, not the piano only. `dsp/string_kernel.py` has delay loops with loss and
+dispersion filters, a bridge force, and modal bodies from which the sound is read. No clear technical distinction from
+claim 1 has been identified. The alternatives of section 9, and in particular the use of waveguides against VS-P01 and VS-P02, do not
+answer it.
+
+**Action:** have the claims, their validity against earlier work and the territories reviewed by a qualified person before any public
+distribution. Look for family members in Europe and Japan. Candidate directions if needed: a body that is not computed in
+modal coordinates, or strings that are not delay loops; neither has been studied.
+
 ## 4. Historical patent references — core synthesis
 
 The following patents provide historical background for implementing the classical algorithms independently. Exact statuses below apply only to the named documents, not all family members or later improvements.
@@ -296,6 +322,21 @@ Use this table during technical design and code review.
 - **Origin:** modal testing of instruments (Jansson, Bissinger, Woodhouse); mass-loaded plate, textbook mechanics.
 - **Search:** one web search for patents on body modes from measured bridge admittance in string synthesis;
   a screening, not an exhaustive search. VS-P02 and VS-P05 remain open for the body as a whole.
+
+### 6.3 Hammer and piano (2026-12-26)
+
+- **Method:** a free mass with a power-law felt, solved with one to three waveguide strings at the same sample; separate
+  detuned strings; plate modes for the soundboard; dampers as a loss in the loop. Same run-time structure as the other
+  instruments: time-domain strings on a passive modal load.
+- **Not done, on purpose (VS-P01):** no frequency or decay of the partials of the coupled piano is computed in advance to synthesise the sound.
+  Sympathetic resonance comes from the motion of the bridge, not from a sum of loops minus their own signal (VS-P03).
+- **Origin:** felt law and data of Chaigne, Askenfelt, Chabassier and Joly; soundboard data of Ege and Boutillon; unisons of Weinreich.
+- **Search:** three web searches on hammer, unison and soundboard synthesis; a screening, not an exhaustive search.
+  - US8530736B2 (Yamaha) concerns the whole engine: see VS-P06. **Open.**
+  - US9293126B2 (Viscount, priority 2012): hammer, primary and longitudinal, secondary and duplex resonator modules built from filter
+    banks, with a soundboard module. Indexed as expired for fees; its EP member (EP2826034) was not checked. No such modules here.
+  - US5466884A (waveguide struck by a felt hammer) is listed as expired in section 4.
+  - VS-P01 and VS-P02 remain open: a piano is what they aim at. VS-P02's dependent claims name hammers, dampers and soft pedals.
 
 ## 7. Required pre-implementation/pre-release workflow
 

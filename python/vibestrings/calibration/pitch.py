@@ -32,6 +32,31 @@ def partial_frequency(x, fs, guess, span_cents=60.0):
                            options={"xatol": 1e-7 * guess}).x
 
 
+def unison_offsets(strings, groups, body, fs, partials=5):
+    """Offsets (cents), per string, that put strings struck together in tune on average.
+
+    `PreparedStrings` puts the fundamental of each string alone in tune. Strings that move
+    together push the bridge together, which pulls them more, and each partial by another
+    amount. The mean of the first partials is put in tune. groups: string numbers.
+    """
+    offsets = np.zeros(len(strings))
+    k = np.arange(1, partials + 1)
+
+    def shift(y):
+        return 1200 / np.log(2) * np.angle((1 - y) / (1 + y)) / (2 * np.pi * k)
+
+    for group in groups:
+        for i in group:
+            s = strings[i]
+            f = s.partial_frequency(k)
+            f = np.where(f < 0.4 * fs, f, s.f0)
+            own = body.admittance(f, fs, 2 * i, 2 * i) * s.impedance
+            all_ = sum(body.admittance(f, fs, 2 * i, 2 * j) * strings[j].impedance
+                       for j in group)
+            offsets[i] = shift(own)[0] - np.mean(shift(all_)[f == s.partial_frequency(k)])
+    return offsets
+
+
 def decay_rate(x, fs, freq, start, stop, width=0.15):
     """Amplitude decay rate (1/s) of one partial by log-linear regression."""
     n = int(width * fs)

@@ -56,7 +56,17 @@ class Pluck:
 
 @dataclass(frozen=True)
 class Damp:
-    """Finger or palm laid on the string: resistive contact, faded in."""
+    """Something soft laid on the string, faded in over a few milliseconds.
+
+    A finger or palm is a resistance at the contact point. A wide piano damper spares no
+    partial: `absorption` is the share of the wave it takes at each round trip, lumped at
+    the nut like the other losses. Damp(t, s, 0.0) lifts both.
+    """
     time: float
     string: int
     resistance: float = 2.0   # N s/m, 0 removes the damper
+    absorption: float = 0.0
+
+    def __post_init__(self):
+        if not (self.resistance >= 0 and 0 <= self.absorption <= 1):
+            raise ValueError("resistance must be >= 0, absorption between 0 and 1")

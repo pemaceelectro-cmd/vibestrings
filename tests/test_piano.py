@@ -1,0 +1,251 @@
+"""Hammer contact (T07), unison strings, soundboard, dampers and tuning of the piano."""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from vibestrings.calibration.pitch import cents, partial_frequency, unison_offsets
+from vibestrings.dsp.string_kernel import SOLVER_STEPS, solve_hammer
+from vibestrings.exciters.hammer import Hammer, Strike
+from vibestrings.exciters.pluck import Damp, Pluck
+from vibestrings.instruments.simulator import PreparedStrings, StringSimulator
+from vibestrings.model import piano
+from vibestrings.resonators.modal_body import piano_like_body
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python/tools"))
+import piano_midi  # noqa: E402
+
+FS = 96000
+
+
+def simulator(number, fs=FS, body=False, detune=0.5, **kw):
+    key = piano.make_key(number, detune=detune)
+    count = len(key.strings)
+    kw.setdefault("tension_variation", False)
+    prepared = PreparedStrings(key.strings, fs, piano_like_body([number] * count) if body else None,
+                               key.strike, **kw)
+    return key, StringSimulator(prepared)
+
+
+def contact(number, speed, fs=FS, seconds=0.012, **change):
+    """(force of the hammer, its speed) at each sample, rigid support."""
+    key, sim = simulator(number, fs)
+    hammer = Hammer(**{**key.hammer.__dict__, **change})
+    events = [Strike(0.0, tuple(range(len(key.strings))), speed, hammer)]
+    force, velocity = [], []
+    for i in range(int(seconds * fs)):
+        sim.render(1, events if i == 0 else ())
+        force.append(sim.hammer_f[0])
+        velocity.append(sim.hammer_v[0])
+    assert sim.counters[0] == 0
+    return np.array(force), np.array(velocity)
+
+
+def last_contact(force, fs=FS):
+    return 1e3 * (np.flatnonzero(force)[-1] + 1) / fs
+
+
+# --- hammer --------------------------------------------------------------------
+
+def test_published_strings_are_in_the_scale():
+    """Tension from length, mass and pitch, against the published table (N)."""
+    for key, tension in {7: 1781, 16: 865, 33: 774, 53: 684, 71: 587}.items():
+        got = piano.make_key(key, detune=0.0).strings[0]
+        assert got.length == pytest.approx(piano.MEASURED[key][0], rel=1e-6)
+        assert got.tension == pytest.approx(tension, rel=0.02)
+
+
+@pytest.mark.parametrize("key,low,high", [(1, 2.0, 5.5), (16, 2.5, 4.5), (40, 1.7, 2.6), (85, 0.5, 1.0)])
+def test_contact_time_from_bass_to_treble(key, low, high):
+    """About 4 ms in the bass, less than 1 ms at the top (Askenfelt and Jansson)."""
+    assert low < last_contact(contact(key, 1.5)[0]) < high
+
+
+def test_contact_is_shorter_when_played_louder():
+    """C4: about 20 % around the duration at mezzo forte (Askenfelt and Jansson)."""
+    soft, medium, loud = (last_contact(contact(40, v)[0]) for v in (0.5, 1.5, 4.0))
+    assert 1.05 < soft / medium < 1.35 and 0.75 < loud / medium < 0.97
+
+
+def test_hammer_momentum_and_energy():
+    """The impulse is the change of momentum, and the felt never gives energy."""
+    key = piano.make_key(40)
+    force, v = contact(40, 2.0)
+    impulse = np.sum(0.5 * (force + np.r_[0.0, force[:-1]])) / FS
+    assert impulse == pytest.approx(key.hammer.mass * (2.0 - v[-1]), rel=1e-9)
+    assert -2.0 < v[-1] < 0.0
+    assert np.all(force >= 0.0)
+
+
+def test_felt_damping_takes_energy():
+    keep, lose = (contact(64, 2.0, damping=h)[1][-1] for h in (0.0, 0.3))
+    assert abs(lose) < abs(keep) < 2.0
+
+
+def test_strike_energy_goes_to_the_strings():
+    """Elastic felt, rigid support, two rates: what the hammer loses is found in the waves."""
+    key, sim = simulator(40)
+    hammer = Hammer(key.hammer.mass, key.hammer.stiffness, key.hammer.exponent, 0.0)
+    sim.render(int(0.0035 * FS), [Strike(0.0, (0, 1, 2), 2.0, hammer)])
+    assert not sim.hammer_on[0]
+    lost = 0.5 * hammer.mass * (2.0**2 - sim.hammer_v[0] ** 2)
+    # Power through the bridge plane over one period: Z a^2 for each string.
+    period = int(sim.p.period[0])
+    energy = 0.0
+    for _ in range(period):
+        sim.render(1)
+        p = sim.pos[0] - 1
+        for s in range(3):
+            a = sim.r1[2 * s, (p - sim.p.dist[s]) % sim.r1.shape[1]]
+            energy += sim.p.z0[s] * a * a / FS
+    assert energy == pytest.approx(lost, rel=0.05)
+
+
+def test_solver_on_random_cases():
+    rng, force = np.random.default_rng(1), np.empty(3)
+    for _ in range(5000):
+        p = rng.uniform(2, 3.2)
+        k = 10 ** rng.uniform(0.5, 2.5) / piano.REFERENCE**p       # 3 to 300 N at 0.5 mm
+        h, n = rng.uniform(0, 0.5), int(rng.integers(1, 4))
+        ext, u = rng.uniform(-1e-4, 8e-4, 3), rng.uniform(-3, 3, 3)
+        back, mobility = rng.uniform(-3, 3, 3), rng.uniform(0.02, 0.5, 3)
+        speed, pushed, mass = rng.uniform(-5, 6), rng.uniform(0, 100), rng.uniform(3e-3, 15e-3)
+        half = 0.5 / FS
+        v, steps = solve_hammer(speed, pushed, ext, u, back, mobility, n, half, 1 / mass, k, p, h, force)
+        assert steps <= SOLVER_STEPS
+        assert np.all(force[:n] >= 0) and np.isfinite(v)
+        assert v == pytest.approx(speed - half / mass * (pushed + force[:n].sum()), abs=1e-10)
+
+
+def test_strings_struck_twice_and_bad_calls():
+    key, sim = simulator(40, body=True)
+    all_ = (0, 1, 2)
+    x, _ = sim.render(FS // 2, [Strike(t, all_, 4.0, key.hammer) for t in (0.0, 0.0005, 0.1, 0.2, 0.3)])
+    assert np.all(np.isfinite(x)) and sim.counters[0] == 0
+    with pytest.raises(ValueError):
+        sim.render(100, [Strike(0.0, all_, 1.0, key.hammer), Pluck(0.0002, 1, 1.0)])
+    for bad in (lambda: Strike(0.0, (0, 0), 1.0, key.hammer), lambda: Strike(0.0, (), 1.0, key.hammer),
+                lambda: Strike(0.0, (0,), 0.0, key.hammer), lambda: Hammer(0.0, 1e9, 2.5),
+                lambda: Damp(0.0, 0, 0.0, 1.5), lambda: piano.make_key(89)):
+        with pytest.raises(ValueError):
+            bad()
+
+
+def test_brighter_when_louder():
+    def centroid(speed):
+        key, sim = simulator(40, body=True)
+        x, _ = sim.render(FS, [Strike(0.0, (0, 1, 2), speed, key.hammer)])
+        power, f = np.abs(np.fft.rfft(x)) ** 2, np.fft.rfftfreq(len(x), 1 / FS)
+        return np.sum(f * power) / np.sum(power)
+    a, b, c = (centroid(v) for v in (0.5, 1.5, 4.0))
+    assert a < b < c
+
+
+# --- strings on the soundboard ---------------------------------------------------
+
+def test_block_size_and_matrix_solution():
+    """Same sound for every block size (exact), and for the two ways to solve the bridge."""
+    key = piano.make_key(45)
+    body = piano_like_body([45] * 3)
+    out = []
+    for matrix, block in ((False, 512), (False, 37), (True, 512), (True, 1)):
+        sim = StringSimulator(PreparedStrings(key.strings, FS, body, key.strike, matrix=matrix))
+        out.append(sim.render(6000, [Strike(0.001, (0, 1, 2), 2.0, key.hammer, 0.1)], block=block)[0])
+    assert np.array_equal(out[0], out[1]) and np.array_equal(out[2], out[3])
+    assert np.max(np.abs(out[0] - out[2])) < 1e-9 * np.max(np.abs(out[0]))
+
+
+def test_soundboard_is_passive_with_the_wanted_mobility():
+    f = np.linspace(100, 1000, 4000)
+    keys = np.arange(1, 50, 4)
+    body = piano_like_body(keys)
+    y = np.array([body.admittance(f, FS, 2 * i, 2 * i).real for i in range(len(keys))])
+    assert np.min(y) > 0
+    assert 4e-4 < np.mean(y) < 1.1e-3
+    assert np.all(body.ports[:, 1::2] == 0)
+
+
+@pytest.mark.parametrize("number", [4, 16, 30, 40, 52, 64, 76])
+def test_struck_notes_are_in_tune(number):
+    """Mean of the audible low partials, against the stretched scale (T02 on the soundboard)."""
+    key = piano.make_key(number)
+    count = len(key.strings)
+    body = piano_like_body([number] * count)
+    offsets = unison_offsets(key.strings, [range(count)], body, FS)
+    sim = StringSimulator(PreparedStrings(key.strings, FS, body, key.strike, tuning_cents=offsets))
+    x, _ = sim.render(int(1.5 * FS), [Strike(0.0, tuple(range(count)), 1.0, key.hammer)])
+    middle = piano._string(number, piano.frequency(number) * 2 ** (piano.stretch()[number - 1] / 1200))
+    wanted = [f for f in middle.partial_frequency(np.arange(1, 6)) if f < 9000]
+    error = [cents(partial_frequency(x[2000:], FS, f, 25), f) for f in wanted]
+    assert abs(np.mean(error)) < 2.5
+
+
+def test_stretch_grows_towards_the_ends():
+    curve = piano.stretch()
+    assert curve[48] == 0 and curve[0] < -1 and 5 < curve[75] < 40
+    assert np.all(np.diff(curve[48:]) > 0)
+
+
+def test_unison_strings_give_two_decays():
+    """Three strings push the bridge together, then drift apart: fast decay, then a slow one (Weinreich)."""
+    key, sim = simulator(40, body=True, detune=0.5)
+    x, _ = sim.render(int(6 * FS), [Strike(0.0, (0, 1, 2), 1.5, key.hammer, 0.1)])
+    level = [20 * np.log10(np.sqrt(np.mean(x[int(t * FS):int((t + 0.4) * FS)] ** 2))) for t in (0.05, 0.8, 3.0, 5.0)]
+    early, late = (level[0] - level[1]) / 0.75, (level[2] - level[3]) / 2.0
+    assert early > 1.5 * late > 0
+
+
+def test_a_silent_string_answers_through_the_soundboard():
+    """T08: C4 struck, C5 free rings; with its damper down it does not."""
+    low, high = piano.make_key(40), piano.make_key(52)
+    strings = low.strings + high.strings[:1]
+    prepared = PreparedStrings(strings, FS, piano_like_body([40] * 3 + [52]), low.strike)
+    size = {}
+    for damped in (False, True):
+        sim = StringSimulator(prepared)
+        damp = [Damp(0.0, 3, 0.0, 0.1)] if damped else []
+        sim.render(int(1.5 * FS), damp + [Strike(0.05, (0, 1, 2), 3.0, low.hammer)]
+                   + [Damp(0.5, s, 0.0, 0.1) for s in range(3)])
+        size[damped] = np.sqrt(np.mean(sim.r1[6] ** 2))
+    assert size[False] > 30 * size[True] and size[False] > 0
+
+
+# --- the instrument ---------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def three_keys():
+    return piano_midi.Piano((28, 40), (52,))
+
+
+def tail(three_keys, pedals, end=0.4):
+    x = three_keys.render([piano_midi.Press(0.05, end, 40, 2.0)], pedals, 1.5)
+    return np.sqrt(np.mean(x[int(1.2 * FS):] ** 2)) / np.max(np.abs(x))
+
+
+def test_dampers_and_pedals(three_keys):
+    dry = tail(three_keys, ())
+    assert dry < 1e-3
+    assert tail(three_keys, [(0.2, piano_midi.SUSTAIN, 127)]) > 10 * dry
+    assert tail(three_keys, [(0.2, piano_midi.SOSTENUTO, 127)]) > 10 * dry       # key held: kept
+    assert tail(three_keys, [(0.0, piano_midi.SOSTENUTO, 127)]) < 3 * dry        # pressed after
+    assert tail(three_keys, [(0.2, piano_midi.SUSTAIN, 127), (0.6, piano_midi.SUSTAIN, 0)]) < 3 * dry
+
+
+def test_una_corda_strikes_two_strings(three_keys):
+    press = [piano_midi.Press(0.0, 1.0, 40, 1.0)]
+    for value, count in ((0, 3), (127, 2)):
+        events = three_keys.events(press, [(0.0, piano_midi.UNA_CORDA, value)])
+        assert [len(e.strings) for e in events if isinstance(e, Strike)] == [count]
+
+
+def test_midi_file_with_pedal(tmp_path):
+    def number(n):
+        return bytes([n >> 7 | 128, n & 127]) if n > 127 else bytes([n])
+    body = (number(0) + b"\x90\x3c\x40" + number(48) + b"\xb0\x40\x7f" + number(48) + b"\x80\x3c\x00"
+            + number(96) + b"\xb0\x40\x00" + b"\x00\xff\x2f\x00")
+    path = tmp_path / "a.mid"
+    path.write_bytes(b"MThd\x00\x00\x00\x06\x00\x00\x00\x01\x00\x60" + b"MTrk" + len(body).to_bytes(4, "big") + body)
+    presses, pedals = piano_midi.load(path)
+    assert [(p.key, round(p.end - p.start, 6)) for p in presses] == [(40, 0.5)]
+    assert [(round(t, 3), c, v) for t, c, v in pedals] == [(0.27, 64, 127), (1.02, 64, 0)]

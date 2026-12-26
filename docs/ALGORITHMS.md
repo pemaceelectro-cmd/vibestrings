@@ -1,4 +1,4 @@
-# Algorithms (stages 0 to 4 and room reverb, ninth version)
+# Algorithms (stages 0 to 4, hammer and piano, room reverb, tenth version)
 
 SI units, float64. Wave convention at a termination: `v = a + b`, `F = Z0 (a - b)`,
 `a` arriving, `b` leaving.
@@ -160,6 +160,58 @@ bow when it leaves for another string. These were tuned to reduce scratching, me
 sound above 1.5 kHz that does not repeat from one period to the next: about 3 dB less in the
 slow phrase and 4 dB less in the fast one than with the first settings (0.70 to 0.40 N, 35 ms).
 Much lighter forces scratch less still, but fast notes then slip several times per period.
+
+## Hammer
+
+`exciters/hammer.py`, solved in `dsp/string_kernel.py`. The hammer is a free mass `M` that arrives at a given
+speed and touches one to three strings through its felt. On each string `F = K d^p (1 + h dd/dt)`, never adhesive;
+`M dv/dt = -sum(F)`. The hammer speed and all the forces are solved at the same sample (trapezoidal rule), by Newton
+steps kept inside a bracket: the forces grow with the hammer speed, so there is one solution. The rebound and the contacts
+that follow, when waves come back in the bass, are not programmed. The hammer is forgotten once it falls back 1 mm
+from its strings.
+
+| Key, 1.5 m/s | A0 | D#1 | C2 | C3 | C4 | C5 | C6 | C7 | A7 |
+|---|---|---|---|---|---|---|---|---|---|
+| Last contact, ms | 2.4 | 5.5 | 3.3 | 2.9 | 2.1 | 1.7 | 1.3 | 1.0 | 0.9 |
+| Peak force, N, all strings | 22 | 20 | 23 | 15 | 20 | 23 | 27 | 35 | 38 |
+
+Askenfelt and Jansson measured about 4 ms in the bass and less than 1 ms at the top, and on C4 about 20 % more or less from
+piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s.
+
+## Piano
+
+`model/piano.py` gives the 88 keys, `piano_like_body` the soundboard, `tools/piano_midi.py` plays.
+
+- **Strings.** Length, core, mass and tension of five keys of a Steinway D are published (D#1, C2, F3, C#5, G6: Chabassier,
+  Chaigne and Joly, table III). The others are interpolated. Assumed: 2.01 m for A0, one string up to E1, two up to A1,
+  three above, plain strings from F2, tensions of the double strings, all loss factors.
+- **Inharmonicity** follows from these dimensions. Against the recorded notes of another piano (Yamaha C5): within 20 %
+  from C3 to C6 except F#2 (30 % low); in the bass it is 2 to 3 times lower. The C5 is shorter (about 2 m against 2.74 m).
+- **Hammers.** Mass, `K` and `p` of the same table. The five felts scatter a lot, so straight lines are fitted along the
+  keyboard. Felt damping `h` = 0.10 s/m is assumed. The strike point is 12 to 13 % of the length, as published.
+- **Unisons.** Strings are 0.3 to 0.7 cent apart (assumed) and always the same for a key. They push the
+  bridge together, then drift apart: the fast then slow decay described by Weinreich comes from this.
+- **Tuning.** Octaves are stretched on the partials of the strings: -3 cents at A0, 0 at A4, 16 at C7, 33 at C8. The bridge pulls strings that
+  move together more than one alone, so `unison_offsets` puts the mean of partials 1 to 5 in tune. Seven keys tested: within 2.5 cents.
+- **Soundboard.** Below 1160 Hz, modes of a clamped plate with the density (0.05 per Hz and 1.26 m2) and losses (about 2.3 %)
+  measured by Ege, Boutillon and Rebillat. Above, where they found that waves run between the ribs, twelve spaces have their own modes,
+  one per 250 Hz at 2.5 kHz, felt by the strings near them. Only the motion perpendicular to the board is coupled.
+- **Mobility.** 7e-4 s/kg on average below 1.1 kHz, 2.8e-4 above, less near the treble edge. The boards measured by others
+  have 1e-3 or more: these lower values were set so that notes die away like the recorded ones, 20 to 40 dB/s for the first second in the
+  middle and treble, a few dB/s after.
+- **Radiation** is set on the balance of notes C1 to A7 of the Salamander Grand Piano (Yamaha C5, microphones close to the strings),
+  as for the violin family. Only levels, decays and partial frequencies were measured: no sound is used and nothing is converted into modes.
+  In third octaves of single notes the difference is still 8.5 dB rms, weighted by level: the partials of one note of the model are
+  not those of the same note of the C5. The spectral centroid is within about 35 % on most notes, but 60 to 90 % too high on A3 and A1
+  and half of the recorded one on A7.
+- **Dampers** take a share of the wave at each round trip (60 dB in 0.5 s in the bass to 0.12 s at F6, assumed), equal for all
+  partials. No damper above F6. Sustain, sostenuto and una corda pedals; the last one strikes two strings of three.
+- **One run.** A piece is one run of the whole instrument at 96 kHz, so a key can be struck again while its strings move, and
+  free strings ring with the pedal. Keys that are not struck have one string each. Cost: about 2.6 s per second of sound with
+  90 strings, 5 with 150, one core. This is far from real time.
+- **Not modelled:** longitudinal waves and their phantom partials, the duplex scale, the noise of the keys and of the action, hammer width and shank, damper
+  noise, half pedal, horizontal motion of the bridge, windings stopped short of the ends. At 96 kHz, the second
+  partial of C8 is 46 cents off and the preparation warns about it. At 48 kHz the highest keys cannot be prepared.
 
 ## Bridge and body
 
@@ -400,7 +452,7 @@ These checks compare the reverb with its own room model, not with recordings of 
 
 ## Measured results
 
-685 tests pass. Linux container, 4 cores.
+781 tests pass. Linux container, 4 cores.
 
 | Check | Result |
 |---|---|
@@ -445,12 +497,18 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - The contact point is rounded to a whole sample.
 - A static force creeps slowly while a string is held, because the loop is lossy. It
   can leave a small decaying offset in the bridge force, not in the radiated sound.
-- A preparation warning reports poor fits. No preset triggers it at 44.1, 48 or 96 kHz.
+- A preparation warning reports poor fits. No preset triggers it at 44.1, 48 or 96 kHz; the top piano key does.
 - The contact is point-like: finger width is not modelled.
 - Loss factors of steel strings and every `eta_friction` marked "assumed" need calibration.
 
 ## Sources
 
+- J. Chabassier, A. Chaigne, P. Joly, [Modeling and simulation of a grand piano](https://perso.ensta.fr/~touze/PDF/Batwoman/chabassier-jasa.pdf), JASA, 2013: strings and hammers of five keys, bridge positions, hammer speeds.
+- A. Askenfelt, E. Jansson, [From touch to string vibrations](https://www.speech.kth.se/music/5_lectures/askenflt/stricont.html), KTH: contact times, highest hammer speeds.
+- K. Ege, X. Boutillon, M. Rebillat, [Vibroacoustics of the piano soundboard](https://arxiv.org/pdf/1212.3068), and X. Boutillon, K. Ege, [Synthetic description of the piano soundboard mechanical mobility](https://arxiv.org/pdf/1210.5688): modal density, losses, waves between the ribs, mobility.
+- J. Bensa et al., [The simulation of piano string vibration](https://core.ac.uk/download/28975049.pdf), JASA, 2003: orders of magnitude of string losses.
+- G. Weinreich, [The coupled motion of piano strings](https://www.speech.kth.se/music/5_lectures/weinreic/motion.html), KTH: two decays of unison strings.
+- A. Holm, Salamander Grand Piano V3 (Yamaha C5), CC BY 3.0, [compressed copy](https://www.npmjs.com/package/@audio-samples/piano-velocity9): recorded notes used to set decay and balance.
 - J. H. Smith, J. Woodhouse, [Modelling the friction of rosin](https://www.ioa.org.uk/system/files/proceedings/jh_smith_j_woodhouse_modelling_the_friction_of_rosin.pdf): steady-sliding friction, thermal model.
 - P. Galluzzo, J. Woodhouse, H. Mansour, [Assessing friction laws for simulating bowed-string motion](https://api.repository.cam.ac.uk/server/api/core/bitstreams/d7446362-cc0c-4385-9030-9c1e745e5458/content): comparison of friction models, contact radius and layer, torsion data.
 - H. Mansour, J. Woodhouse, G. Scavone, [Enhanced wave-based modelling of musical strings, Part 2](https://core.ac.uk/download/83938783.pdf), 2016: bow hair, torsion, effect of each on the playable range.

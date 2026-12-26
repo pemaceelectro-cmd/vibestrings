@@ -17,6 +17,9 @@ there so that the groups on the nut side find the waves that come back from the 
 A bowed string also carries torsional waves, as surface speed: the bow turns the string
 as well as pushing it. They reflect at both ends with losses and do not reach the body.
 
+A hammer is a free mass that touches one to three strings through its felt. Its speed and
+the forces on all its strings are solved together, at the same sample.
+
 All state is passed explicitly, so results do not depend on the block size.
 """
 from __future__ import annotations
@@ -26,6 +29,7 @@ from numba import njit
 
 IDLE, PULLING, RELEASING = 0, 1, 2
 SOLVER_STEPS = 60
+HAMMER_CLEAR = 1e-3       # m, distance at which a hammer that falls back is forgotten
 
 
 @njit(cache=True, nogil=True, inline="always")
@@ -85,6 +89,47 @@ def solve_contact(d0, free, mobility, half_t, k, p, h):
 
 
 @njit(cache=True, nogil=True)
+def solve_hammer(speed, pushed, ext, u_old, back, mobility, n, half_t, inverse_mass, k, p, h, force):
+    """Hammer speed at the end of the sample, and the force on each of its n strings.
+
+    Trapezoidal rule: vp = speed - half_t inverse_mass (pushed + sum(force)), with `pushed`
+    the sum of the forces of the sample before. back: speed of each string without force.
+    The forces grow with vp, so vp + half_t inverse_mass sum(force(vp)) does too, and there
+    is one solution, between the two values taken as bracket. Returns (vp, steps).
+    """
+    a = half_t * inverse_mass
+    hi = speed - a * pushed
+    lo = vp = top = hi
+    worst = 0
+    for step in range(1, SOLVER_STEPS + 1):
+        total, slope = 0.0, 1.0
+        for i in range(n):
+            free = vp - back[i]
+            force[i], used = solve_contact(ext[i] + half_t * u_old[i], free, mobility[i],
+                                           half_t, k, p, h)
+            worst = max(worst, used)
+            total += force[i]
+            u = free - mobility[i] * force[i]
+            d = ext[i] + half_t * (u_old[i] + u)
+            if force[i] > 0.0 and d > 0.0:
+                g = k * d**(p - 1.0) * (p * half_t * (1.0 + h * u) + d * h)
+                slope += a * g / (1.0 + mobility[i] * g)
+        gap = vp + a * total - hi
+        if abs(gap) <= 1e-12 * (1.0 + abs(hi) + a * total):
+            return vp, max(worst, step)
+        if step == 1:
+            lo = vp - gap
+        elif gap > 0.0:
+            top = vp
+        else:
+            lo = vp
+        vp -= gap / slope
+        if not (lo <= vp <= top) or step % 8 == 0:
+            vp = 0.5 * (lo + top)
+    return vp, SOLVER_STEPS + 1
+
+
+@njit(cache=True, nogil=True)
 def solve_bow(pull, mobility, limit, shared, force, n):
     """Friction forces of n groups of hairs, for one sample. Returns (sum, steps).
 
@@ -130,6 +175,9 @@ def render(
     z0, dist, far_delay, ap_coef, ap_m, loss, loss_n, period, stretch,
     # prepared, body
     cv, cq, cf, ports, radiation, velocity_radiation, solve, drive,
+    # the same joint solution in matrix form, for many strings: the ports that move, then
+    # participations, their transpose and `solve`, on these ports only (else empty)
+    moving, move_ports, move_ports_t, move_solve,
     # state
     pos, r1, l1, n2, ap_state, loss_hist, square, square_sum, smooth,
     q, v, f_old, stage, ext, u_old, fade, damper, damper_target,
@@ -149,6 +197,12 @@ def render(
     n3, temperature, hair_x, travel, tors_b, tors_n, tors_lp, bowed,
     # controls, per string and sample: bow speed, bow force, delay added by the finger
     bow_speed, bow_force, bend,
+    # hammers, one row per hammer: strings struck (-1: none), then mass, K, p, h
+    hammer_strings, hammer,
+    # state per hammer: 1 while it moves freely or touches, speed, force of the sample before
+    hammer_on, hammer_v, hammer_f,
+    # state per string: share of the wave absorbed per round trip by a wide damper, and its target
+    absorb, absorb_target,
     # diagnostics: contact solves not converged, tension limiter hits, max steps
     counters,
     # outputs
@@ -159,7 +213,6 @@ def render(
     modes = v.shape[0]
     size = r1.shape[1]
     taps = np.empty(6)
-    incoming = np.empty((2, 2))
     groups = share.shape[1]
     centre = groups // 2
     pull, mobility = np.empty(groups), np.empty(groups)
@@ -173,21 +226,45 @@ def render(
     force_b = np.empty(ports_n)
     f_mode = np.empty(modes)
     v_hist = np.empty(modes)
+    many = moving.shape[0]
+    twice, drop, v_move = np.empty(many), np.empty(many), np.empty(many)
+    f_move = np.empty(many)
+    arriving = np.empty((ns, 2, 2))
+    far = np.empty(ns)
+    open_ = np.empty(ns)
+    struck = np.zeros(ns)
+    ham_back, ham_mob, ham_force = np.empty(3), np.empty(3), np.empty(3)
+    ham_ext, ham_u = np.empty(3), np.empty(3)
     for i in range(n):
         p = pos[0]
         # --- bridge: joint solution of all ports and body modes -------------
         for j in range(ports_n):
             a_in[j] = r1[j, (p - dist[j >> 1]) % size]
-            hist[j] = 0.0
         for k in range(modes):
             v_hist[k] = cv[k] * v[k] - cq[k] * q[k] + cf[k] * f_old[k]
+        if many:                    # vb = 2a + solve (hist - 2a), as drive = 2 (1 - solve)
+            np.dot(move_ports_t, v_hist, drop)
+            for j in range(many):
+                twice[j] = 2.0 * a_in[moving[j]]
+                drop[j] -= twice[j]
+            np.dot(move_solve, drop, v_move)
             for j in range(ports_n):
-                hist[j] += ports[k, j] * v_hist[k]
-        for j in range(ports_n):
-            acc = 0.0
-            for m in range(ports_n):
-                acc += solve[j, m] * hist[m] + drive[j, m] * a_in[m]
-            vb[j] = acc
+                vb[j] = 0.0
+            for j in range(many):
+                vb[moving[j]] = twice[j] + v_move[j]
+                f_move[j] = -z0[moving[j] >> 1] * v_move[j]
+            np.dot(move_ports, f_move, f_mode)
+        else:
+            for j in range(ports_n):
+                hist[j] = 0.0
+            for k in range(modes):
+                for j in range(ports_n):
+                    hist[j] += ports[k, j] * v_hist[k]
+            for j in range(ports_n):
+                acc = 0.0
+                for m in range(ports_n):
+                    acc += solve[j, m] * hist[m] + drive[j, m] * a_in[m]
+                vb[j] = acc
         tot = 0.0
         for j in range(ports_n):
             force_b[j] = z0[j >> 1] * (2.0 * a_in[j] - vb[j])
@@ -197,9 +274,12 @@ def render(
         out_bridge[i] = tot
         rad = late = 0.0
         for k in range(modes):
-            fm = 0.0
-            for j in range(ports_n):
-                fm += ports[k, j] * force_b[j]
+            if many:
+                fm = f_mode[k]
+            else:
+                fm = 0.0
+                for j in range(ports_n):
+                    fm += ports[k, j] * force_b[j]
             vn = v_hist[k] + cf[k] * fm
             rad += radiation[k] * (vn - v[k])
             late += velocity_radiation[k] * 0.5 * (vn + v[k])
@@ -207,16 +287,11 @@ def render(
             v[k] = vn
             f_old[k] = fm
         out_body[i] = rad * fs + late
-        # --- strings: nut filters and contact ---------------------------------
+        # --- strings: nut filters and waves reaching the contact point --------
         for s in range(ns):
             damper[s] += damp_c * (damper_target[s] - damper[s])
-            gate = 0.0
-            if stage[s] == PULLING:
-                gate = 1.0
-            elif stage[s] == RELEASING:
-                gate = 0.5 * (1.0 + np.cos(np.pi * fade[s]))
-            zz = 2.0 * z0[s]
-            qd = 1.0 / (1.0 + damper[s] / zz)
+            absorb[s] += damp_c * (absorb_target[s] - absorb[s])
+            open_[s] = 1.0 / (1.0 + damper[s] / (2.0 * z0[s]))
             # Mean elongation -> shorter round trip (see stretch in simulator).
             j = 2 * s
             idx = p % period[s]
@@ -256,10 +331,54 @@ def render(
                     loss_hist[j, m] = loss_hist[j, m - 1]
                     acc += loss[s, m] * loss_hist[j, m]
                 loss_hist[j, 0] = x
-                n3[j, p % size] = -acc                    # rigid nut
-                incoming[ax, 0] = n3[j, (p - nut_gap[s]) % size]
-                incoming[ax, 1] = l1[j, (p - dist[s]) % size]
-            force = 0.0
+                n3[j, p % size] = -acc * (1.0 - absorb[s])        # rigid nut
+                arriving[s, ax, 0] = n3[j, (p - nut_gap[s]) % size]
+                arriving[s, ax, 1] = l1[j, (p - dist[s]) % size]
+            far[s] = delay
+        # --- hammers ----------------------------------------------------------
+        for g in range(hammer_on.shape[0]):
+            if not hammer_on[g]:
+                continue
+            count = 0
+            while count < 3 and hammer_strings[g, count] >= 0:
+                s = hammer_strings[g, count]
+                ham_back[count] = open_[s] * (
+                    gesture[s, 0] * (arriving[s, 0, 0] + arriving[s, 0, 1])
+                    + gesture[s, 1] * (arriving[s, 1, 0] + arriving[s, 1, 1]))
+                ham_mob[count] = open_[s] / (2.0 * z0[s])
+                ham_ext[count], ham_u[count] = ext[s], u_old[s]
+                count += 1
+            hammer_v[g], steps = solve_hammer(
+                hammer_v[g], hammer_f[g], ham_ext, ham_u, ham_back, ham_mob, count, 0.5 * t,
+                1.0 / hammer[g, 0], hammer[g, 1], hammer[g, 2], hammer[g, 3], ham_force)
+            if steps > SOLVER_STEPS:
+                counters[0] += 1
+            elif steps > counters[2]:
+                counters[2] = steps
+            hammer_f[g] = 0.0
+            gone = hammer_v[g] < 0.0
+            for k in range(count):
+                s = hammer_strings[g, k]
+                u = hammer_v[g] - ham_back[k] - ham_mob[k] * ham_force[k]
+                ext[s] += 0.5 * t * (u + u_old[s])
+                u_old[s] = u
+                struck[s] = ham_force[k]
+                hammer_f[g] += ham_force[k]
+                gone = gone and ext[s] < -HAMMER_CLEAR
+            if gone:                                  # caught by the action
+                hammer_on[g] = 0
+        # --- finger, pick and bow, then waves leaving the contact point -------
+        for s in range(ns):
+            gate = 0.0
+            if stage[s] == PULLING:
+                gate = 1.0
+            elif stage[s] == RELEASING:
+                gate = 0.5 * (1.0 + np.cos(np.pi * fade[s]))
+            zz = 2.0 * z0[s]
+            qd = open_[s]
+            delay = far[s]
+            incoming = arriving[s]
+            force, struck[s] = struck[s], 0.0
             nx, ny = gesture[s, 0], gesture[s, 1]
             if gate > 0.0:
                 vin = (nx * (incoming[0, 0] + incoming[0, 1])
