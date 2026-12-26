@@ -20,6 +20,9 @@ as well as pushing it. They reflect at both ends with losses and do not reach th
 A hammer is a free mass that touches one to three strings through its felt. Its speed and
 the forces on all its strings are solved together, at the same sample.
 
+A string can also carry waves along its length, driven by the stretch of its transverse
+motion (`axial_step`). They push the bridge through a given share and take no energy back.
+
 All state is passed explicitly, so results do not depend on the block size.
 """
 from __future__ import annotations
@@ -174,6 +177,50 @@ def wrap(i, size):
     return i + size if i < 0 else i - size if i >= size else i
 
 
+@njit(cache=True, nogil=True, fastmath=True)
+def stretch_cells(history, middle, half, cells, scale, square):
+    """Fill square[c] with scale * (slope of the string)^2, mean over cell c from the bridge.
+
+    history: waves that reached the bridge, middle: the one whose slope is centred. The
+    string at a distance of d samples holds the wave that arrives in d samples and the
+    one that left d samples ago, so the picture is half a period late.
+    """
+    start = 0
+    for c in range(cells):
+        stop = (c + 1) * half // cells
+        acc = 0.0
+        for d in range(start, stop):
+            x = history[middle + d] + history[middle - d]
+            acc += x * x
+        square[c] = scale * acc / (stop - start)
+        start = stop
+
+
+@njit(cache=True, nogil=True)
+def axial_step(wave, history, write, half, cells, scale, keep, old, square, near, away):
+    """One sample of the waves along a string; returns the change of tension at the bridge, N.
+
+    Tension: T = EA (du/dx + slope^2 / 2). Each cell of one sample of travel adds the change of
+    EA slope^2 / 2 to the waves going both ways, half each. Both ends are fixed
+    and send the waves back with the gain `keep`.
+    """
+    span = 2 * half + 1
+    history[write] = history[write + span] = wave
+    stretch_cells(history, write + 1 + half, half, cells, scale, square)
+    at_bridge, at_nut = near[0], away[cells - 1]
+    for c in range(cells - 1):
+        near[c] = near[c + 1]
+    for c in range(cells - 1, 0, -1):
+        away[c] = away[c - 1]
+    near[cells - 1], away[0] = keep * at_nut, keep * at_bridge
+    for c in range(cells):
+        x = 0.5 * (square[c] - old[c])
+        near[c] += x
+        away[c] += x
+        old[c] = square[c]
+    return at_bridge + keep * at_bridge
+
+
 @njit(cache=True, nogil=True)
 def render(
     n, fs,
@@ -217,6 +264,14 @@ def render(
     # state per string: 1 while it is not computed, its lines empty; samples before a damped
     # string is put to rest
     resting, rest_in,
+    # waves along the strings, one row per string that has them: string, half period, cells, place on
+    # the bridge, then EA / (2 c^2), gain at the ends, share of the force felt by the bridge
+    # and coefficient of the high-pass on it;
+    # mobility between the places of the bridge over one sample
+    axial, axial_law, move_mobility,
+    # state per row: 1 once struck, write index, waves arrived at the bridge (twice in a row),
+    # slow part of the force, squared slopes, waves towards the bridge and away from it
+    axial_on, axial_at, axial_history, axial_slow, axial_square, axial_near, axial_away,
     # pickups, one row per coil and string: string, first sample read (from the contact point,
     # positive towards the bridge) and weights of the samples
     read_string, read_first, read_weight,
@@ -248,7 +303,8 @@ def render(
     stereo = side_radiation.shape[1] > 0
     places = place_z.shape[0]
     twice, drop, v_move = np.empty(places), np.empty(places), np.empty(places)
-    f_move = np.empty(places)
+    f_move, pushed = np.empty(places), np.zeros(places)
+    along = np.empty(axial_square.shape[1])
     arriving = np.zeros((ns, 2, 2))
     far = np.empty(ns)
     open_ = np.empty(ns)
@@ -282,6 +338,25 @@ def render(
                         twice[place[j]] += 2.0 * place_share[j] * a_in[moving[j]]
                     for j in range(places):
                         drop[j] -= twice[j]
+                    push = False
+                    for r in range(axial.shape[0]):
+                        s = axial[r, 0]
+                        if not axial_on[r] or resting[s]:
+                            continue
+                        if not push:
+                            push = True
+                            pushed[:] = 0.0
+                        x = axial_step(
+                            a_in[2 * s], axial_history[r], axial_at[r], axial[r, 1], axial[r, 2],
+                            axial_law[r, 0], axial_law[r, 1], axial_square[r], along,
+                            axial_near[r], axial_away[r])
+                        axial_slow[r] += axial_law[r, 3] * (x - axial_slow[r])
+                        pushed[axial[r, 3]] += axial_law[r, 2] * (x - axial_slow[r])
+                        axial_at[r] = wrap(axial_at[r] + 1, 2 * axial[r, 1] + 1)
+                    if push:
+                        for j in range(places):
+                            for m in range(places):
+                                drop[j] += move_mobility[j, m] * pushed[m]
                     np.dot(move_solve, drop, v_move)
                     for j in range(places):
                         f_move[j] = -place_z[j] * v_move[j]
@@ -290,6 +365,9 @@ def render(
                         vb[j] = 0.0
                     for j in range(many):
                         vb[moving[j]] = v_move[place[j]]
+                    if push:
+                        for j in range(places):
+                            f_move[j] += pushed[j]
                     np.dot(move_ports, f_move, f_mode)
                 else:
                     for j in range(ports_n):

@@ -1,0 +1,61 @@
+"""Noise of the piano's action: keys that reach the bottom, and that come back up.
+
+Each blow makes the same wooden modes ring (keybed, case, soundboard), with a share that is
+different for each key. Only levels per band and decays were measured, on the lowest band of the highest notes of
+recorded pianos, where no string can sound (docs/ALGORITHMS.md, "Piano"); frequencies and shares are drawn at random, always the same.
+The noise is added to the sound: it does not shake the strings.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+EDGES = (28, 60, 120, 250, 500, 1000, 1800, 2700, 3800)          # Hz
+PER_BAND = (4, 6, 9, 14, 20, 26, 26, 26)                          # modes
+# dB, 10 log of the energy of each band (sum of Pa^2 at 48 kHz) in the first 50 ms
+BOTTOM = (-11, -14, -10, -12, -8, -6, -14, -12)                   # hammer at BOTTOM_SPEED
+RETURN = (-37, -23, -22, -30, -32, -41, -52, -60)
+BOTTOM_SPEED = 1.2                                                # m/s
+LOSS = ((28, 60, 180, 400, 750, 1500, 3800), (0.10, 0.050, 0.022, 0.013, 0.009, 0.006, 0.004))
+WINDOW, LAST = 0.05, 0.7                                          # s
+SHARED = 0.6                                                      # correlation of the two microphones
+
+
+class ActionNoise:
+    def __init__(self, fs, seed=88):
+        self.fs, rng = fs, np.random.default_rng(seed)
+        freq = np.concatenate([lo * (hi / lo) ** ((np.arange(n) + rng.uniform(0.1, 0.9, n)) / n)
+                               for lo, hi, n in zip(EDGES, EDGES[1:], PER_BAND)])
+        rate = np.pi * freq * np.interp(freq, *LOSS) * np.exp(rng.uniform(np.log(0.35), np.log(1.8), len(freq)))
+        t = np.arange(int(LAST * fs)) / fs
+        fade = 0.5 * (1 + np.cos(np.pi * np.clip((t - 0.6 * LAST) / (0.4 * LAST), 0, 1)))
+        self.modes = fade * np.exp(-rate[:, None] * t) * np.sin(2 * np.pi * freq[:, None] * t)
+        # Energy of one mode of unit size in the window, then the size that gives the level.
+        energy = 48000 * (1 - np.exp(-2 * rate * WINDOW)) / (4 * rate)
+        self.size = {name: np.sqrt(10 ** (np.repeat(level, PER_BAND) / 10) / np.repeat(PER_BAND, PER_BAND) / energy)
+                     for name, level in (("bottom", BOTTOM), ("return", RETURN))}
+
+    def blow(self, kind, key, turn=0):
+        """[sample, microphone] of one blow. turn: number of the blow, no two are quite alike."""
+        same = np.random.default_rng((key, kind == "return")).standard_normal((3, len(self.modes)))
+        other = np.random.default_rng((key, kind == "return", turn)).standard_normal((3, len(self.modes)))
+        one, left, right = np.sqrt(0.85) * same + np.sqrt(0.15) * other
+        pair = np.sqrt(SHARED) * one + np.sqrt(1 - SHARED) * np.stack([left, right])
+        return (pair * self.size[kind] @ self.modes).T
+
+    @staticmethod
+    def bottom_delay(speed):
+        """Time from the hammer blow to the key bottom, s: late when soft, early when loud (Askenfelt and Jansson)."""
+        return float(np.interp(np.log(speed), np.log((0.4, 1.2, 5.0)), (0.012, 0.0, -0.003)))
+
+    def render(self, frames, presses, level=1.0):
+        """presses: (start, end, key, hammer speed). Returns [sample, microphone]."""
+        out = np.zeros((frames, 2))
+        for turn, (start, end, key, speed) in enumerate(presses):
+            # The damper lands first, then the key comes back on its rest.
+            for kind, time, gain in (("bottom", start + self.bottom_delay(speed), speed / BOTTOM_SPEED),
+                                     ("return", end + 0.015, 0.5), ("return", end + 0.075, 0.9)):
+                i = max(0, int(round(time * self.fs)))
+                if i < frames:
+                    x = self.blow(kind, key, 2 * turn + (time > end + 0.03))
+                    out[i:i + len(x)] += level * gain * x[:frames - i]
+        return out

@@ -359,6 +359,18 @@ Use this table during technical design and code review.
   read from a simulated string was seen; the claims of the family were not read.
 - This does not change VS-P06, which describes a delay-loop string driving a body: the neck uses the same modal body. A screening, not an exhaustive search.
 
+### 6.6 Waves along piano strings and noise of the keys (2026-12-26)
+
+- **Origin:** stretch of a vibrating string (Bank and Sujbert, 2004 and 2005; textbook equation) in a waveguide of travelling longitudinal waves, own
+  discretisation. Noise: damped modes with random frequencies, set on levels per band. No recording is played, and no impulse response is converted into modes (VS-P05).
+- **Not done, on purpose (VS-P02):** the longitudinal motion is not computed in modal coordinates.
+- **Searched** (web, four queries on longitudinal waves and on key and action noise in synthesis):
+  - US11893968B2 (Casio, priority 2020-03-17, indexed active to 2042): a sampled stroke sound combined with string loops, from its description. **Its claims could not be read: open.** Here the noise is not a
+    sample and does not enter the strings.
+  - US8729376B2 (excitation of a loop from a recorded waveform), US11138961B2 (three stored signals shifted in pitch differently): claims seen through a summary, both on stored sounds. US7642445B2 (Kawai) is indexed as expired for fees.
+  - US10978031B2 and US7429699B2 could not be opened: **not checked**.
+  - VS-P01, VS-P02 (its text names longitudinal vibration) and VS-P06 remain open. A screening, not an exhaustive search.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

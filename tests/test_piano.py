@@ -6,10 +6,11 @@ import numpy as np
 import pytest
 
 from vibestrings.calibration.pitch import cents, partial_frequency, unison_offsets
-from vibestrings.dsp.string_kernel import SOLVER_STEPS, solve_hammer
+from vibestrings.dsp.string_kernel import SOLVER_STEPS, axial_step, solve_hammer
+from vibestrings.exciters.action_noise import BOTTOM, EDGES, PER_BAND, ActionNoise
 from vibestrings.exciters.hammer import Hammer, Strike
 from vibestrings.exciters.pluck import Damp, Pluck
-from vibestrings.instruments.simulator import PreparedStrings, StringSimulator
+from vibestrings.instruments.simulator import AxialWaves, PreparedStrings, StringSimulator
 from vibestrings.model import piano
 from vibestrings.resonators.modal_body import piano_like_body
 
@@ -350,3 +351,63 @@ def test_midi_file_with_pedal(tmp_path):
     presses, pedals = piano_midi.load(path)
     assert [(p.key, round(p.end - p.start, 6)) for p in presses] == [(40, 0.5)]
     assert [(round(t, 3), c, v) for t, c, v in pedals] == [(0.27, 64, 127), (1.02, 64, 0)]
+
+
+def test_waves_along_a_string_carry_its_stretch():
+    """Slow, uniform vibration: the tension at the bridge is EA times half the mean squared slope."""
+    half, cells, stiffness, speed = 400, 40, 2.0e5, 150.0
+    history, state = np.zeros(4 * half + 2), [np.zeros(cells) for _ in range(4)]
+    out, n = [], 24 * half
+    for i in range(n):
+        wave = 0.5 * min(1.0, i / (8 * half)) * np.sin(np.pi * i / half)
+        out.append(axial_step(wave, history, i % (2 * half + 1), half, cells,
+                                            stiffness / (2 * speed**2), 1.0, *state))
+    # slope = 2 A sin(wt) cos(kx) / c, of mean square A^2 / c^2; then twice per period around it
+    mean = np.mean(out[-4 * half:])
+    assert mean == pytest.approx(stiffness / 2 * (0.5 / speed) ** 2, rel=0.03)
+    spectrum = np.abs(np.fft.rfft(np.array(out[-8 * half:]) - mean))
+    assert np.argmax(spectrum) == 8                      # four periods of the string in the window
+
+
+def test_phantom_partials_grow_faster_than_the_note():
+    key, fs = piano.make_key(13), 48000
+
+    def phantom(speed, share, block=512):
+        """Level of the sum of partials 9 and 10, dB, against the whole sound."""
+        prepared = PreparedStrings(key.strings, fs, piano_like_body([13] * 2), key.strike, planar=True, matrix=True,
+                                   axial=AxialWaves((0, 1), (share, share)) if share else None)
+        sim = StringSimulator(prepared)
+        x, _ = sim.render(int(1.2 * fs), [Strike(0.0, (0, 1), speed, key.hammer)], block=block)
+        x = x[fs // 5:]
+        s = key.strings[0]
+        f = float(np.sum(s.partial_frequency(np.array([9, 10]))))
+        level = np.abs(np.fft.rfft(x * np.blackman(len(x)), 4 * fs))
+        near = level[int(4 * (f - 3)):int(4 * (f + 3))].max()
+        return 20 * np.log10(near / level.max()), x
+
+    soft, loud = phantom(0.6, 0.3)[0], phantom(3.0, 0.3)[0]
+    assert loud > phantom(3.0, 0.0)[0] + 15
+    assert loud > soft + 6
+    assert np.array_equal(phantom(3.0, 0.3)[1], phantom(3.0, 0.3, block=37)[1])
+
+
+def test_the_keys_make_the_measured_noise():
+    noise = ActionNoise(48000)
+    level = np.zeros(len(PER_BAND))
+    for key in range(1, 89):
+        spectrum = np.abs(np.fft.rfft(noise.blow("bottom", key)[:2400, 0], 48000)) ** 2 * 2 / 48000
+        level += [spectrum[a:b].sum() / 88 for a, b in zip(EDGES, EDGES[1:])]
+    assert 10 * np.log10(level) == pytest.approx(BOTTOM, abs=3)
+    presses = [(0.1, 0.5, 30, 1.0), (0.6, 0.9, 30, 2.0)]
+    x = noise.render(48000 * 2, presses)
+    assert np.array_equal(x, noise.render(48000 * 2, presses))
+    assert not x[:4800].any() and abs(np.corrcoef(x.T)[0, 1]) < 0.9
+    assert noise.bottom_delay(0.4) > 0.01 and noise.bottom_delay(4.0) < 0
+
+
+def test_the_noise_of_the_keys_can_be_left_out(three_keys):
+    press = [piano_midi.Press(0.05, 0.3, 40, 1.5)]
+    with_noise, without = (three_keys.render(press, (), 0.6, noise=n) for n in (1.0, 0.0))
+    late = slice(int(0.32 * piano_midi.FS), int(0.45 * piano_midi.FS))
+    assert np.std(with_noise[late] - without[late]) > 0
+    assert not np.any(with_noise[:2000] - without[:2000])
