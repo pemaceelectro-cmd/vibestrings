@@ -456,3 +456,106 @@ def rigid_body(string_count):
     """Effectively immovable bridge, for isolated-string tests."""
     return ModalBody(np.array([1000.0]), np.array([10.0]), np.array([1e12]),
                      np.ones((1, 2 * string_count)), np.zeros(1))
+
+
+# Neck and body of solid instruments: bending of the whole as a beam hinged at the bridge and
+# free at the head. Frequencies after Fleischer, 2001 for a guitar and 1999 for basses, rounded; the
+# last mode of each, the sizes and all Q are assumed. Then the highest conductance along the
+# neck, s/kg: 0.03 is the highest one of the basses; guitars are published from 0.013 (nut, Fleischer) to
+# 0.1 (one fret, Pate et al.), and the same value is taken.
+SOLID = {"guitar": ((58.0, 195.0, 432.0, 700.0), 0.03, 0.81),
+         "bass": ((42.0, 140.0, 285.0, 440.0), 0.03, 1.08)}
+SOLID_Q = 35.0
+SOLID_BRIDGE = 0.06        # conductance of the bridge against that one: 1.8e-3 s/kg (Pate et al.)
+SOLID_SIDE = 0.4           # motion along the plate against across, assumed
+
+
+def solid_body(kind, lengths):
+    """Neck and body that take energy from the strings and radiate nothing.
+
+    lengths: sounding length of each string (m). The neck moves where the string is stopped, so
+    some notes die faster ("dead spots"). Both ends of the string are lumped at the bridge.
+    """
+    freq, conductance, size = SOLID[kind]
+    freq = np.array(freq)
+    roots = (np.arange(1, len(freq) + 1) + 0.25) * np.pi       # tan = tanh: hinged, then free
+
+    def shape(x):
+        k = roots * x / size
+        return np.sin(k) + np.sin(roots) / np.sinh(roots) * np.sinh(k)
+
+    frets = 0.8 * size * 2.0 ** (-np.arange(0, 20, 0.25) / 12)
+    highest = np.max([shape(x) ** 2 for x in frets], axis=0)
+    ports = np.zeros((len(freq), 2 * len(lengths)))
+    for i, length in enumerate(lengths):
+        ports[:, 2 * i] = np.sqrt(shape(length) ** 2 / highest + SOLID_BRIDGE)
+        ports[:, 2 * i + 1] = SOLID_SIDE * ports[:, 2 * i]
+    mass = SOLID_Q / (2 * np.pi * freq * conductance)
+    return ModalBody(freq, np.full(len(freq), SOLID_Q), mass, ports, np.zeros(len(freq)))
+
+
+# Piano soundboard. Published: number of modes per hertz and their loss (Ege, Boutillon and
+# Rebillat, upright of 1.39 x 0.91 m), 1.1 kHz as the frequency above which the waves run
+# between the ribs, and the place of five strings on the bridges of a Steinway D
+# (Chabassier, Chaigne and Joly). The mobility at the bridge follows the decay of recorded
+# notes, and `PIANO_TRIM` their balance (docs/ALGORITHMS.md).
+PIANO_BRIDGE = ((1, 7, 16, 33, 53, 71, 88),                      # keys
+                (0.44, 0.47, 0.59, 0.54, 0.88, 1.16, 1.27),      # m, across, then along the case
+                (1.75, 1.63, 1.26, 0.83, 0.23, 0.05, 0.03))
+PIANO_LOSS = ((0, 60, 200, 1200, 1500, 2000, 9000), (0.045, 0.040, 0.023, 0.021, 0.028, 0.020, 0.020))
+PIANO_TRIM = ((50, -10), (63, -6), (80, 3), (100, 7), (140, 2), (200, -6), (300, 0), (800, 2), (1000, -3),
+              (1250, -12), (1600, -9), (2000, -10), (2500, -14), (3200, -14), (4000, -21), (5000, -32), (8000, -30))
+RIB_CUTOFF = 1160.0          # Hz
+
+
+def piano_like_body(keys, mobility=7.0e-4, high_mobility=2.8e-4, max_freq=8000.0, trim=PIANO_TRIM):
+    """Soundboard under the strings of `keys` (1 to 88, one entry per string).
+
+    Below 1160 Hz, the modes of a clamped plate with the mean mobility (s/kg) wanted at the
+    bridge. Above, each space between two ribs has its own modes, felt by the strings near it.
+    Only the motion perpendicular to the board is coupled.
+    """
+    a, b = 1.30, 1.50                           # m, plate with the area of the board
+    keys = np.asarray(keys, dtype=float)
+    x = 0.05 + 0.85 * np.interp(keys, PIANO_BRIDGE[0], PIANO_BRIDGE[1])
+    y = 0.05 + 0.74 * np.interp(keys, PIANO_BRIDGE[0], PIANO_BRIDGE[2])
+    edge = 1.0 - np.exp(-(y / 0.16) ** 2)       # a clamped edge holds the end of the treble bridge
+    speed = 1.39 * 0.91 / (2 * 0.0513)          # m^2/s, sqrt(D / mass per area)
+    rows, shape = [], []
+    for m in range(1, 40):
+        for n in range(1, 40):
+            f = np.pi / 2 * speed * (((m + 0.45) / a) ** 2 + ((n + 0.45) / b) ** 2)
+            if f > RIB_CUTOFF:
+                continue
+            k_air = 2 * np.pi * f / AIR_SOUND_SPEED
+            weight = (_sin_integral(m, a, k_air * np.sin(np.radians(25)))
+                      * _sin_integral(n, b, k_air * np.sin(np.radians(20))))
+            sign = 1.0 if (weight.real if abs(weight.real) > abs(weight.imag) else weight.imag) >= 0 else -1.0
+            rows.append((f, np.abs(weight) * sign))
+            shape.append(2 * edge * np.sin(m * np.pi * x / a) * np.sin(n * np.pi * y / b))
+    density = len(rows) / RIB_CUTOFF
+    mass = [density / (4 * mobility)] * len(rows)
+    # Between the ribs: cut-off, then f = cut-off + 11.7 n^2 (one mode per 250 Hz at 2.5 kHz).
+    spaces = 12
+    centre = np.linspace(1, 88, spaces)
+    width = centre[1] - centre[0]
+    rng = np.random.default_rng(88)
+    for i, c in enumerate(centre):
+        near = np.exp(-0.5 * ((keys - c) / (0.75 * width)) ** 2) * np.sqrt(edge)
+        treble = 10 ** (np.interp(c, (52, 72), (0.0, 8.0)) / 20)    # level of recorded high notes
+        cutoff = RIB_CUTOFF * rng.uniform(0.97, 1.12)       # ribs are not evenly spaced
+        for n in range(1, 40):
+            f = cutoff + 11.7 * (n - 0.5 + rng.uniform(-0.2, 0.2)) ** 2
+            if f > max_freq:
+                break
+            step = 2 * np.sqrt(11.7 * (f - cutoff) + 30.0**2)
+            overlap = 0.75 * np.sqrt(np.pi)                 # sum of near^2 over the spaces
+            level = np.interp(np.log(f), np.log((RIB_CUTOFF, 2000.0)), (mobility, high_mobility))
+            rows.append((f, 0.10 * treble * np.sqrt(1000.0 / f) * rng.choice((-1.0, 1.0))))
+            shape.append(near)
+            mass.append(overlap / (4 * level * step))
+    freq, area = np.array(rows).T
+    area = area * 10 ** (np.interp(np.log(freq), np.log([p[0] for p in trim]), [p[1] for p in trim]) / 20)
+    ports = np.zeros((len(freq), 2 * len(keys)))
+    ports[:, 0::2] = np.array(shape)
+    return ModalBody(freq, 1 / np.interp(freq, *PIANO_LOSS), np.array(mass), ports, area)

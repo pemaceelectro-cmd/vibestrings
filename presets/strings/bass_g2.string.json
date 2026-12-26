@@ -1,0 +1,29 @@
+{
+  "schema_version": 2,
+  "type": "string",
+  "id": "bass_g2",
+  "name": "Electric bass roundwound G2",
+  "description": "",
+  "provenance": "Assumed typical gauges for a .045 in string; core data and stiffness factor as Kemp 2020; loss factors assumed",
+  "parameters": {
+    "material": "wound steel",
+    "length_m": 0.864,
+    "f0_hz": 97.99885899543733,
+    "eta_friction": 0.00012,
+    "eta_bending": 0.004,
+    "construction": {
+      "windings": [
+        {
+          "shape": "round",
+          "thickness_m": 0.0003429,
+          "density_kg_per_m3": 7860
+        }
+      ],
+      "core_shape": "hex",
+      "core_diameter_m": 0.0004064,
+      "core_density_kg_per_m3": 7860,
+      "core_modulus_pa": 207000000000.0,
+      "stiffness_factor": 1.4
+    }
+  }
+}

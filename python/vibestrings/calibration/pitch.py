@@ -5,6 +5,8 @@ import numpy as np
 from scipy.optimize import minimize_scalar
 from scipy.signal.windows import blackmanharris
 
+from ..instruments.simulator import reflection
+
 
 def cents(measured, target):
     return 1200.0 * np.log2(measured / target)
@@ -30,6 +32,33 @@ def partial_frequency(x, fs, guess, span_cents=60.0):
 
     return minimize_scalar(power, bounds=(centre - step, centre + step), method="bounded",
                            options={"xatol": 1e-7 * guess}).x
+
+
+def unison_offsets(strings, groups, body, fs, partials=5, first_fast=None):
+    """Offsets (cents), per string, that put strings struck together in tune on average.
+
+    `PreparedStrings` puts the fundamental of each string alone in tune. Strings that move
+    together push the bridge together, which pulls them more, and each partial by another
+    amount. The mean of the first partials is put in tune. groups: string numbers.
+    first_fast: first string computed at 2 fs, see `PreparedStrings`.
+    """
+    offsets = np.zeros(len(strings))
+    k = np.arange(1, partials + 1)
+
+    def shift(y, f, rate):
+        return 1200 / np.log(2) * np.angle(reflection(y, f, rate)) / (2 * np.pi * k)
+
+    for group in groups:
+        for i in group:
+            s = strings[i]
+            rate = 2 * fs if first_fast is not None and i >= first_fast else None
+            f = s.partial_frequency(k)
+            f = np.where(f < 0.4 * fs, f, s.f0)
+            own = body.admittance(f, fs, 2 * i, 2 * i) * s.impedance
+            all_ = sum(body.admittance(f, fs, 2 * i, 2 * j) * strings[j].impedance
+                       for j in group)
+            offsets[i] = shift(own, f, rate)[0] - np.mean(shift(all_, f, rate)[f == s.partial_frequency(k)])
+    return offsets
 
 
 def decay_rate(x, fs, freq, start, stop, width=0.15):

@@ -34,8 +34,12 @@ class Sound:
     release: float = 0.0  # s, end written in the file
 
 
-def read_midi(path):
-    """(notes, tempo changes [(tick, s per quarter)], ticks per quarter, quarters per bar)."""
+def read_midi(path, pedals=None):
+    """(notes, tempo changes [(tick, s per quarter)], ticks per quarter, quarters per bar).
+
+    pedals: list to which the moves of the three piano pedals are added, as (tick, controller,
+    value): 64 sustain, 66 sostenuto, 67 una corda.
+    """
     data = Path(path).read_bytes()
     if data[:4] != b"MThd":
         raise ValueError(f"{path}: not a MIDI file")
@@ -90,6 +94,8 @@ def read_midi(path):
                     sounding[a] = tick, b
                 elif kind in (8, 9):
                     stop(a)
+                elif kind == 11 and a in (64, 66, 67) and pedals is not None:
+                    pedals.append((tick, a, b))
                 elif kind == 14:
                     bends.append((tick, 2.0 * ((b << 7 | a) - 8192) / 8192))
         for n in found:

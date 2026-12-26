@@ -1,4 +1,4 @@
-# Algorithms (stages 0 to 4 and room reverb, ninth version)
+# Algorithms (stages 0 to 4, hammer and piano, electric instruments, room reverb, eleventh version)
 
 SI units, float64. Wave convention at a termination: `v = a + b`, `F = Z0 (a - b)`,
 `a` arriving, `b` leaving.
@@ -160,6 +160,104 @@ bow when it leaves for another string. These were tuned to reduce scratching, me
 sound above 1.5 kHz that does not repeat from one period to the next: about 3 dB less in the
 slow phrase and 4 dB less in the fast one than with the first settings (0.70 to 0.40 N, 35 ms).
 Much lighter forces scratch less still, but fast notes then slip several times per period.
+
+## Hammer
+
+`exciters/hammer.py`, solved in `dsp/string_kernel.py`. The hammer is a free mass `M` that arrives at a given
+speed and touches one to three strings through its felt. On each string `F = K d^p (1 + h dd/dt)`, never adhesive;
+`M dv/dt = -sum(F)`. The hammer speed and all the forces are solved at the same sample (trapezoidal rule), by Newton
+steps kept inside a bracket: the forces grow with the hammer speed, so there is one solution. The rebound and the contacts
+that follow, when waves come back in the bass, are not programmed. The hammer is forgotten once it falls back 1 mm
+from its strings.
+
+| Key, 1.5 m/s | A0 | D#1 | C2 | C3 | C4 | C5 | C6 | C7 | A7 |
+|---|---|---|---|---|---|---|---|---|---|
+| Last contact, ms | 2.4 | 5.5 | 3.3 | 2.9 | 2.1 | 1.7 | 1.3 | 1.0 | 0.9 |
+| Peak force, N, all strings | 22 | 20 | 23 | 15 | 20 | 23 | 27 | 35 | 38 |
+
+Askenfelt and Jansson measured about 4 ms in the bass and less than 1 ms at the top, and on C4 about 20 % more or less from
+piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s.
+
+## Piano
+
+`model/piano.py` gives the 88 keys, `piano_like_body` the soundboard, `tools/piano_midi.py` plays.
+
+- **Strings.** Length, core, mass and tension of five keys of a Steinway D are published (D#1, C2, F3, C#5, G6: Chabassier,
+  Chaigne and Joly, table III). The others are interpolated. Assumed: 2.01 m for A0, one string up to E1, two up to A1,
+  three above, plain strings from F2, tensions of the double strings, all loss factors.
+- **Inharmonicity** follows from these dimensions. Against the recorded notes of another piano (Yamaha C5): within 20 %
+  from C3 to C6 except F#2 (30 % low); in the bass it is 2 to 3 times lower. The C5 is shorter (about 2 m against 2.74 m).
+- **Hammers.** Mass, `K` and `p` of the same table. The five felts scatter a lot, so straight lines are fitted along the
+  keyboard. Felt damping `h` = 0.10 s/m is assumed. The strike point is 12 to 13 % of the length, as published.
+- **Unisons.** Strings are 0.3 to 0.7 cent apart (assumed) and always the same for a key. They push the
+  bridge together, then drift apart: the fast then slow decay described by Weinreich comes from this.
+- **Tuning.** Octaves are stretched on the partials of the strings: -3 cents at A0, 0 at A4, 16 at C7, 33 at C8. The bridge pulls strings that
+  move together more than one alone, so `unison_offsets` puts the mean of partials 1 to 5 in tune. Seven keys tested: within 2.5 cents.
+- **Soundboard.** Below 1160 Hz, modes of a clamped plate with the density (0.05 per Hz and 1.26 m2) and losses (about 2.3 %)
+  measured by Ege, Boutillon and Rebillat. Above, where they found that waves run between the ribs, twelve spaces have their own modes,
+  one per 250 Hz at 2.5 kHz, felt by the strings near them. Only the motion perpendicular to the board is coupled.
+- **Mobility.** 7e-4 s/kg on average below 1.1 kHz, 2.8e-4 above, less near the treble edge. The boards measured by others
+  have 1e-3 or more: these lower values were set so that notes die away like the recorded ones, 20 to 40 dB/s for the first second in the
+  middle and treble, a few dB/s after.
+- **Radiation** is set on the balance of notes C1 to A7 of the Salamander Grand Piano (Yamaha C5, microphones close to the strings),
+  as for the violin family. Only levels, decays and partial frequencies were measured: no sound is used and nothing is converted into modes.
+  In third octaves of single notes the difference is still 8.5 dB rms, weighted by level: the partials of one note of the model are
+  not those of the same note of the C5. The spectral centroid is within about 35 % on most notes, but 60 to 90 % too high on A3 and A1
+  and half of the recorded one on A7.
+- **Dampers** take a share of the wave at each round trip (60 dB in 0.5 s in the bass to 0.12 s at F6, assumed), equal for all
+  partials. No damper above F6. Sustain, sostenuto and una corda pedals; the last one strikes two strings of three.
+- **One run.** A piece is one run of the whole instrument, so a key can be struck again while its strings move, and
+  free strings ring with the pedal. Keys that are not struck have one string each.
+- **Two rates.** The soundboard, the hammers and the keys below 65 (C#6) run at 48 kHz, the strings above at 96 kHz (`fast=`), as their
+  loops are too short at 48. They feel the bridge velocity held for two steps, and the soundboard feels the mean of the two
+  forces. The work given on one side is the work received on the other, so the coupling creates no energy; the factor
+  `cos^2(pi f / 96000)` on the bridge admittance (-0.5 dB at 10 kHz one way) is taken into account in the tuning.
+- **Strings at rest.** A string is no longer computed once its damper has taken 80 dB, or if it is damped and has not
+  moved. It still loads the bridge like an endless string, but no longer answers to the others. It starts again, from rest,
+  when it is struck or its damper is lifted. While the sustain pedal is down no string rests.
+- **One axis.** The soundboard has no motion along its plane, so the horizontal vibration of the strings, never heard, is left out (`planar=`).
+- **Shared bridge points.** The strings of a key meet the soundboard at the same point, solved once.
+- **Cost**, first 6 s of the Bach prelude, 122 strings, one core: 1.4 s per second of sound with the pedal, 0.65 without
+  (3.9 before these five changes), plus about 13 s to prepare the instrument.
+  Against the engine at 96 kHz throughout, on 13 single notes: partials within 0.1 cent except the fifth of keys 60 and 64
+  (0.9), level within 0.12 dB except key 60 (+1.0 dB, as its strike point falls on another whole sample).
+  On the prelude: octave bands from 40 Hz to 10 kHz within 0.9 dB with the pedal and 1.5 dB without.
+- **Not modelled:** longitudinal waves and their phantom partials, the duplex scale, the noise of the keys and of the action, hammer width and shank, damper
+  noise, half pedal, horizontal motion of the bridge, windings stopped short of the ends. At 96 kHz, the second
+  partial of C8 is 46 cents off and the preparation warns about it.
+
+## Electric guitars and basses
+
+`electric/pickups.py` reads the strings, `electric/circuit.py` is the electronics, `electric/instruments.py` holds two guitars
+and three basses, `solid_body` their neck. The output is the raw voltage at the amplifier input: no amplifier, speaker or effect.
+
+- **Reading.** The velocity of the string is read on the lines at the place of each coil, as a mean over a raised cosine
+  10 mm wide at half height (assumed). Two coils 18 mm apart make a humbucker; a split coil hears two strings with each half.
+  A coil beyond the stopped point hears nothing. The pickup only reads: forces and motion are bit-identical with and without it.
+- **Flux.** `flux(x) = A [(x + L) / cbrt(r^2 + (x + L)^2) - x / cbrt(r^2 + x^2)]`, x the distance from string to pole, with the constants
+  fitted by Novak et al. on a real single coil and a real humbucker (string of 1 mm). The voltage is its time derivative, so it is not
+  linear: a loud string near the pole gives new harmonics. `A` is taken proportional to the diameter of the string (assumed; it stands
+  for the thicker steel and the staggered poles).
+- **Motion along the plate** counts through `sqrt(x^2 + 3.2 h^2)`. The factor 3.2 is read roughly from the magnified curves of Horton and Moore. It
+  gives a weak signal at twice the frequency for a centred string. The string is 1 mm beside the pole axis by default (assumed).
+- **Circuit.** Each coil is R + (L in parallel with an eddy-current resistance), and a capacitance. Then switch or one volume
+  per pickup, tone pot and capacitor, volume pot, 470 pF of cable and 1 Mohm of amplifier. It is linear, integrated exactly between samples. Moving a control
+  cross-fades over 10 ms. Inductances: 2.2 H single coil, 4.2 and 8 H humbuckers, 6 and 3.6 H basses, from "Pickup Measuring Techniques".
+  Resistances and capacitances are orders of magnitude, eddy resistances are assumed.
+- **Check:** 2.2 H with 470 pF and 200 kohm peaks within 8 % of the 4.5 kHz measured on such a pickup.
+- **Piezo.** `piezo_voltage`: 0.05 V per newton of normal bridge force (assumed), high-pass at 32 Hz from its capacitance and load.
+- **Neck.** Bending modes of a beam hinged at the bridge and free at the head, the ratios found by Fleischer. The conductance is the
+  highest at 0.03 s/kg along the neck and small at the bridge, as published. It depends on the fret, so notes near a mode die faster: on the G string of the bass,
+  6.6 dB/s at fret 6 (C#3) against 2 at fret 3. Q (35) and the motion along the plate (0.4) are assumed. Torsion of the neck is left out.
+- **Strings.** B of the six guitar strings against Barbancho et al. (1e-5, E2 to E4): 14.9 / 8.5 / 4.8 / 11.1 / 4.1 / 1.4, published 15.6 / 9.0 / 5.3 / 8.3 / 5.0 / 1.5.
+- **Places of the coils.** Basses: from measured instruments (pickup position database). Guitars: 41, 98 and 162 mm, 45 and 150 mm, usual
+  values quoted from memory, not checked against a source.
+- **Bass finger.** The usual fingertip would leave a bass string in 6 ms. A shorter slip is assumed (`BASS_FINGER`).
+- **Not modelled:** pull of the magnets on the strings (excluded by the specification), string touching the pole or the frets, slap,
+  the growl of a fretless fingerboard, hum and noise. The fretless bass only has the higher losses of a fingertip.
+- **Limits.** Stiffness is lumped at the nut, so for a coil the place of high partials is slightly wrong: 1 % at partial 12 of the low E. On the
+  highest frets, a neck pickup is read a few samples nearer the bridge than it is.
+- **Cost** at 96 kHz, one core: about 0.35 s per second of sound for a guitar, 0.2 for a bass.
 
 ## Bridge and body
 
@@ -400,7 +498,7 @@ These checks compare the reverb with its own room model, not with recordings of 
 
 ## Measured results
 
-685 tests pass. Linux container, 4 cores.
+918 tests pass. Linux container, 4 cores.
 
 | Check | Result |
 |---|---|
@@ -445,12 +543,25 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - The contact point is rounded to a whole sample.
 - A static force creeps slowly while a string is held, because the loop is lossy. It
   can leave a small decaying offset in the bridge force, not in the radiated sound.
-- A preparation warning reports poor fits. No preset triggers it at 44.1, 48 or 96 kHz.
+- A preparation warning reports poor fits. No preset triggers it at 44.1, 48 or 96 kHz; the top piano key does.
 - The contact is point-like: finger width is not modelled.
 - Loss factors of steel strings and every `eta_friction` marked "assumed" need calibration.
 
 ## Sources
 
+- A. Novak, B. Lihoreau, P. Lotton, E. Brasseur, L. Simon, [Experimental Study of Guitar Pickup Nonlinearity](https://www.dafx.de/paper-archive/2018/papers/DAFx2018_paper_39.pdf), DAFx 2018: flux law and its constants.
+- N. Horton, T. Moore, Modeling the magnetic pickup of an electric guitar, American Journal of Physics, 2009: motion across and along the plate.
+- [Pickup Measuring Techniques](https://www.planetz.com/wp-content/uploads/2026/01/Pickup_Measuring_Techniques.pdf): inductances, resonance of a loaded single coil.
+- R. Elliott, [Guitar pickups](https://sound-au.com/articles/pickups.htm): resistances, capacitances, cable, tone capacitors.
+- H. Fleischer, [Schwingungen von E-Gitarren](https://www.rz.unibw-muenchen.de/lrt4/veroeffentlichungen/2001_2_schwingungen_egitarren.pdf), 2001, and Vibrations of electric basses, 1999 (unibw.de): modes and conductance of the neck.
+- A. Pate, J.-L. Le Carrou, B. Fabre, [Predicting the decay time of solid body electric guitar tones](https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A8_Pate_PredictingDecayTime.pdf): conductance at the bridge and neck.
+- [Pickup position database](https://agschaid.github.io/pickup-position-db): places of bass pickups.
+- J. Chabassier, A. Chaigne, P. Joly, [Modeling and simulation of a grand piano](https://perso.ensta.fr/~touze/PDF/Batwoman/chabassier-jasa.pdf), JASA, 2013: strings and hammers of five keys, bridge positions, hammer speeds.
+- A. Askenfelt, E. Jansson, [From touch to string vibrations](https://www.speech.kth.se/music/5_lectures/askenflt/stricont.html), KTH: contact times, highest hammer speeds.
+- K. Ege, X. Boutillon, M. Rebillat, [Vibroacoustics of the piano soundboard](https://arxiv.org/pdf/1212.3068), and X. Boutillon, K. Ege, [Synthetic description of the piano soundboard mechanical mobility](https://arxiv.org/pdf/1210.5688): modal density, losses, waves between the ribs, mobility.
+- J. Bensa et al., [The simulation of piano string vibration](https://core.ac.uk/download/28975049.pdf), JASA, 2003: orders of magnitude of string losses.
+- G. Weinreich, [The coupled motion of piano strings](https://www.speech.kth.se/music/5_lectures/weinreic/motion.html), KTH: two decays of unison strings.
+- A. Holm, Salamander Grand Piano V3 (Yamaha C5), CC BY 3.0, [compressed copy](https://www.npmjs.com/package/@audio-samples/piano-velocity9): recorded notes used to set decay and balance.
 - J. H. Smith, J. Woodhouse, [Modelling the friction of rosin](https://www.ioa.org.uk/system/files/proceedings/jh_smith_j_woodhouse_modelling_the_friction_of_rosin.pdf): steady-sliding friction, thermal model.
 - P. Galluzzo, J. Woodhouse, H. Mansour, [Assessing friction laws for simulating bowed-string motion](https://api.repository.cam.ac.uk/server/api/core/bitstreams/d7446362-cc0c-4385-9030-9c1e745e5458/content): comparison of friction models, contact radius and layer, torsion data.
 - H. Mansour, J. Woodhouse, G. Scavone, [Enhanced wave-based modelling of musical strings, Part 2](https://core.ac.uk/download/83938783.pdf), 2016: bow hair, torsion, effect of each on the playable range.

@@ -40,6 +40,9 @@ FINGER = PluckProfile("finger", 6.0e5, 2.0, 1.0, 0.6e-3, 0.13, 0.08)
 NAIL = PluckProfile("nail", 6.0e5, 1.5, 0.3, 0.35e-3, 0.13, 0.08)
 PICK = PluckProfile("pick", 2.5e6, 1.5, 0.1, 0.10e-3, 0.13, 0.10)
 
+# Fingertip of a bass player: a heavy string at the values of FINGER would leave in 6 ms, and sound dull.
+BASS_FINGER = PluckProfile("bass finger", 6.0e5, 2.0, 1.0, 0.35e-3, 0.30, 0.08)
+
 
 @dataclass(frozen=True)
 class Pluck:
@@ -56,7 +59,17 @@ class Pluck:
 
 @dataclass(frozen=True)
 class Damp:
-    """Finger or palm laid on the string: resistive contact, faded in."""
+    """Something soft laid on the string, faded in over a few milliseconds.
+
+    A finger or palm is a resistance at the contact point. A wide piano damper spares no
+    partial: `absorption` is the share of the wave it takes at each round trip, lumped at
+    the nut like the other losses. Damp(t, s, 0.0) lifts both.
+    """
     time: float
     string: int
     resistance: float = 2.0   # N s/m, 0 removes the damper
+    absorption: float = 0.0
+
+    def __post_init__(self):
+        if not (self.resistance >= 0 and 0 <= self.absorption <= 1):
+            raise ValueError("resistance must be >= 0, absorption between 0 and 1")
