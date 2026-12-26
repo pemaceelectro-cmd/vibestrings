@@ -1,4 +1,4 @@
-# Algorithms (stages 0 to 4, hammer and piano, room reverb, tenth version)
+# Algorithms (stages 0 to 4, hammer and piano, electric instruments, room reverb, eleventh version)
 
 SI units, float64. Wave convention at a termination: `v = a + b`, `F = Z0 (a - b)`,
 `a` arriving, `b` leaving.
@@ -225,6 +225,39 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
 - **Not modelled:** longitudinal waves and their phantom partials, the duplex scale, the noise of the keys and of the action, hammer width and shank, damper
   noise, half pedal, horizontal motion of the bridge, windings stopped short of the ends. At 96 kHz, the second
   partial of C8 is 46 cents off and the preparation warns about it.
+
+## Electric guitars and basses
+
+`electric/pickups.py` reads the strings, `electric/circuit.py` is the electronics, `electric/instruments.py` holds two guitars
+and three basses, `solid_body` their neck. The output is the raw voltage at the amplifier input: no amplifier, speaker or effect.
+
+- **Reading.** The velocity of the string is read on the lines at the place of each coil, as a mean over a raised cosine
+  10 mm wide at half height (assumed). Two coils 18 mm apart make a humbucker; a split coil hears two strings with each half.
+  A coil beyond the stopped point hears nothing. The pickup only reads: forces and motion are bit-identical with and without it.
+- **Flux.** `flux(x) = A [(x + L) / cbrt(r^2 + (x + L)^2) - x / cbrt(r^2 + x^2)]`, x the distance from string to pole, with the constants
+  fitted by Novak et al. on a real single coil and a real humbucker (string of 1 mm). The voltage is its time derivative, so it is not
+  linear: a loud string near the pole gives new harmonics. `A` is taken proportional to the diameter of the string (assumed; it stands
+  for the thicker steel and the staggered poles).
+- **Motion along the plate** counts through `sqrt(x^2 + 3.2 h^2)`. The factor 3.2 is read roughly from the magnified curves of Horton and Moore. It
+  gives a weak signal at twice the frequency for a centred string. The string is 1 mm beside the pole axis by default (assumed).
+- **Circuit.** Each coil is R + (L in parallel with an eddy-current resistance), and a capacitance. Then switch or one volume
+  per pickup, tone pot and capacitor, volume pot, 470 pF of cable and 1 Mohm of amplifier. It is linear, integrated exactly between samples. Moving a control
+  cross-fades over 10 ms. Inductances: 2.2 H single coil, 4.2 and 8 H humbuckers, 6 and 3.6 H basses, from "Pickup Measuring Techniques".
+  Resistances and capacitances are orders of magnitude, eddy resistances are assumed.
+- **Check:** 2.2 H with 470 pF and 200 kohm peaks within 8 % of the 4.5 kHz measured on such a pickup.
+- **Piezo.** `piezo_voltage`: 0.05 V per newton of normal bridge force (assumed), high-pass at 32 Hz from its capacitance and load.
+- **Neck.** Bending modes of a beam hinged at the bridge and free at the head, the ratios found by Fleischer. The conductance is the
+  highest at 0.03 s/kg along the neck and small at the bridge, as published. It depends on the fret, so notes near a mode die faster: on the G string of the bass,
+  6.6 dB/s at fret 6 (C#3) against 2 at fret 3. Q (35) and the motion along the plate (0.4) are assumed. Torsion of the neck is left out.
+- **Strings.** B of the six guitar strings against Barbancho et al. (1e-5, E2 to E4): 14.9 / 8.5 / 4.8 / 11.1 / 4.1 / 1.4, published 15.6 / 9.0 / 5.3 / 8.3 / 5.0 / 1.5.
+- **Places of the coils.** Basses: from measured instruments (pickup position database). Guitars: 41, 98 and 162 mm, 45 and 150 mm, usual
+  values quoted from memory, not checked against a source.
+- **Bass finger.** The usual fingertip would leave a bass string in 6 ms. A shorter slip is assumed (`BASS_FINGER`).
+- **Not modelled:** pull of the magnets on the strings (excluded by the specification), string touching the pole or the frets, slap,
+  the growl of a fretless fingerboard, hum and noise. The fretless bass only has the higher losses of a fingertip.
+- **Limits.** Stiffness is lumped at the nut, so for a coil the place of high partials is slightly wrong: 1 % at partial 12 of the low E. On the
+  highest frets, a neck pickup is read a few samples nearer the bridge than it is.
+- **Cost** at 96 kHz, one core: about 0.35 s per second of sound for a guitar, 0.2 for a bass.
 
 ## Bridge and body
 
@@ -465,7 +498,7 @@ These checks compare the reverb with its own room model, not with recordings of 
 
 ## Measured results
 
-787 tests pass. Linux container, 4 cores.
+918 tests pass. Linux container, 4 cores.
 
 | Check | Result |
 |---|---|
@@ -516,6 +549,13 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 
 ## Sources
 
+- A. Novak, B. Lihoreau, P. Lotton, E. Brasseur, L. Simon, [Experimental Study of Guitar Pickup Nonlinearity](https://www.dafx.de/paper-archive/2018/papers/DAFx2018_paper_39.pdf), DAFx 2018: flux law and its constants.
+- N. Horton, T. Moore, Modeling the magnetic pickup of an electric guitar, American Journal of Physics, 2009: motion across and along the plate.
+- [Pickup Measuring Techniques](https://www.planetz.com/wp-content/uploads/2026/01/Pickup_Measuring_Techniques.pdf): inductances, resonance of a loaded single coil.
+- R. Elliott, [Guitar pickups](https://sound-au.com/articles/pickups.htm): resistances, capacitances, cable, tone capacitors.
+- H. Fleischer, [Schwingungen von E-Gitarren](https://www.rz.unibw-muenchen.de/lrt4/veroeffentlichungen/2001_2_schwingungen_egitarren.pdf), 2001, and Vibrations of electric basses, 1999 (unibw.de): modes and conductance of the neck.
+- A. Pate, J.-L. Le Carrou, B. Fabre, [Predicting the decay time of solid body electric guitar tones](https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A8_Pate_PredictingDecayTime.pdf): conductance at the bridge and neck.
+- [Pickup position database](https://agschaid.github.io/pickup-position-db): places of bass pickups.
 - J. Chabassier, A. Chaigne, P. Joly, [Modeling and simulation of a grand piano](https://perso.ensta.fr/~touze/PDF/Batwoman/chabassier-jasa.pdf), JASA, 2013: strings and hammers of five keys, bridge positions, hammer speeds.
 - A. Askenfelt, E. Jansson, [From touch to string vibrations](https://www.speech.kth.se/music/5_lectures/askenflt/stricont.html), KTH: contact times, highest hammer speeds.
 - K. Ege, X. Boutillon, M. Rebillat, [Vibroacoustics of the piano soundboard](https://arxiv.org/pdf/1212.3068), and X. Boutillon, K. Ege, [Synthetic description of the piano soundboard mechanical mobility](https://arxiv.org/pdf/1210.5688): modal density, losses, waves between the ribs, mobility.

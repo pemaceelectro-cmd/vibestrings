@@ -458,6 +458,42 @@ def rigid_body(string_count):
                      np.ones((1, 2 * string_count)), np.zeros(1))
 
 
+# Neck and body of solid instruments: bending of the whole as a beam hinged at the bridge and
+# free at the head. Frequencies after Fleischer, 2001 for a guitar and 1999 for basses, rounded; the
+# last mode of each, the sizes and all Q are assumed. Then the highest conductance along the
+# neck, s/kg: 0.03 is the highest one of the basses; guitars are published from 0.013 (nut, Fleischer) to
+# 0.1 (one fret, Pate et al.), and the same value is taken.
+SOLID = {"guitar": ((58.0, 195.0, 432.0, 700.0), 0.03, 0.81),
+         "bass": ((42.0, 140.0, 285.0, 440.0), 0.03, 1.08)}
+SOLID_Q = 35.0
+SOLID_BRIDGE = 0.06        # conductance of the bridge against that one: 1.8e-3 s/kg (Pate et al.)
+SOLID_SIDE = 0.4           # motion along the plate against across, assumed
+
+
+def solid_body(kind, lengths):
+    """Neck and body that take energy from the strings and radiate nothing.
+
+    lengths: sounding length of each string (m). The neck moves where the string is stopped, so
+    some notes die faster ("dead spots"). Both ends of the string are lumped at the bridge.
+    """
+    freq, conductance, size = SOLID[kind]
+    freq = np.array(freq)
+    roots = (np.arange(1, len(freq) + 1) + 0.25) * np.pi       # tan = tanh: hinged, then free
+
+    def shape(x):
+        k = roots * x / size
+        return np.sin(k) + np.sin(roots) / np.sinh(roots) * np.sinh(k)
+
+    frets = 0.8 * size * 2.0 ** (-np.arange(0, 20, 0.25) / 12)
+    highest = np.max([shape(x) ** 2 for x in frets], axis=0)
+    ports = np.zeros((len(freq), 2 * len(lengths)))
+    for i, length in enumerate(lengths):
+        ports[:, 2 * i] = np.sqrt(shape(length) ** 2 / highest + SOLID_BRIDGE)
+        ports[:, 2 * i + 1] = SOLID_SIDE * ports[:, 2 * i]
+    mass = SOLID_Q / (2 * np.pi * freq * conductance)
+    return ModalBody(freq, np.full(len(freq), SOLID_Q), mass, ports, np.zeros(len(freq)))
+
+
 # Piano soundboard. Published: number of modes per hertz and their loss (Ege, Boutillon and
 # Rebillat, upright of 1.39 x 0.91 m), 1.1 kHz as the frequency above which the waves run
 # between the ribs, and the place of five strings on the bridges of a Steinway D

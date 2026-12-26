@@ -349,6 +349,16 @@ Use this table during technical design and code review.
   "Adaptive quality" in section 9.8).
 - This does not change VS-P06, which remains open. A screening, not an exhaustive search.
 
+### 6.5 Electric instruments (2026-12-26)
+
+- **Origin:** flux law published by Novak et al. (DAFx 2018), textbook RLC circuit, bending modes published by Fleischer. The place of the
+  pickup is read on the simulated string; no signal of a real instrument is used or processed.
+- **Searched** (web, two queries on simulated pickups and pickup position): the US7279631B2 and US7812243B2 family (Line 6, modelling fed by the strings of
+  a real instrument) came up, listed as expired by Google Patents (the second on 2024-03-06). US7799986B2 and DE10392940B4 of the same family
+  could not be opened, so their status and claims are **not checked**. The other results are physical pickups. No claim on a pickup
+  read from a simulated string was seen; the claims of the family were not read.
+- This does not change VS-P06, which describes a delay-loop string driving a body: the neck uses the same modal body. A screening, not an exhaustive search.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

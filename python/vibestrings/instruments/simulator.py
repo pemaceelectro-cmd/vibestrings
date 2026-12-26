@@ -7,6 +7,7 @@ import numpy as np
 from scipy.optimize import brentq
 
 from ..dsp import dispersion, fractional_delay, loss, string_kernel
+from ..electric import pickups as electric
 from ..exciters.bow import Bow, BowStroke
 from ..exciters.finger import PitchCurve
 from ..exciters.hammer import Strike
@@ -26,7 +27,8 @@ class PreparedStrings:
     bridge with matrix products, faster above a dozen strings; the result is the same.
     fast: number of strings, the last ones, computed at 2 fs on a body at fs. For high
     strings, whose loops are too short at fs. planar: leave out the vibration along the
-    plate, for a body that does not feel it. Counts and delays of a string are at its rate.
+    plate, for a body that does not feel it.
+    pickups: `MagneticPickup`s; their voltages are in `StringSimulator.emf` after a render. Counts and delays of a string are at its rate.
     """
 
     BEND_STEP = 5.0      # cents, grid of the pitch curve table
@@ -34,7 +36,7 @@ class PreparedStrings:
     def __init__(self, strings, fs, body=None, pluck_position=0.2,
                  loss_half_order=None, tuning_cents=None,
                  tension_variation=True, tuning_axis=0, bow=None, matrix=None, fast=0,
-                 planar=False):
+                 planar=False, pickups=()):
         self.strings = list(strings)
         self.fs = float(fs)
         self.tuning_axis = tuning_axis
@@ -45,6 +47,9 @@ class PreparedStrings:
             raise ValueError("this body moves along the plate too")
         self.axes = 1 if planar else 2
         self.first_fast = ns - fast
+        self.pickups = tuple(pickups)
+        if self.pickups and fast:
+            raise ValueError("no pickup on strings at twice the rate")
         self.rate = np.where(np.arange(ns) < self.first_fast, self.fs, 2 * self.fs)
         self.z0 = np.array([s.impedance for s in self.strings])
         self.dist = np.zeros(ns, np.int64)
@@ -52,6 +57,7 @@ class PreparedStrings:
         self.nut_gap = np.zeros(ns, np.int64)
         self.bridge_gap = np.zeros(ns, np.int64)
         self.period = np.zeros(ns, np.int64)
+        self.pitch = np.zeros(ns)         # Hz, coupled to the body
         self.stretch = np.zeros(ns)       # samples per (m/s)^2
         self.tension_variation = tension_variation
         self.ap_m = np.zeros(ns, np.int64)
@@ -83,6 +89,7 @@ class PreparedStrings:
         self.torsion = np.array([self._prepare_torsion(i, s)
                                  for i, s in enumerate(self.strings)])
         self._bend = [None] * ns
+        self._prepare_pickups()
         self.cv, self.cq, self.cf = self.body.discretize(self.fs)
         g = (self.body.ports * self.cf[:, None]).T @ self.body.ports
         z = np.repeat(self.z0, 2)
@@ -135,11 +142,14 @@ class PreparedStrings:
         self.far_delay[i] = whole - 2 * self.dist[i] + d
         # Groups of hairs on each side of the contact point, where the line leaves room.
         reach = int(np.ceil(self._half_width(i, self.bow.width)))
-        self.nut_gap[i] = max(0, min(reach, int(self.far_delay[i] - 8) // 2))
+        coils = [x + p.aperture for p in self.pickups for x in p.places(i)]
+        nut_reach = max([reach] + [int(np.ceil(x / self._spacing(i, f_target))) - int(self.dist[i]) for x in coils])
+        self.nut_gap[i] = max(0, min(nut_reach, int(self.far_delay[i] - 8) // 2))
         self.bridge_gap[i] = min(reach, self.dist[i] - 1)
         self.far_delay[i] -= self.nut_gap[i]
         # elongation = sum(a^2) / (2 c fs);  dT = EA elongation / L
         # round trip shortened by period * dT / (2 T)
+        self.pitch[i] = f_target
         self.period[i] = max(1, int(round(fs / f_target)))
         if self.tension_variation:
             c = np.sqrt(s.tension / s.linear_density)
@@ -161,6 +171,38 @@ class PreparedStrings:
                 f"{s.id}: poor filter fit at {fs:.0f} Hz (worst partial {worst:.0f} cents off, "
                 f"loss {self.loss_fit_error[i]:.0%}); outside the validated range")
         return sections, taps
+
+    def _spacing(self, i, f_target):
+        """Length of string i travelled in one sample, m."""
+        return 2 * self.strings[i].length * f_target / self.rate[i]
+
+    def _prepare_pickups(self):
+        """One row per pickup, coil and string. A coil beyond the stop senses nothing.
+
+        On very short notes the line leaves less room on the nut side: the coil is then
+        read up to a few samples nearer the bridge than it is.
+        """
+        rows, owner, law = [], [], []
+        for k, p in enumerate(self.pickups):
+            for i, s in enumerate(self.strings):
+                step = self._spacing(i, self.pitch[i])
+                for place in p.places(i):
+                    if place >= s.length:
+                        continue
+                    first, weights = electric.window(place, p.aperture, step, 0,
+                                                     int(self.dist[i] + self.nut_gap[i]))
+                    # Counted from the bridge; the kernel counts from the contact point.
+                    rows.append((i, int(self.dist[i]) - first - len(weights) + 1, weights[::-1]))
+                    owner.append(k)
+                    strength = p.polarity * p.field.strength * s.diameter / electric.REFERENCE_DIAMETER
+                    law.append((strength, p.field.length, p.field.radius**2, p.distance, p.side))
+        self.read_string = np.array([r[0] for r in rows], np.int64)
+        self.read_first = np.array([r[1] for r in rows], np.int64)
+        self.read_weight = np.zeros((len(rows), max([len(r[2]) for r in rows], default=0)))
+        for w, r in zip(self.read_weight, rows):
+            w[:len(r[2])] = r[2]
+        self.read_owner = np.array(owner, np.int64)
+        self.read_law = np.array(law, dtype=float).reshape(-1, 5)
 
     def _bridge_lag(self, i, f):
         """Phase lag (rad) of the reflection of string i at the bridge."""
@@ -292,6 +334,8 @@ class StringSimulator:
         self.hammer_v, self.hammer_f = np.zeros(ns), np.zeros(ns)
         self.absorb, self.absorb_target = np.zeros(ns), np.zeros(ns)
         self.resting, self.rest_in = np.zeros(ns, np.int64), np.zeros(ns, np.int64)
+        self.place = np.zeros((len(p.read_string), 2))   # of the strings above the coils, m
+        self.emf = np.zeros((len(p.pickups), 0))         # V, voltages of the pickups
         self.sample = 0
 
     def _apply(self, event):
@@ -386,8 +430,9 @@ class StringSimulator:
                 bend[s] = p.bend_delay(s, self.cents[s])
         return speed, force, bend
 
-    def _run(self, body_out, bridge_out, controls):
+    def _run(self, body_out, bridge_out, controls, emf):
         p = self.p
+        read = np.zeros((len(p.read_string), 2, len(body_out)))
         string_kernel.render(
             len(body_out), p.fs, p.z0, p.dist, p.far_delay, p.ap_coef, p.ap_m, p.loss, p.loss_n,
             p.period, p.stretch,
@@ -401,7 +446,9 @@ class StringSimulator:
             self.tors_lp, self.bowed, *controls,
             self.hammer_strings, self.hammer, self.hammer_on, self.hammer_v, self.hammer_f,
             self.absorb, self.absorb_target, p.axes, p.first_fast, self.resting, self.rest_in,
-            self.counters, body_out, bridge_out)
+            p.read_string, p.read_first, p.read_weight,
+            self.counters, body_out, bridge_out, read)
+        electric.transduce(read, p.read_owner, p.read_law, self.place, p.fs, emf)
 
     def tension_ratio(self, i):
         """Current mean tension divided by the tension at rest."""
@@ -412,10 +459,12 @@ class StringSimulator:
         """Return (pressure at 1 m in Pa, normal bridge force in N).
 
         events: Pluck, Strike, Damp, BowStroke (one at a time per string) and PitchCurve (one per
-        string). Times count from the start of this call.
+        string). Times count from the start of this call. The voltages of the pickups are
+        left in `emf` [pickup, sample].
         """
         fs = self.p.fs
         body_out, bridge_out = np.zeros(frames), np.zeros(frames)
+        self.emf = np.zeros((len(self.p.pickups), frames))
         strokes = sorted((e for e in events if isinstance(e, BowStroke)), key=lambda e: e.time)
         for s in {b.string for b in strokes}:
             mine = [b for b in strokes if b.string == s]
@@ -433,7 +482,7 @@ class StringSimulator:
             if k < len(queue):
                 stop = min(stop, int(round(queue[k].time * fs)))
             self._run(body_out[i:stop], bridge_out[i:stop],
-                      self._controls(i, stop, strokes, curves))
+                      self._controls(i, stop, strokes, curves), self.emf[:, i:stop])
             i = stop
         self.sample += frames
         for s, c in curves.items():

@@ -217,10 +217,15 @@ def render(
     # state per string: 1 while it is not computed, its lines empty; samples before a damped
     # string is put to rest
     resting, rest_in,
+    # pickups, one row per coil and string: string, first sample read (from the contact point,
+    # positive towards the bridge) and weights of the samples
+    read_string, read_first, read_weight,
     # diagnostics: contact solves not converged, tension limiter hits, max steps
     counters,
     # outputs
     out_body, out_bridge,
+    # velocity seen by each row of the pickups, [row, axis, sample]
+    out_read,
 ):
     ns = z0.shape[0]
     ports_n = 2 * ns
@@ -565,4 +570,21 @@ def render(
                             n3[j] = 0.0
                             ap_state[j] = 0.0
                             loss_hist[j] = 0.0
+        # --- pickups: velocity of the strings, read only -----------------------
+        for r in range(read_string.shape[0]):
+            s = read_string[r]
+            for ax in range(axes):
+                j = 2 * s + ax
+                acc = 0.0
+                for m in range(read_weight.shape[1]):
+                    w = read_weight[r, m]
+                    if w == 0.0:
+                        continue
+                    o = read_first[r] + m
+                    if o >= 0:
+                        a = r1[j, wrap(slow_at - o, size)] + l1[j, wrap(slow_at - dist[s] + o, size)]
+                    else:
+                        a = n2[j, wrap(slow_at + o, size)] + n3[j, wrap(slow_at - nut_gap[s] - o, size)]
+                    acc += w * a
+                out_read[r, ax, i] = acc
         pos[0] = now_at + 1

@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "type": "string",
+  "id": "electric_e4",
+  "name": "Electric guitar plain E4",
+  "description": "",
+  "provenance": "Homogeneous steel E=205 GPa, rho=7850; typical 0.010 in gauge of a 10-46 set; loss factors assumed (order of magnitude), as the other steel strings",
+  "parameters": {
+    "material": "steel",
+    "length_m": 0.648,
+    "diameter_m": 0.000254,
+    "linear_density_kg_per_m": 0.000397765,
+    "bending_stiffness_n_m2": 4.1885e-05,
+    "f0_hz": 329.6275569128699,
+    "eta_friction": 0.0001,
+    "eta_bending": 0.0015,
+    "axial_stiffness_n": 10387.5
+  }
+}

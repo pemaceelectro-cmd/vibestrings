@@ -1,13 +1,16 @@
-"""Play a MIDI file on plucked strings: classical or folk guitar, or violin family pizzicato, dry.
+"""Play a MIDI file on plucked strings: classical or folk guitar, violin family pizzicato,
+or electric guitar and bass, dry.
 
 Usage: python python/tools/pluck_midi.py INPUT.mid OUTPUT.wav [--instrument cello]
            [--transpose SEMITONES] [--bars N] [--voices N ...] [--let-ring]
+           [--pickup POSITION] [--volume 0-1] [--tone 0-1]
            [--bridge-mass FACTOR] [--bridge-stiffness FACTOR] [--mute GRAMS]
 Output: 48 kHz / 32-bit float WAV. All the tracks played are voices of the same instrument.
 A note is stopped at the end written in the file, or when its string is plucked again;
 with --let-ring, only when its string is plucked again. Every note is a run of the whole
 instrument, so the free strings ring in sympathy; the runs are computed in parallel and
-added up.
+added up. Electric instruments (single-coils, humbuckers, split-bass, two-coil-bass, fretless-bass) give the
+raw signal of their pickups, without amplifier; it is computed at 96 kHz.
 """
 from __future__ import annotations
 
@@ -18,9 +21,13 @@ from dataclasses import dataclass, replace
 import numpy as np
 import soundfile as sf
 from midi_score import choose_strings, chosen_body, load, options
+from scipy.signal import resample_poly
 from render_samples import FINGER, GUITAR, NAIL, PICK, STR, Damp, Pluck
 
+from vibestrings.electric.circuit import Electronics
+from vibestrings.electric.instruments import ELECTRIC, ElectricInstrument
 from vibestrings.exciters.finger import PitchCurve
+from vibestrings.exciters.pluck import BASS_FINGER
 from vibestrings.instruments.simulator import PreparedStrings, StringSimulator
 from vibestrings.resonators.modal_body import (
     ModalBody,
@@ -28,11 +35,12 @@ from vibestrings.resonators.modal_body import (
     contrabass_like_body,
     folk_guitar_like_body,
     guitar_like_body,
+    solid_body,
     viola_like_body,
     violin_like_body,
 )
 
-FS = 48000
+FS, FS_ELECTRIC = 48000, 96000
 
 
 @dataclass(frozen=True)
@@ -50,11 +58,22 @@ class Plucked:
     span: int = 5            # semitones under the hand
     spread: float = 0.018    # s, between the notes of a chord, low strings first
     ring: float = 5.0        # s, longest note
+    electric: ElectricInstrument | None = None       # then `body` is not used
 
 
 def bowed_family(names, tuning, body, force, from_bridge, damping, span):
     return Plucked(tuple(STR[k] for k in names), tuning, body, force, from_bridge, (FINGER,) * 4,
                    1.22, damping, span=span)
+
+
+def electric(name, force, **kw):
+    e = ELECTRIC[name]
+    bass = e.neck == "bass"
+    hand = dict(from_bridge=0.17, profile=(BASS_FINGER,) * 4, span=3) if bass else dict(
+        from_bridge=0.12, profile=(PICK,) * 6, span=4)
+    # The pick or finger moves mostly along the plate.
+    return Plucked(tuple(STR[k] for k in e.strings), e.tuning, None, force, angle=0.9, damping=6.0,
+                   by="finger" if e.fretless else "fret", reach=12, ring=8.0, electric=e, **{**hand, **kw})
 
 
 INSTRUMENTS = {
@@ -74,10 +93,12 @@ INSTRUMENTS = {
                           cello_like_body(4), (2.2, 2.0, 1.8, 1.8), 0.17, 6.0, 4),
     "bass": bowed_family(("contrabass_e1", "contrabass_a1", "contrabass_d2", "contrabass_g2"),
                          (28, 33, 38, 43), contrabass_like_body(4), (4.5, 4.5, 4.2, 4.0), 0.30, 6.0, 2),
+    **{k: electric(k, (2.0, 2.0, 1.8, 1.6, 1.5, 1.4)) for k in ("single-coils", "humbuckers")},
+    **{k: electric(k, (5.0, 5.0, 4.5, 4.0)) for k in ("split-bass", "two-coil-bass", "fretless-bass")},
 }
 
 
-def by_ear(strings, body, axis, partials=5):
+def by_ear(strings, body, axis, partials=5, fs=FS):
     """Offsets (cents) that put the first partials in tune on average.
 
     `PreparedStrings` puts the fundamental in tune. Next to a resonance of the body, the bridge pulls
@@ -86,7 +107,7 @@ def by_ear(strings, body, axis, partials=5):
     offsets = []
     k = np.arange(1, partials + 1)
     for i, s in enumerate(strings):
-        y = body.admittance(k * s.f0, FS, 2 * i + axis, 2 * i + axis) * s.impedance
+        y = body.admittance(k * s.f0, fs, 2 * i + axis, 2 * i + axis) * s.impedance
         shift = 1200 / np.log(2) * np.angle((1 - y) / (1 + y)) / (2 * np.pi * k)
         offsets.append(shift[0] - np.mean(shift))
     return offsets
@@ -96,6 +117,7 @@ def render_note(job):
     """One pluck. job: (Plucked, string, fingers, force, damping time, pitch bends).
 
     fingers: per string, semitones above the open string held when the note starts.
+    Returns the pressure, or the voltages of the pickups of an electric instrument.
     """
     p, string, fingers, force, stop, bends = job
     strings = [s.stopped(s.f0 * 2 ** (x / 12), by=p.by) if x else s
@@ -103,9 +125,13 @@ def render_note(job):
     # The hand stays at its place when the string is shorter, but not past its middle.
     position = [min(p.from_bridge / s.length, 0.45) for s in strings]
     # In tune along the axis that is pulled the most.
-    axis = int(p.angle > 0.8)
-    offsets = by_ear(strings, p.body, axis) if p.by == "fret" else None
-    prepared = PreparedStrings(strings, FS, p.body, position, tuning_cents=offsets, tuning_axis=axis)
+    e = p.electric
+    axis = 0 if e else int(p.angle > 0.8)        # a pickup hears the motion towards it
+    fs = FS_ELECTRIC if e else FS
+    body = solid_body(e.neck, [s.length for s in strings]) if e else p.body
+    offsets = by_ear(strings, body, axis, fs=fs) if p.by == "fret" else None
+    prepared = PreparedStrings(strings, fs, body, position, tuning_cents=offsets, tuning_axis=axis,
+                               pickups=e.pickups if e else ())
     events = [Pluck(0.0, string, force, angle=p.angle, profile=p.profile[string])]
     ring = p.ring
     if stop < p.ring:
@@ -119,10 +145,13 @@ def render_note(job):
                 curve += [(t - 0.004, level), (t + 0.004, 100.0 * up)]
                 level = 100.0 * up
         events.append(PitchCurve(string, tuple(curve)))
-    pressure, _ = StringSimulator(prepared).render(int(ring * FS), events)
-    n = min(len(pressure), int(0.3 * FS))
-    pressure[-n:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, n)))
-    return pressure
+    simulator = StringSimulator(prepared)
+    sound, _ = simulator.render(int(ring * fs), events)
+    if e:
+        sound = simulator.emf.astype(np.float32)
+    n = min(sound.shape[-1], int(0.3 * fs))
+    sound[..., -n:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, n)))
+    return sound
 
 
 def plan(groups, seconds, p, let_ring=False):
@@ -151,8 +180,8 @@ def plan(groups, seconds, p, let_ring=False):
 
 
 def perform(path, instrument="guitar", transpose=0, bars=None, voices=None, let_ring=False,
-            body=None):
-    """(sound, notes)."""
+            body=None, controls=None):
+    """(sound, notes). controls: of the circuit of an electric instrument, see `Circuit`."""
     p = INSTRUMENTS[instrument]
     if body is not None:
         p = replace(p, body=body)
@@ -161,9 +190,13 @@ def perform(path, instrument="guitar", transpose=0, bars=None, voices=None, let_
     starts, jobs = plan(groups, seconds, p, let_ring)
     with ProcessPoolExecutor(os.cpu_count()) as pool:
         parts = list(pool.map(render_note, jobs, chunksize=4))
-    out = np.zeros(max(int(t * FS) + len(x) for t, x in zip(starts, parts)))
+    fs = FS_ELECTRIC if p.electric else FS
+    out = np.zeros((*parts[0].shape[:-1], max(int(t * fs) + x.shape[-1] for t, x in zip(starts, parts))))
     for t, x in zip(starts, parts):
-        out[int(t * FS):int(t * FS) + len(x)] += x
+        out[..., int(t * fs):int(t * fs) + x.shape[-1]] += x
+    if p.electric:        # one circuit for all the notes: it is linear
+        circuit = p.electric.circuit.turned(**(controls or {}))
+        out = resample_poly(Electronics(p.electric.pickups, circuit, fs).process(out), FS, fs)
     return out, [n for g in groups for n in g]
 
 
@@ -171,9 +204,20 @@ def main():
     parser = options(__doc__, INSTRUMENTS, "guitar")
     parser.add_argument("--let-ring", action="store_true",
                         help="a note rings until its string is plucked again")
+    parser.add_argument("--pickup", help="switch position of an electric instrument, such as neck")
+    parser.add_argument("--volume", type=float, help="of an electric instrument, 0 to 1")
+    parser.add_argument("--tone", type=float, help="of an electric instrument, 0 to 1")
     args = parser.parse_args()
+    controls = {k: v for k, v in (("volume", args.volume), ("tone", args.tone)) if v is not None}
+    e = INSTRUMENTS[args.instrument].electric
+    if (controls or args.pickup) and not e:
+        parser.error("this instrument has no pickup")
+    if args.pickup:
+        if args.pickup not in e.positions:
+            parser.error(f"--pickup is one of: {', '.join(e.positions)}")
+        controls["selected"] = e.positions[args.pickup]
     out, notes = perform(args.midi, args.instrument, args.transpose, args.bars, args.voices,
-                         args.let_ring, chosen_body(args))
+                         args.let_ring, chosen_body(args), controls)
     if not np.all(np.isfinite(out)):
         raise RuntimeError("non-finite output")
     sf.write(args.wav, 0.89 * out / np.max(np.abs(out)), FS, subtype="FLOAT")

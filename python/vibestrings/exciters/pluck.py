@@ -40,6 +40,9 @@ FINGER = PluckProfile("finger", 6.0e5, 2.0, 1.0, 0.6e-3, 0.13, 0.08)
 NAIL = PluckProfile("nail", 6.0e5, 1.5, 0.3, 0.35e-3, 0.13, 0.08)
 PICK = PluckProfile("pick", 2.5e6, 1.5, 0.1, 0.10e-3, 0.13, 0.10)
 
+# Fingertip of a bass player: a heavy string at the values of FINGER would leave in 6 ms, and sound dull.
+BASS_FINGER = PluckProfile("bass finger", 6.0e5, 2.0, 1.0, 0.35e-3, 0.30, 0.08)
+
 
 @dataclass(frozen=True)
 class Pluck:
