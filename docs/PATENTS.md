@@ -338,6 +338,17 @@ Use this table during technical design and code review.
   - US5466884A (waveguide struck by a felt hammer) is listed as expired in section 4.
   - VS-P01 and VS-P02 remain open: a piano is what they aim at. VS-P02's dependent claims name hammers, dampers and soft pedals.
 
+### 6.4 Two rates and strings at rest (2026-12-26)
+
+- **Origin:** own derivation. A velocity held over two steps, and the mean of the two forces, are adjoint operations, so the
+  power is the same on both sides. Not computing a part of the model that is still is ordinary programming.
+- **Searched** (web, three queries: strings at different sampling rates on one bridge; skipping damped strings; sampling rate by pitch
+  in delay loops): US9293126B2 (soundboard and hammer strings; its text names no rate per string), US5777255, US5241129, US5519167, USRE41757 and
+  US5981860 came up. Only the claims of the first were consulted, through a summary, and no legal status was checked. No claim on these two techniques was seen.
+- **Fixed choices, on purpose:** the rate of a string is set by its key before the sound starts. Nothing switches the sample rate while playing (see
+  "Adaptive quality" in section 9.8).
+- This does not change VS-P06, which remains open. A screening, not an exhaustive search.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

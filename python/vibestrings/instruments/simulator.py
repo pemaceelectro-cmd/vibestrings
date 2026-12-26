@@ -14,6 +14,9 @@ from ..exciters.pluck import F_REF, Damp, Pluck
 from ..resonators.modal_body import AIR_DENSITY, rigid_body
 
 
+REST_DROP = 80.0      # dB, fall of a damped string before it is no longer computed
+
+
 class PreparedStrings:
     """Rate-specific coefficients. Not modified while rendering.
 
@@ -21,19 +24,28 @@ class PreparedStrings:
     length from the bridge. tuning_axis: vibration axis in tune once the string is
     coupled to the body, 0 normal to the plate, 1 along the bow. matrix: solve the
     bridge with matrix products, faster above a dozen strings; the result is the same.
+    fast: number of strings, the last ones, computed at 2 fs on a body at fs. For high
+    strings, whose loops are too short at fs. planar: leave out the vibration along the
+    plate, for a body that does not feel it. Counts and delays of a string are at its rate.
     """
 
     BEND_STEP = 5.0      # cents, grid of the pitch curve table
 
     def __init__(self, strings, fs, body=None, pluck_position=0.2,
                  loss_half_order=None, tuning_cents=None,
-                 tension_variation=True, tuning_axis=0, bow=None, matrix=None):
+                 tension_variation=True, tuning_axis=0, bow=None, matrix=None, fast=0,
+                 planar=False):
         self.strings = list(strings)
         self.fs = float(fs)
         self.tuning_axis = tuning_axis
         self.bow = bow if bow is not None else Bow()
         self.body = body if body is not None else rigid_body(len(self.strings))
         ns = len(self.strings)
+        if planar and np.any(self.body.ports[:, 1::2]):
+            raise ValueError("this body moves along the plate too")
+        self.axes = 1 if planar else 2
+        self.first_fast = ns - fast
+        self.rate = np.where(np.arange(ns) < self.first_fast, self.fs, 2 * self.fs)
         self.z0 = np.array([s.impedance for s in self.strings])
         self.dist = np.zeros(ns, np.int64)
         self.far_delay = np.zeros(ns)     # samples, fractional, at rest
@@ -52,7 +64,7 @@ class PreparedStrings:
         position = np.broadcast_to(pluck_position, (ns,))
         cents = np.zeros(ns) if tuning_cents is None else np.asarray(tuning_cents)
         for i, s in enumerate(self.strings):
-            half = loss_half_order or self._loss_half_order(s.f0)
+            half = loss_half_order or self._loss_half_order(s.f0, self.rate[i])
             allpass, taps = self._prepare_string(i, s, position[i], half, cents[i])
             sections.append(allpass)
             loss_taps.append(taps)
@@ -76,31 +88,35 @@ class PreparedStrings:
         z = np.repeat(self.z0, 2)
         self.solve = np.linalg.inv(np.eye(2 * ns) + g * z)
         self.drive = 2.0 * self.solve @ (g * z)
-        # Many strings: the same solution with matrix products, on the ports that can move.
+        # Many strings: the same solution with matrix products, on the places that can move.
         if matrix is None:
             matrix = ns > 12
         ports = self.body.ports
         self.moving = np.flatnonzero(np.any(ports != 0.0, axis=0)) if matrix else np.zeros(0, np.int64)
-        self.move_ports = np.ascontiguousarray(ports[:, self.moving])
-        self.move_ports_t = np.ascontiguousarray(self.move_ports.T)
-        self.move_solve = np.ascontiguousarray(self.solve[np.ix_(self.moving, self.moving)])
+        columns, self.place = np.unique(ports[:, self.moving], axis=1, return_inverse=True)
+        self.place = self.place.reshape(-1).astype(np.int64)
+        moving_z = z[self.moving]
+        self.place_z = np.bincount(self.place, moving_z, columns.shape[1])
+        self.place_share = moving_z / self.place_z[self.place]
+        self.move_ports = np.ascontiguousarray(columns)
+        self.move_ports_t = np.ascontiguousarray(columns.T)
+        g = (columns * self.cf[:, None]).T @ columns
+        self.move_solve = np.linalg.inv(np.eye(len(self.place_z)) + g * self.place_z)
 
-    def _loss_half_order(self, f0):
+    def _loss_half_order(self, f0, fs):
         """Long loops need, and have room for, a finer loss filter."""
-        period = self.fs / f0
+        period = fs / f0
         return 8 if period < 300 else 12 if period < 1000 else 16
 
     def _prepare_string(self, i, s, position, half, cents):
-        fs = self.fs
+        fs = self.rate[i]
         f_target = s.f0 * 2 ** (cents / 1200)
         w0 = 2 * np.pi * f_target / fs
         minimum = half + fractional_delay.D_MIN + 1 + 6
         sections, errors = dispersion.design(s, fs, minimum)
         worst = np.max(np.abs(errors))
-        port = 2 * i + self.tuning_axis
         # Loop phase lag at the fundamental must be exactly 2 pi.
-        y = self.body.admittance([f_target], fs, port, port)[0] * self.z0[i]
-        bridge_lag = -np.angle((1 - y) / (1 + y))
+        bridge_lag = self._bridge_lag(i, np.array([f_target]))[0]
         need = (2 * np.pi - dispersion.phase_lag(sections, w0) - bridge_lag) / w0 - half
         whole = int(np.floor(need - fractional_delay.D_MIN))
         if whole < 4:
@@ -118,7 +134,7 @@ class PreparedStrings:
         self.dist[i] = min(max(dist, 1), (whole - 1) // 2)
         self.far_delay[i] = whole - 2 * self.dist[i] + d
         # Groups of hairs on each side of the contact point, where the line leaves room.
-        reach = int(np.ceil(self._half_width(s, self.bow.width)))
+        reach = int(np.ceil(self._half_width(i, self.bow.width)))
         self.nut_gap[i] = max(0, min(reach, int(self.far_delay[i] - 8) // 2))
         self.bridge_gap[i] = min(reach, self.dist[i] - 1)
         self.far_delay[i] -= self.nut_gap[i]
@@ -146,6 +162,12 @@ class PreparedStrings:
                 f"loss {self.loss_fit_error[i]:.0%}); outside the validated range")
         return sections, taps
 
+    def _bridge_lag(self, i, f):
+        """Phase lag (rad) of the reflection of string i at the bridge."""
+        port = 2 * i + self.tuning_axis
+        y = self.body.admittance(f, self.fs, port, port) * self.z0[i]
+        return -np.angle(reflection(y, f, self.rate[i] if i >= self.first_fast else None))
+
     def _prepare_torsion(self, i, s):
         """Impedance, bridge delay, speed ratio, nut gain and pole, filter delay.
 
@@ -154,11 +176,11 @@ class PreparedStrings:
         """
         ratio = s.torsion_speed_ratio
         f1 = s.f0 * ratio
-        high = min(5, int(0.4 * self.fs / f1))
+        high = min(5, int(0.4 * self.rate[i] / f1))
         pole = 0.0
 
         def level(a, n):
-            return 1.0 / abs(1.0 - a * np.exp(-2j * np.pi * n * f1 / self.fs))
+            return 1.0 / abs(1.0 - a * np.exp(-2j * np.pi * n * f1 / self.rate[i]))
 
         if high >= 2:
             drop = np.exp(-np.pi * (high - 1) / s.torsion_q)
@@ -173,11 +195,9 @@ class PreparedStrings:
         if self._bend[i] is None:
             s, step = self.strings[i], self.BEND_STEP
             grid = np.arange(-200.0, 1500.0 + step, step)
-            w0 = 2 * np.pi * s.f0 / self.fs
+            w0 = 2 * np.pi * s.f0 / self.rate[i]
             w = w0 * 2 ** (grid / 1200)
-            port = 2 * i + self.tuning_axis
-            y = self.body.admittance(w * self.fs / (2 * np.pi), self.fs, port, port) * self.z0[i]
-            lag = -np.angle((1 - y) / (1 + y))
+            lag = self._bridge_lag(i, w * self.rate[i] / (2 * np.pi))
             lag = lag + dispersion.phase_lag(self.ap_coef[i, :self.ap_m[i]], w)
             fixed = (self.loss_n[i] - 1) / 2 + 2 * self.dist[i]
             delay = (2 * np.pi - lag) / w - fixed
@@ -192,9 +212,10 @@ class PreparedStrings:
                              "raise fs or prepare a higher note")
         return out
 
-    def _half_width(self, s, width):
-        """Half the width of the hair, in samples of wave travel on string s."""
-        return 0.5 * width * self.fs / np.sqrt(s.tension / s.linear_density)
+    def _half_width(self, i, width):
+        """Half the width of the hair, in samples of wave travel on string i."""
+        s = self.strings[i]
+        return 0.5 * width * self.rate[i] / np.sqrt(s.tension / s.linear_density)
 
     def hair_share(self, i, width):
         """Share of the bow force on each group of hairs of string i, even pressure.
@@ -202,7 +223,7 @@ class PreparedStrings:
         Hair that would lie beyond the bridge or too near the nut is left out, and the
         others carry the whole force.
         """
-        half = self._half_width(self.strings[i], width)
+        half = self._half_width(i, width)
         size = max(int(self.nut_gap.max()), int(self.bridge_gap.max()))
         x = np.arange(-size, size + 1)
         if half <= 0.0:
@@ -218,11 +239,22 @@ class PreparedStrings:
 
     def loop_response(self, i, f):
         """Rigid-bridge loop gain of string i (complex), for verification."""
-        w = 2 * np.pi * np.atleast_1d(np.asarray(f, float)) / self.fs
+        w = 2 * np.pi * np.atleast_1d(np.asarray(f, float)) / self.rate[i]
         h = fractional_delay.response(self.loss[i], w)
         h = h * fractional_delay.response(self.frac[i], w)
         lag = dispersion.phase_lag(self.ap_coef[i, :self.ap_m[i]], w)
         return h * np.exp(-1j * (lag + w * (2 * self.dist[i] + self._whole_far(i))))
+
+
+def reflection(y, f, rate=None):
+    """Reflection at a bridge of admittance y (relative to the string) at frequencies f.
+
+    rate: that of a string computed at twice the rate of the body, else None. The mean of
+    two samples, then the velocity held for two, each give a factor cos(pi f / rate).
+    """
+    if rate is None:
+        return (1 - y) / (1 + y)
+    return 1 - 2 * np.cos(np.pi * np.asarray(f) / rate) ** 2 * y / (1 + y)
 
 
 class StringSimulator:
@@ -259,9 +291,12 @@ class StringSimulator:
         self.hammer_on = np.zeros(ns, np.int64)
         self.hammer_v, self.hammer_f = np.zeros(ns), np.zeros(ns)
         self.absorb, self.absorb_target = np.zeros(ns), np.zeros(ns)
+        self.resting, self.rest_in = np.zeros(ns, np.int64), np.zeros(ns, np.int64)
         self.sample = 0
 
     def _apply(self, event):
+        if self.p.axes == 1 and getattr(event, "angle", 0.0) != 0.0:
+            raise ValueError("these strings only move across the plate; use angle 0")
         if isinstance(event, Strike):
             self._strike(event)
             return
@@ -269,8 +304,13 @@ class StringSimulator:
         if isinstance(event, Damp):
             self.damper_target[s] = event.resistance
             self.absorb_target[s] = event.absorption
+            if event.absorption > 0.0:
+                self._rest_later(s)
+            else:
+                self.resting[s] = self.rest_in[s] = 0
             return
         self.absorb_target[s] = 0.0
+        self.resting[s] = self.rest_in[s] = 0
         if self._struck(s):
             raise ValueError("a string cannot be plucked or bowed while a hammer touches it")
         if isinstance(event, BowStroke):
@@ -287,15 +327,31 @@ class StringSimulator:
         release = c.release_time(event.force, self.p.z0[s])
         self.gesture[s] = (np.cos(event.angle), np.sin(event.angle), c.speed * event.force / F_REF,
                            c.stiffness, c.exponent, c.damping, event.force,
-                           max(1.0, release * self.p.fs))
+                           max(1.0, release * self.p.rate[s]))
         self.ext[s] = self.u_old[s] = 0.0
         self.stage[s] = string_kernel.PULLING
+
+    def _rest_later(self, s):
+        """Stop computing string s once its damper has taken REST_DROP dB, or now if it is still.
+
+        A damped string at rest still loads the bridge, as an endless string would, but no
+        longer answers to the others.
+        """
+        if self.resting[s]:
+            return
+        p = self.p
+        still = not (self.r1[2 * s:2 * s + 2].any() or self.n2[2 * s:2 * s + 2].any())
+        trips = REST_DROP / 20 * np.log(10) / -np.log1p(-min(self.absorb_target[s], 0.999))
+        closing = 0.02 * p.rate[s]                # the damper lands with a 4 ms time constant
+        self.rest_in[s] = 1 if still else int(closing + trips * p.period[s])
 
     def _struck(self, s):
         return any(self.hammer_on[g] and s in self.hammer_strings[g] for g in range(len(self.hammer)))
 
     def _strike(self, event):
         """The hammer arrives on its strings. The row of the hammer is that of its first string."""
+        if min(event.strings) < self.p.first_fast <= max(event.strings):
+            raise ValueError("strings struck together must have the same rate")
         for g in range(len(self.hammer)):     # struck again before the hammer has left
             if self.hammer_on[g] and set(event.strings) & set(self.hammer_strings[g]):
                 self.hammer_on[g] = 0
@@ -307,6 +363,7 @@ class StringSimulator:
         for s in event.strings:
             self.stage[s] = string_kernel.IDLE
             self.damper_target[s] = self.absorb_target[s] = 0.0
+            self.resting[s] = self.rest_in[s] = 0
             self.gesture[s, :2] = np.cos(event.angle), np.sin(event.angle)
             self.ext[s] = self.u_old[s] = 0.0
 
@@ -335,7 +392,7 @@ class StringSimulator:
             len(body_out), p.fs, p.z0, p.dist, p.far_delay, p.ap_coef, p.ap_m, p.loss, p.loss_n,
             p.period, p.stretch,
             p.cv, p.cq, p.cf, p.body.ports, p.body.radiation, p.body.velocity_radiation,
-            p.solve, p.drive, p.moving, p.move_ports, p.move_ports_t, p.move_solve,
+            p.solve, p.drive, p.moving, p.place, p.place_share, p.place_z, p.move_ports, p.move_ports_t, p.move_solve,
             self.pos, self.r1, self.l1, self.n2, self.ap_state, self.loss_hist,
             self.square, self.square_sum, self.smooth, self.q, self.v, self.f_old, self.stage, self.ext,
             self.u_old, self.fade, self.damper, self.damper_target, self.gesture,
@@ -343,7 +400,7 @@ class StringSimulator:
             p.heat, self.bow_dir, self.n3, self.temperature, self.hair_x, self.travel, self.tors_b, self.tors_n,
             self.tors_lp, self.bowed, *controls,
             self.hammer_strings, self.hammer, self.hammer_on, self.hammer_v, self.hammer_f,
-            self.absorb, self.absorb_target,
+            self.absorb, self.absorb_target, p.axes, p.first_fast, self.resting, self.rest_in,
             self.counters, body_out, bridge_out)
 
     def tension_ratio(self, i):

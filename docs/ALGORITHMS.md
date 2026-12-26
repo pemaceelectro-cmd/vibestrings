@@ -206,12 +206,25 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
   and half of the recorded one on A7.
 - **Dampers** take a share of the wave at each round trip (60 dB in 0.5 s in the bass to 0.12 s at F6, assumed), equal for all
   partials. No damper above F6. Sustain, sostenuto and una corda pedals; the last one strikes two strings of three.
-- **One run.** A piece is one run of the whole instrument at 96 kHz, so a key can be struck again while its strings move, and
-  free strings ring with the pedal. Keys that are not struck have one string each. Cost: about 2.6 s per second of sound with
-  90 strings, 5 with 150, one core. This is far from real time.
+- **One run.** A piece is one run of the whole instrument, so a key can be struck again while its strings move, and
+  free strings ring with the pedal. Keys that are not struck have one string each.
+- **Two rates.** The soundboard, the hammers and the keys below 65 (C#6) run at 48 kHz, the strings above at 96 kHz (`fast=`), as their
+  loops are too short at 48. They feel the bridge velocity held for two steps, and the soundboard feels the mean of the two
+  forces. The work given on one side is the work received on the other, so the coupling creates no energy; the factor
+  `cos^2(pi f / 96000)` on the bridge admittance (-0.5 dB at 10 kHz one way) is taken into account in the tuning.
+- **Strings at rest.** A string is no longer computed once its damper has taken 80 dB, or if it is damped and has not
+  moved. It still loads the bridge like an endless string, but no longer answers to the others. It starts again, from rest,
+  when it is struck or its damper is lifted. While the sustain pedal is down no string rests.
+- **One axis.** The soundboard has no motion along its plane, so the horizontal vibration of the strings, never heard, is left out (`planar=`).
+- **Shared bridge points.** The strings of a key meet the soundboard at the same point, solved once.
+- **Cost**, first 6 s of the Bach prelude, 122 strings, one core: 1.4 s per second of sound with the pedal, 0.65 without
+  (3.9 before these five changes), plus about 13 s to prepare the instrument.
+  Against the engine at 96 kHz throughout, on 13 single notes: partials within 0.1 cent except the fifth of keys 60 and 64
+  (0.9), level within 0.12 dB except key 60 (+1.0 dB, as its strike point falls on another whole sample).
+  On the prelude: octave bands from 40 Hz to 10 kHz within 0.9 dB with the pedal and 1.5 dB without.
 - **Not modelled:** longitudinal waves and their phantom partials, the duplex scale, the noise of the keys and of the action, hammer width and shank, damper
   noise, half pedal, horizontal motion of the bridge, windings stopped short of the ends. At 96 kHz, the second
-  partial of C8 is 46 cents off and the preparation warns about it. At 48 kHz the highest keys cannot be prepared.
+  partial of C8 is 46 cents off and the preparation warns about it.
 
 ## Bridge and body
 
@@ -452,7 +465,7 @@ These checks compare the reverb with its own room model, not with recordings of 
 
 ## Measured results
 
-781 tests pass. Linux container, 4 cores.
+787 tests pass. Linux container, 4 cores.
 
 | Check | Result |
 |---|---|

@@ -6,7 +6,7 @@
 | Body modes | Plate formula and hand-entered modes; no impulse response import | Proposed, follows PATENTS.md 9.6 |
 | Body radiation | Violin, viola, cello and double bass: levels set on the band balance of recorded notes (TinySOL, CC BY 4.0). For the viola and double bass, the frequencies and damping of the first six modes are also fitted to the levels of these notes. No impulse response is measured or used; to be read with VS-P05 all the same | Tested, listening pending |
 | Fractional delay | Lagrange order 5 | Tested |
-| Oversampling | None inside the engine; bowed and struck sounds are computed at 96 kHz, then converted | Tested |
+| Oversampling | None inside the engine; bowed sounds are computed at 96 kHz, then converted. Piano: see below | Tested |
 | Dispersion | Up to 24 allpass sections with separate poles, under 1 cent | Tested |
 | Stopped notes | Fret or finger placed in tune by default; `offset` moves it | Tested |
 | Tension variation | Smoothed mean over one period, on by default, `tension_variation=False` to disable | Tested |
@@ -19,6 +19,7 @@
 | Hammer | Free mass, power-law felt with damping, solved with one to three strings at the same sample | Tested |
 | Piano | Strings and hammers interpolated from five published keys of a Steinway D; decay and balance set on recorded notes of a Yamaha C5 (CC BY 3.0) | Tested, listening pending |
 | Piano dampers | Loss at each round trip, the same for all partials, instead of a resistance at one point, which would leave some partials ringing | Tested |
+| Speed of the piano | Strings below C#6 and the soundboard at 48 kHz, the others at 96 kHz; damped strings not computed once still; one vibration axis | Tested, listening pending |
 | License | GPL-3.0, "only" or "or later". `acoustics/` and `dsp/band_filter.py` derive from VibeReverb, which is under GPL v3 | Open |
 
 ## Patent review status

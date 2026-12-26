@@ -2,7 +2,7 @@
 
 Usage: python python/tools/piano_midi.py INPUT.mid OUTPUT.wav [--transpose SEMITONES]
            [--seconds N] [--una-corda] [--only-played]
-Output: 48 kHz / 32-bit float WAV, computed at 96 kHz. All the tracks are played on one piano,
+Output: 48 kHz / 32-bit float WAV. Keys from C#6 on are computed at 96 kHz, the rest at 48. All the tracks are played on one piano,
 except the percussion channel. The whole piece is one run of one instrument: strings keep
 their motion between notes and ring through the soundboard. The three pedals are read from
 the file (controllers 64, 66, 67). Strings that are not played are left out when the
@@ -29,7 +29,8 @@ from vibestrings.instruments.simulator import PreparedStrings, StringSimulator
 from vibestrings.model.piano import KEYS, make_key
 from vibestrings.resonators.modal_body import piano_like_body
 
-FS, FS_OUT = 96000, 48000
+FS, FS_OUT = 48000, 48000
+FIRST_FAST = 65          # keys from here on are computed at 2 FS, their strings are short
 SUSTAIN, SOSTENUTO, UNA_CORDA = 64, 66, 67
 
 
@@ -61,8 +62,10 @@ class Piano:
             numbers += [n] * len(strings)
             position += [key.strike] * len(strings)
         body = piano_like_body(numbers)
-        offsets = unison_offsets(self.strings, self.groups.values(), body, fs)
-        self.prepared = PreparedStrings(self.strings, fs, body, position, tuning_cents=offsets)
+        first_fast = sum(n < FIRST_FAST for n in numbers)
+        offsets = unison_offsets(self.strings, self.groups.values(), body, fs, first_fast=first_fast)
+        self.prepared = PreparedStrings(self.strings, fs, body, position, tuning_cents=offsets,
+                                        fast=len(numbers) - first_fast, planar=True)
 
     def damper(self, time, key, down):
         """Events that lay the damper of a key on its strings, or lift it."""
@@ -104,7 +107,7 @@ class Piano:
                 if down[UNA_CORDA] and len(group) == 3:       # the hammer misses one string
                     out += self.damper(time, what.key, False)
                     group = group[:2]
-                out.append(Strike(time, group, what.speed, self.keys[what.key].hammer, angle=0.1))
+                out.append(Strike(time, group, what.speed, self.keys[what.key].hammer))
         return out
 
     def render(self, presses, pedals=(), seconds=None):
@@ -117,8 +120,8 @@ class Piano:
 
 
 def finish(sound, fade=0.5):
-    """96 to 48 kHz, faded at the end."""
-    out = resample_poly(sound, FS_OUT, FS)
+    """Sound at FS_OUT, faded at the end."""
+    out = resample_poly(sound, FS_OUT, FS) if FS != FS_OUT else sound.copy()
     n = min(len(out), int(fade * FS_OUT))
     out[-n:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, n)))
     return out

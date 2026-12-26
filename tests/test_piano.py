@@ -211,6 +211,88 @@ def test_a_silent_string_answers_through_the_soundboard():
     assert size[False] > 30 * size[True] and size[False] > 0
 
 
+# --- two rates, strings at rest ---------------------------------------------------
+
+def two_rates(number, fs=48000, fast=True, **kw):
+    key = piano.make_key(number)
+    count = len(key.strings)
+    body = piano_like_body([number] * count)
+    offsets = unison_offsets(key.strings, [range(count)], body, fs, first_fast=0 if fast else None)
+    return key, PreparedStrings(key.strings, fs, body, key.strike, tuning_cents=offsets,
+                                fast=count if fast else 0, **kw)
+
+
+def test_strings_at_twice_the_rate_of_the_body():
+    """Same note as with everything at the high rate: level and first partials."""
+    out = []
+    for fs, fast in ((48000, True), (96000, False)):
+        key, prepared = two_rates(69, fs, fast)
+        x, _ = StringSimulator(prepared).render(fs, [Strike(0.0, (0, 1, 2), 1.5, key.hammer)])
+        pitch = [partial_frequency(x[fs // 50:], fs, f, 25) for f in key.strings[1].partial_frequency(np.arange(1, 5))]
+        out.append((10 * np.log10(np.mean(x**2)), np.array(pitch)))
+    assert abs(out[0][0] - out[1][0]) < 0.5
+    assert np.max(np.abs(cents(out[0][1], out[1][1]))) < 0.1
+
+
+@pytest.mark.parametrize("matrix", [False, True])
+def test_two_rates_do_not_create_energy(matrix):
+    """Work given by the strings, summed over their two steps, is the work done on the body."""
+    key, prepared = two_rates(76, matrix=matrix, tension_variation=False)
+    sim = StringSimulator(prepared)
+    sim.render(480, [Strike(0.0, (0, 1, 2), 3.0, key.hammer)])
+    size, given, received = sim.r1.shape[1], 0.0, 0.0
+    for _ in range(400):
+        _, force = sim.render(1)
+        for s in range(3):
+            total, v = 0.0, []
+            for p in (2 * sim.pos[0] - 2, 2 * sim.pos[0] - 1):
+                a, b = sim.r1[2 * s, (p - prepared.dist[s]) % size], sim.l1[2 * s, p % size]
+                given += 0.5 * prepared.z0[s] * (a * a - b * b)
+                total += prepared.z0[s] * (a - b)
+                v.append(a + b)
+            assert v[0] == pytest.approx(v[1], abs=1e-12)         # one bridge velocity for both
+            received += 0.5 * total * v[0]
+    assert given == pytest.approx(received, rel=1e-9) and given > 0
+    x, _ = sim.render(48000 * 4)
+    assert np.max(np.abs(x[-4800:])) < 0.05 * np.max(np.abs(x[:4800])) and sim.counters[0] == 0
+
+
+def test_two_rates_and_rest_do_not_depend_on_block_size():
+    low, high = piano.make_key(40), piano.make_key(76)
+    prepared = PreparedStrings(low.strings + high.strings, 48000, piano_like_body([40] * 3 + [76] * 3), low.strike,
+                               fast=3, planar=True)
+    events = ([Strike(0.0, (0, 1, 2), 2.0, low.hammer), Strike(0.01, (3, 4, 5), 2.0, high.hammer)]
+              + [Damp(0.05, s, 0.0, 0.3) for s in range(6)])
+    a, b = (StringSimulator(prepared).render(12000, events, block=n)[0] for n in (512, 37))
+    assert np.array_equal(a, b)
+
+
+def test_a_damped_string_rests_then_plays_again():
+    key, prepared = two_rates(40, fast=False, planar=True)
+    all_ = (0, 1, 2)
+    damp = [Damp(0.1, s, 0.0, 0.1) for s in all_]
+    sim = StringSimulator(prepared)
+    x, _ = sim.render(48000, [Strike(0.0, all_, 2.0, key.hammer)] + damp)
+    assert np.all(sim.resting == 1) and not sim.r1.any()
+    # Compared with strings that are always computed: only what is 60 dB lower may change.
+    sim_all = StringSimulator(prepared)
+    sim_all._rest_later = lambda s: None
+    y, _ = sim_all.render(48000, [Strike(0.0, all_, 2.0, key.hammer)] + damp)
+    assert np.max(np.abs(x - y)) < 1e-3 * np.max(np.abs(y))
+    again, always = (s.render(24000, [Strike(0.0, all_, 2.0, key.hammer)])[0] for s in (sim, sim_all))
+    assert np.all(sim.resting == 0)
+    assert np.max(np.abs(again - always)) < 1e-3 * np.max(np.abs(always))
+
+
+def test_bad_calls_with_two_rates_and_one_axis():
+    low, high = piano.make_key(40), piano.make_key(76)
+    prepared = PreparedStrings(low.strings + high.strings, 48000, piano_like_body([40] * 3 + [76] * 3), low.strike,
+                               fast=3, planar=True)
+    for event in (Strike(0.0, (2, 3), 1.0, low.hammer), Strike(0.0, (0,), 1.0, low.hammer, 0.1)):
+        with pytest.raises(ValueError):
+            StringSimulator(prepared).render(10, [event])
+
+
 # --- the instrument ---------------------------------------------------------------
 
 @pytest.fixture(scope="module")
@@ -220,7 +302,7 @@ def three_keys():
 
 def tail(three_keys, pedals, end=0.4):
     x = three_keys.render([piano_midi.Press(0.05, end, 40, 2.0)], pedals, 1.5)
-    return np.sqrt(np.mean(x[int(1.2 * FS):] ** 2)) / np.max(np.abs(x))
+    return np.sqrt(np.mean(x[int(1.2 * three_keys.fs):] ** 2)) / np.max(np.abs(x))
 
 
 def test_dampers_and_pedals(three_keys):
