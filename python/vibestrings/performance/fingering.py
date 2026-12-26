@@ -11,6 +11,7 @@ from __future__ import annotations
 import itertools
 from dataclasses import dataclass, field
 
+THUMB = 5                 # number given to the thumb on the string; 0 is the open string
 BEAM = 60                 # fingerings kept at each step of the search
 
 
@@ -20,11 +21,27 @@ class Hand:
     fingers: tuple
     barre: bool = False      # the first finger can lie across all the strings
     share: float = 0.5       # cost of one of the others on two neighbouring strings
+    thumb: tuple = ()        # thumb position: stops of the thumb, then of fingers 1, 2 and 3
+    thumb_from: int = 9      # hand position where it starts; the usual hand goes up to there
+
+    def ways(self, stop, position):
+        """(cost, finger) for a stop, with the hand at a position."""
+        sets = []
+        if not self.thumb or position <= self.thumb_from:
+            sets.append([(f + 1, 0.2 * (f == 3), reached) for f, reached in enumerate(self.fingers)])
+        if self.thumb and position >= self.thumb_from:
+            sets.append([(f or THUMB, 0.3 * (f == 0), reached) for f, reached in enumerate(self.thumb)])
+        return tuple((0.5 * k + extra, f) for fingers in sets for f, extra, reached in fingers
+                     for k, d in enumerate(reached) if position + d == stop)
+
+    def offsets(self):
+        return sorted({d for f in (*self.fingers, *self.thumb) for d in f})
 
 
 VIOLIN = Hand(((0, -1), (2, 1), (4, 3, 2), (5, 6, 4, 7)))
-CELLO = Hand(((0, -1), (1,), (2,), (3,)))
-BASS = Hand(((0,), (1,), (), (2,)))             # the third finger helps the fourth
+HIGH = ((0,), (2, 1), (4, 3), (5, 6))           # an octave from the thumb to the third finger on the next string
+CELLO = Hand(((0, -1), (1,), (2,), (3,)), thumb=HIGH)
+BASS = Hand(((0,), (1,), (), (2,)), thumb=HIGH, thumb_from=10)    # the third finger helps the fourth
 GUITAR = Hand(((0,), (1, 2), (2, 1, 3), (3, 2, 4)), barre=True, share=1.5)
 
 
@@ -36,7 +53,7 @@ class Request:
     pitch: float             # MIDI note
     voice: int = 0
     string: int | None = None
-    finger: int | None = None        # 0 is the open string
+    finger: int | None = None        # 0 is the open string, 5 the thumb
     position: int | None = None
     # Result:
     refused: bool = field(default=False, compare=False)
@@ -63,8 +80,7 @@ def _grips(hand, stops, strings, position):
         if x == 0:
             options.append(((0.0, 0),))
             continue
-        ways = tuple((0.5 * k + 0.2 * (f == 3), f + 1) for f, reached in enumerate(hand.fingers)
-                     for k, d in enumerate(reached) if position + d == x)
+        ways = hand.ways(x, position)
         if not ways:
             return []
         options.append(ways)
@@ -81,7 +97,7 @@ def _grips(hand, stops, strings, position):
             held[f] = x, s
         else:
             # Fingers are in the order of the stops: the hand does not cross itself.
-            used = sorted((x, f) for (_, f), x in zip(way, stops) if f)
+            used = sorted((x, f % THUMB) for (_, f), x in zip(way, stops) if f)      # the thumb is the lowest
             if all(a[1] <= b[1] for a, b in zip(used, used[1:])):
                 out.append((cost + sum(0.5 if hand.barre and f == 1 else hand.share for f in bars), tuple(f for _, f in way)))
     return sorted(out)[:3]
@@ -90,7 +106,7 @@ def _grips(hand, stops, strings, position):
 def _ways(chord, neck):
     """(cost, strings, stops, position, fingers) for notes sorted by pitch, all on different strings."""
     out, top = [], len(neck.tuning) - 1
-    reached = sorted({d for f in neck.hand.fingers for d in f})
+    reached = neck.hand.offsets()
     for strings in itertools.combinations(range(top + 1), len(chord)):
         stops = [n.pitch - neck.tuning[s] for n, s in zip(chord, strings)]
         if min(stops) < 0 or any(x > (neck.top_reach if s == top else neck.reach) for x, s in zip(stops, strings)):

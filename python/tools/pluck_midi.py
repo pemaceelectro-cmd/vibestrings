@@ -59,7 +59,8 @@ class Plucked:
     damping: float           # N s/m, hand that stops a string
     by: str = "finger"       # what stops the string: "fret" or "finger"
     hand: Hand = fingering.VIOLIN
-    reach: int = 9           # semitones above the open string, 12 on the highest one
+    reach: int = 12          # semitones above the open string
+    top_reach: int = 19      # the same on the highest string
     spread: float = 0.018    # s, between the notes of a chord, low strings first
     ring: float = 5.0        # s, longest note
     electric: ElectricInstrument | None = None       # then `body` is not used
@@ -79,7 +80,8 @@ def electric(name, force, **kw):
         from_bridge=0.12, profile=(PICK,) * 6, hand=fingering.GUITAR)
     # The pick or finger moves mostly along the plate.
     return Plucked(tuple(STR[k] for k in e.strings), e.tuning, None, force, angle=0.9, damping=6.0,
-                   by="finger" if e.fretless else "fret", reach=12, ring=8.0, electric=e, **{**hand, **kw})
+                   by="finger" if e.fretless else "fret", reach=20 if bass else 21,
+                   top_reach=20 if bass else 21, ring=8.0, electric=e, **{**hand, **kw})
 
 
 DRIVE = 0.006                # N, largest force of the sustainer per newton of the pick, assumed
@@ -95,12 +97,12 @@ def swell(force, seconds):
 INSTRUMENTS = {
     "guitar": Plucked(tuple(GUITAR), (40, 45, 50, 55, 59, 64), guitar_like_body(6),
                       (3.0, 2.8, 2.6, 2.2, 2.2, 2.2), 0.13, (FINGER,) * 3 + (NAIL,) * 3, 0.5, 5.0,
-                      by="fret", reach=12, hand=fingering.GUITAR),
+                      by="fret", reach=19, hand=fingering.GUITAR),
     "folk": Plucked(tuple(STR[k] for k in ("bronze_e2", "bronze_a2", "bronze_d3", "bronze_g3",
                                            "steel_b3", "steel_e4")),
                     (40, 45, 50, 55, 59, 64), folk_guitar_like_body(6),
                     (2.6, 2.8, 2.8, 2.6, 2.6, 2.6), 0.12, (PICK,) * 6, 0.5, 6.0,
-                    by="fret", reach=12, hand=fingering.GUITAR, ring=6.0),
+                    by="fret", reach=20, top_reach=20, hand=fingering.GUITAR, ring=6.0),
     "violin": bowed_family(("violin_g3", "violin_d4", "violin_a4", "violin_e5"), (55, 62, 69, 76),
                            violin_like_body(4), (1.8, 1.6, 1.5, 1.7), 0.095, 3.0, fingering.VIOLIN),
     "viola": bowed_family(("viola_c3", "viola_g3", "viola_d4", "viola_a4"), (48, 55, 62, 69),
@@ -143,7 +145,8 @@ def render_note(job):
     # In tune along the axis that is pulled the most.
     e = p.electric
     axis = 0 if e else int(p.angle > 0.8)        # a pickup hears the motion towards it
-    fs = FS_ELECTRIC if e else FS
+    # Short loops have no room for the filters at the lower rate.
+    fs = FS_ELECTRIC if e or max(s.f0 for s in strings) * 2 ** (max([0.0] + [x for _, x in bends]) / 12) > 1300 else FS
     body = solid_body(e.neck, [s.length for s in strings]) if e else p.body
     offsets = by_ear(strings, body, axis, fs=fs) if p.by == "fret" else None
     prepared = PreparedStrings(strings, fs, body, position, tuning_cents=offsets, tuning_axis=axis,
@@ -168,6 +171,8 @@ def render_note(job):
     sound, _ = simulator.render(int(ring * fs), events)
     if e:
         sound = simulator.emf.astype(np.float32)
+    elif fs != FS:
+        sound, fs = resample_poly(sound, FS, fs), FS
     n = min(sound.shape[-1], int(0.3 * fs))
     sound[..., -n:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, n)))
     return sound
@@ -209,7 +214,7 @@ def perform(path, instrument="guitar", transpose=0, bars=None, voices=None, let_
         p = replace(p, sustainer=sustainer, harmonic=harmonic)
         let_ring = False
     groups, seconds, division, bar = load(path, transpose, bars, voices)
-    neck = Neck(p.tuning, p.hand, p.reach, skip=0.0)
+    neck = Neck(p.tuning, p.hand, p.reach, p.top_reach, skip=0.0)
     choose_strings(groups, neck, bar, skip_unplayable, division / seconds(division))
     starts, jobs = plan(groups, seconds, p, let_ring)
     with ProcessPoolExecutor(os.cpu_count()) as pool:

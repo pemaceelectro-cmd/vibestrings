@@ -72,6 +72,22 @@ def test_every_choice_can_be_held_by_one_hand():
                     assert a.pitch - neck.tuning[a.string] == b.pitch - neck.tuning[b.string]
 
 
+def test_the_thumb_plays_octaves_high_on_the_cello():
+    cello = Neck((36, 43, 50, 57), fingering.CELLO, reach=19, top_reach=27)
+    octave = chord(60, 72)
+    choose(octave, cello)
+    assert [(n.string, n.finger, n.position) for n in octave] == [(2, fingering.THUMB, 10), (3, 3, 10)]
+    scale = [Request(k, k + 1.0, 57 + p) for k, p in enumerate((12, 14, 16, 17, 19, 21, 23, 24, 27))]
+    assert not choose(scale, cello)
+    assert fingering.THUMB not in [n.finger for n in chord_low(cello)]
+
+
+def chord_low(neck):
+    notes = [Request(k, k + 1.0, p) for k, p in enumerate((45, 47, 48, 52, 53, 57, 59))]
+    choose(notes, neck)
+    return notes
+
+
 def test_an_impossible_note_is_refused_and_the_others_stay():
     notes = chord(55, 57)                    # both only on the G string
     assert choose(notes, VIOLIN) == [n for n in notes if n.refused]
@@ -196,6 +212,12 @@ def test_the_left_hand_refuses_what_it_cannot_do():
     assert held == [300.0, 400.0, 500.0, 600.0]              # from fret to fret
 
 
+def test_out_of_range_is_an_error_not_another_note():
+    with pytest.raises(ValueError, match="out of the range"):
+        FIDDLER.choose_string(Note(105, 1.0))
+    assert FIDDLER.choose_string(Note(100, 1.0)) == 3
+
+
 def test_nodes():
     assert node(0.6, 2) == pytest.approx(0.3)
     assert node(0.6, 4) == pytest.approx(0.15) and node(0.6, 5) == pytest.approx(0.24)
@@ -229,6 +251,17 @@ def test_bowed_harmonics_sound_at_their_pitch(pitch, string, partial):
     f = 440 * 2 ** ((pitch - 69) / 12)
     off, repeats = period_cents(x[int(0.5 * 48000):int(1.0 * 48000)], 48000, f)
     assert abs(off) < 25 and repeats > 0.9
+
+
+@pytest.mark.parametrize("name, string, semitones", [
+    ("VIOLIN", 0, 19), ("VIOLIN", 3, 24), ("VIOLA", 3, 24), ("CELLO", 3, 27), ("CONTRABASS", 3, 24)])
+def test_high_notes_are_in_tune_up_to_the_end_of_the_fingerboard(name, string, semitones):
+    import play_midi
+    player = replace(getattr(play_midi, name), rehearsals=2)
+    pitch = player.open[string] + semitones
+    x = player.phrase([Note(pitch - 5, 1.0, string=string, vibrato=0.0), Note(pitch, 2.0, string=string, vibrato=0.0)], 0.4)
+    off, repeats = period_cents(x[int(0.75 * 48000):int(1.2 * 48000)], 48000, 440 * 2 ** ((pitch - 69) / 12))
+    assert abs(off) < 8 and repeats > 0.9
 
 
 def test_techniques_play_and_stop():

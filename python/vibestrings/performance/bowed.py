@@ -18,7 +18,7 @@ from ..exciters.pluck import FINGER, Damp, Pluck
 from ..instruments.simulator import PreparedStrings, StringSimulator
 from ..resonators.modal_body import ModalBody
 from .fingering import Neck, Request, choose
-from .left_hand import node, touch_range
+from .left_hand import highest_stops, node, touch_range
 
 FS_OUT, FS = 48000, 96000
 # Stick of the bow thrown on the string: part of its mass, and hard wood on a thin contact. Assumed.
@@ -87,6 +87,9 @@ class Player:
     pluck_force: tuple = (1.8, 1.6, 1.5, 1.7)       # N, per string
     pluck_damping: float = 3.0     # N s/m, hand that stops a plucked note
     stick_speed: float = 1.0       # m/s, col legno
+    high_force: float = 1.0        # share of the force kept from 13 semitones above the open string
+    reach: int = 19                # semitones above the open string, within the fingerboard
+    top_reach: int = 27            # the same on the highest string
     tremolo_rate: float = 13.0     # strokes per second, assumed
     harmonic_force: float = 0.4    # share of the usual force when a light finger is on the string
 
@@ -101,7 +104,7 @@ class Player:
                 asked.append((k, Request(t, t + n.beats, n.pitch, string=n.string, finger=n.finger,
                                          position=n.position)))
             t += n.beats
-        choose([q for _, q in asked], Neck(self.open, hand), refuse=False, second=2.0)
+        choose([q for _, q in asked], Neck(self.open, hand, self.reach, self.top_reach), refuse=False, second=2.0)
         out = list(notes)
         for k, q in asked:
             out[k] = replace(notes[k], string=q.string, finger=q.finger, position=q.position)
@@ -113,16 +116,31 @@ class Player:
         if note.harmonic:
             stops = [note.stopped - p for p in self.open]
             natural = [s for s, x in enumerate(stops) if abs(x) < 0.3]
-            fitting = natural or [s for s, x in enumerate(stops) if 1 <= x <= 9]
+            fitting = natural or [s for s, x in enumerate(stops) if 1 <= x <= self.reach]
             if not fitting:
                 raise ValueError("this harmonic is out of reach")
             return fitting[-1]
         fitting = [s for s in range(4) if 1 <= note.pitch - self.open[s] <= 9]
-        return fitting[-1] if fitting else int(np.argmax([note.pitch == p for p in self.open]))
+        if fitting:
+            return fitting[-1]
+        if note.pitch in self.open:
+            return self.open.index(note.pitch)
+        if 0 < note.pitch - self.open[-1] <= self.top_reach:
+            return len(self.open) - 1
+        raise ValueError(f"note {note.pitch} is out of the range of this instrument")
+
+    def closer(self, semitones):
+        """The bow follows the shorter string above the octave: factor on its distance to the bridge."""
+        return 2 ** (-max(0.0, semitones - 12) / 12)
+
+    def weight(self, string, semitones, level):
+        """Bow force of a note: the same place in the playable range when the string is shorter."""
+        high = 1 - (1 - self.high_force) * min(1.0, max(0.0, semitones - 10) / 3)
+        return self.force[string] * level**0.8 * 2 ** (-semitones * self.high_relief / 12) * high
 
     def travels(self, notes):
         """The bow leaves its usual place, or the string is also plucked elsewhere."""
-        return any(n.spot != 1.0 or not n.bowed for n in notes if n.pitch is not None)
+        return any(n.spot != 1.0 or not n.bowed or self.closer(n.stopped - self.open[self.choose_string(n)]) < 1 for n in notes if n.pitch is not None)
 
     def stroke(self, n, points, start, end, speed, force, fast):
         """(time, speed, force) of the bow for one note. points: the stroke it goes on with, if any."""
@@ -191,7 +209,7 @@ class Player:
                 semitones = n.stopped - self.open[s]
                 semitones = 0.0 if abs(semitones) < 0.3 else semitones
                 stop = self.strings[s].length * 2 ** (-semitones / 12)
-                bow = usual[s] * n.spot + 0.01 if n.bowed else 0.0
+                bow = usual[s] * n.spot * self.closer(semitones) + 0.01 if n.bowed else 0.0
                 events.append(Touch(max(0.0, t - 0.01), s, node(stop, n.harmonic, bow), 0.5))
                 touched[s] = True
             elif touched.pop(s, False):
@@ -214,13 +232,12 @@ class Player:
             if not n.slur and n.bowed:
                 direction = -direction
             speed = self.speed * n.level**0.7 * direction
-            # Same place in the playable range when the string is shorter.
-            force = self.force[s] * n.level**0.8 * 2 ** (-semitones * self.high_relief / 12)
+            force = self.weight(s, semitones, n.level)
             fast = min(self.attack, 0.2 * length)
             end = t + length * (1 - n.gap)
             start = max(t, points[-1][0] + 1e-3) if points else t
             for time, v, f in self.stroke(n, points, start, end, speed, force, fast) if n.bowed else ():
-                points.append((time, v, f, usual[s] * n.spot) if travels else (time, v, f))
+                points.append((time, v, f, usual[s] * n.spot * self.closer(semitones)) if travels else (time, v, f))
             # Left hand: lands in 8 ms, then vibrato grows, mostly below the note.
             base = 100.0 * semitones + rng.normal(0, 2.0) + corrections[k]
             c, landing = curves[s], 0.004
@@ -312,9 +329,11 @@ class Player:
             extra["bow_range"] = min(places), max(places)
         if any(isinstance(e, (Pluck, Strike)) for e in events):
             usual = self.pluck_place
-        prepared = PreparedStrings(self.strings, FS, self.body, usual / self.strings[0].length,
+        strings, events, extra["highest"] = highest_stops(events, self.strings)
+        lengths = np.array([s.length for s in strings])
+        prepared = PreparedStrings(strings, FS, self.body, np.minimum(usual / lengths, 0.45),
                                    tuning_axis=1, bow=Bow(width=width),
-                                   touch_range=touch_range(events, self.strings), **extra)
+                                   touch_range=touch_range(events, strings), **extra)
         pressure, _ = StringSimulator(prepared).render(int(seconds * FS), events)
         out = resample_poly(pressure, 1, FS // FS_OUT)
         n = int(0.15 * FS_OUT)

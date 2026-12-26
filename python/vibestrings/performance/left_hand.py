@@ -111,6 +111,26 @@ def touch_range(events, strings):
     return min(1.0, max(places) + 0.02) if places and max(places) > 0 else 0.0
 
 
+def highest_stops(events, strings, above=1200.0, by="finger"):
+    """(strings, events, `highest`) so that `PreparedStrings` can follow curves that go high.
+
+    A string whose curve passes `above` cents is prepared at the lowest pitch it plays rather than open:
+    its stiffness and losses are then closer to those of the notes.
+    """
+    strings, out, highest = list(strings), [], np.zeros(len(strings))
+    for e in events:
+        if isinstance(e, PitchCurve):
+            cents = [c for _, c in e.points]
+            if max(cents) > above:
+                s, low = e.string, max(0.0, min(cents))
+                if low > 0.0:
+                    strings[s] = strings[s].stopped(strings[s].f0 * 2 ** (low / 1200), by=by)
+                highest[s] = max(cents) - low
+                e = PitchCurve(s, tuple((t, c - low) for t, c in e.points))
+        out.append(e)
+    return strings, out, highest
+
+
 def node(length, partial, nearest=0.0):
     """Place (m from the bridge) of a node of `partial` on a string stopped at `length`, on the
     bridge side of its middle, as far as possible but beyond `nearest`.

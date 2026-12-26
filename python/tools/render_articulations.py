@@ -1,9 +1,10 @@
 """Articulations of a violin and of guitars, dry. Each part is one simulation, never cut.
 
-Usage: python python/tools/render_articulations.py violin|guitar|electric OUTPUT.wav
+Usage: python python/tools/render_articulations.py violin|guitar|electric|high OUTPUT.wav
 Violin: legato and slides, staccato then spiccato, tremolo, from the bridge to the fingerboard
 and back, natural then artificial harmonics, pizzicato then col legno.
 Guitar: hammer-ons and pull-offs, slides, harmonics, palm mute then open.
+High: up to the end of the fingerboard on the violin, viola, cello, double bass and classical guitar.
 Electric (neck pickup, no amplifier): hammer-ons and pull-offs, bends and vibrato, slides, harmonics.
 """
 from __future__ import annotations
@@ -16,14 +17,15 @@ from functools import cache
 import numpy as np
 from bow_player import Note, assemble
 from pluck_midi import FS, FS_ELECTRIC, INSTRUMENTS, by_ear
-from render_quartet import VIOLIN
+from render_bowed_contrabass import PLAYER as CONTRABASS
+from render_quartet import CELLO, VIOLA, VIOLIN
 from scipy.signal import resample_poly
 
 from vibestrings.electric.circuit import Electronics
 from vibestrings.instruments.simulator import PreparedStrings, StringSimulator
 from vibestrings.performance import fingering, plucked
 from vibestrings.performance.fingering import Neck
-from vibestrings.performance.left_hand import touch_range
+from vibestrings.performance.left_hand import highest_stops, touch_range
 from vibestrings.performance.plucked import Note as Pick
 from vibestrings.resonators.modal_body import solid_body
 
@@ -36,6 +38,7 @@ def slurred(notes):
     return [replace(n, slur=k > 0) for k, n in enumerate(notes)]
 
 
+HANDS = {"violin": fingering.VIOLIN, "viola": fingering.VIOLIN, "cello": fingering.CELLO, "double bass": fingering.BASS}
 VIOLIN_PARTS = {
     "legato, then slides": (
         slurred(line((69, 71, 73, 74, 76, 74, 73, 71), 0.5, string=2, vibrato=0.0)) + [
@@ -84,11 +87,22 @@ GUITAR_PARTS = {"hammer-ons and pull-offs": SLURS, "slides": SLIDES, "harmonics"
 ELECTRIC_PARTS = {"hammer-ons and pull-offs": SLURS, "bends and vibrato": BENDS, "slides": SLIDES, "harmonics": HARMONICS}
 
 
+CLIMB = (0, 4, 7, 12, 16, 19)         # semitones above the first note, then the last one held
+HIGH_PARTS = {"violin": (VIOLIN, 79, 24), "viola": (VIOLA, 69, 24), "cello": (CELLO, 60, 24), "double bass": (CONTRABASS, 46, 21)}
+
+
+def high(name):
+    """An arpeggio on the highest string, two notes to a bow."""
+    player, first, top = HIGH_PARTS[name]
+    notes = [Note(first + x, 0.5, slur=k % 2 == 1) for k, x in enumerate(CLIMB)] + [Note(first + top, 2.0)]
+    return player.phrase(player.finger_phrase(notes, HANDS[name]), 0.6, ring=0.7)
+
+
 def guitar(job):
     """A phrase on the classical guitar, or on the electric one through its neck pickup."""
     name, notes = job
     p = INSTRUMENTS[name]
-    player = plucked.Player(p.strings, Neck(p.tuning, p.hand, p.reach, skip=0.0), p.force, p.from_bridge, p.profile,
+    player = plucked.Player(p.strings, Neck(p.tuning, p.hand, p.reach, p.top_reach, skip=0.0), p.force, p.from_bridge, p.profile,
                             p.angle, p.damping)
     e, fs = p.electric, FS_ELECTRIC
     body = solid_body(e.neck, [s.length for s in p.strings]) if e else p.body
@@ -101,8 +115,9 @@ def guitar(job):
 
     player = replace(player, tune=tune)
     events, end = player.phrase(player.finger_phrase(notes), 0.5)
-    prepared = PreparedStrings(p.strings, fs, body, p.from_bridge / p.strings[0].length,
-                               pickups=e.pickups if e else (), touch_range=touch_range(events, p.strings))
+    strings, events, highest = highest_stops(events, p.strings, 600.0, by="fret")
+    prepared = PreparedStrings(strings, fs, body, [p.from_bridge / s.length for s in strings], highest=highest,
+                               pickups=e.pickups if e else (), touch_range=touch_range(events, strings))
     simulator = StringSimulator(prepared)
     sound, _ = simulator.render(int((end + 0.6) * fs), events)
     if e:
@@ -115,13 +130,18 @@ def guitar(job):
 
 
 def main():
-    if len(sys.argv) != 3 or sys.argv[1] not in ("violin", "guitar", "electric"):
+    if len(sys.argv) != 3 or sys.argv[1] not in ("violin", "guitar", "electric", "high"):
         sys.exit(__doc__)
     what, path = sys.argv[1:]
     with ProcessPoolExecutor() as pool:
         if what == "violin":
             parts = list(pool.map(violin, VIOLIN_PARTS))
             print(", ".join(VIOLIN_PARTS))
+        elif what == "high":
+            top = [Pick(k * 0.5, 0.5, 64 + x) for k, x in enumerate((0, 3, 7, 12, 15))] + [Pick(2.5, 2.0, 83)]
+            last = pool.submit(guitar, ("guitar", top))
+            parts = [*pool.map(high, HIGH_PARTS), last.result()]
+            print(", ".join([*HIGH_PARTS, "guitar"]))
         else:
             chosen = GUITAR_PARTS if what == "guitar" else ELECTRIC_PARTS
             parts = list(pool.map(guitar, [("guitar" if what == "guitar" else "single-coils", n) for n in chosen.values()]))

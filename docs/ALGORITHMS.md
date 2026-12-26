@@ -299,8 +299,17 @@ vibration of their string.
   few shifts, more costly when there is little time, few changes of string, held notes left in place. String,
   finger and position can be imposed. The costs are preferences set by hand. The order of finger offsets follows usual
   tutors: whole or half step for the violin, half steps for the cello, 1-2-4 for the double bass, one finger per fret for
-  the guitar. The thumb position is not modelled. A note that the hand cannot take is refused, or stops the program;
+  the guitar. High on the cello and double bass, the thumb lies on the string and the third finger is
+  five or six half steps above it. A note that the hand cannot take is refused, or stops the program;
   it is never moved. A note whose finger or string is needed elsewhere ends there.
+- **Range.** Semitones above the open string, on the lower strings and on the highest one: violin 19 and 27, viola 19 and 24, cello 19 and 27,
+  double bass 17 and 24, classical guitar 19, folk guitar 20, electric guitar 21, electric basses 20, pizzicato 12 and 19. They lie within the
+  fingerboards or are the usual number of frets. Above the octave the bow comes nearer the bridge, in proportion to the string, and on
+  the cello and double bass it presses half as much. Climbing 21 to 24 semitones on the highest string, the notes above the first are within
+  4 cents after the correction by ear.
+- **Room in the loop** (`highest`). A short string leaves little delay for the filters. A string that goes above the octave in a
+  phrase is prepared at its lowest note in that phrase, and its stiffness filter is told how far it climbs: it then uses fewer sections.
+  On the G string of the double bass, open to two octaves in one phrase, partial 8 is 2 cents flat and partial 20 is 14 cents flat.
 - **Light finger** (`Touch`). A resistance `R` at a point of the string: both waves lose `rho/(1+rho)` of the local velocity,
   with `rho = R/(2 Z0)`, shared between two samples. This can only take energy. The finger is put at the
   node on the bridge side of the middle: the partials damped are the same as with a real finger near the nut, the transient
@@ -583,8 +592,7 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 
 - Longitudinal waves and fret contact are not implemented. A `PitchCurve` keeps the
   stiffness and loss filters of the prepared string: partials of plucked notes far above it are stretched too much. Prepare a new string for those.
-  The same fixed filters limit how high a curve can go: at 96 kHz, 6 semitones on the low E of the electric guitar and on the G of the
-  violin (with its usual contact point), 11 or more on the classical guitar.
+  The same fixed filters limit how high a curve can go. Players ask for the room they need (`highest`, `highest_stops`).
 - Slurs in MIDI files are not read: `pluck_midi.py` plucks every note and `play_midi.py` slurs within its bow strokes.
 - A pluck and a hammer act at the contact point only, which is one place per string and render.
 - Tension variation has no ripple at twice the string frequency, so no force on the
@@ -688,5 +696,5 @@ name of the notes and the bar; with `--skip-unplayable`, those notes are left ou
   alone in a single line, 6 cents rms, median 1; the worst is a note of 0.15 s, 36 cents off.
   Single plucked notes over the whole range are within 6 cents, except at body resonances: up to 12 on the
   double bass, 9 on the viola and guitar, 8 on the cello.
-- Limits: 12 semitones above the open string on the highest string, 9 on the others (12 on the guitar);
+- Limits: range of "Fingering and articulations";
   no slur, tempo rubato or dynamics beyond the velocities and tempo changes of the file, besides small default ones.
