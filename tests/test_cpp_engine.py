@@ -140,15 +140,15 @@ def unlike(x, note, start, seconds):
     return np.mean(bad)
 
 
-@pytest.mark.parametrize("velocity", [60, 90, 105])
+@pytest.mark.parametrize("velocity", [60, 90, 127])
 def test_the_open_g_of_the_violin_speaks_at_once(built, files, tmp_path, velocity):
     """A bow that reaches its speed as fast as on the E string makes the G string scratch for 0.2 to 0.7 s."""
     x = in_cpp(built, files("bowed"), [(0, ("control", "vibrato", 0.0)), (0, ("on", 55, velocity))], 48000, tmp_path)[:, 0]
     assert unlike(x, 55, 0.2, 0.55) == 0
 
 
-@pytest.mark.parametrize("silence", [0.02, 0.1])
-def test_a_note_played_again_on_a_ringing_string_speaks_at_once(built, files, tmp_path, silence):
+@pytest.mark.parametrize("silence, most", [(0.02, 0.03), (0.1, 0.1)])
+def test_a_note_played_again_on_a_ringing_string_speaks_at_once(built, files, tmp_path, silence, most):
     """Low strings of the violin, eight notes in a row: a bow that starts at rest on a string that rings scratches for up to 0.3 s."""
     def one(job):
         note, velocity = job
@@ -162,7 +162,7 @@ def test_a_note_played_again_on_a_ringing_string_speaks_at_once(built, files, tm
 
     files("bowed")
     with ThreadPoolExecutor() as pool:
-        assert np.mean(list(pool.map(one, [(n, v) for n in (55, 57, 62, 64) for v in (60, 90, 110)]))) < 0.13
+        assert np.mean(list(pool.map(one, [(n, v) for n in (55, 57, 62, 64) for v in (60, 90, 120)]))) < most
 
 
 def test_blocks_and_rates_do_not_change_the_sound(built, files, tmp_path):

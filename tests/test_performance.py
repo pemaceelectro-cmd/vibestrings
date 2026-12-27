@@ -255,6 +255,9 @@ def test_the_bow_starts_low_strings_more_slowly():
     slower = [FIDDLER.attack_on(s) for s in range(4)]
     assert slower == sorted(slower, reverse=True) and slower[3] == FIDDLER.attack
     assert 0.06 < slower[0] < 0.08
+    limited = replace(even, least_attack=(0.12, 0.08, 0.0, 0.0))
+    assert [limited.attack_on(s, 0.5) for s in range(4)] == [0.12, 0.08, 0.5 * even.attack, 0.5 * even.attack]
+    assert limited.attack_on(0, 10.0) == 10 * even.attack
 
 
 def test_legato_keeps_the_string_sounding_without_a_click():

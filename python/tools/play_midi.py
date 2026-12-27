@@ -37,7 +37,7 @@ from vibestrings.performance.left_hand import beside_open
 # Heavier than in the quartet on low violin strings: a light bow makes short notes speak at
 # the octave. Likewise for the cello.
 STYLES = {
-    "violin": Style(replace(VIOLIN, force=(0.75, 0.60, 0.41, 0.23)), fingering.VIOLIN, 0.20, 3.3),
+    "violin": Style(replace(VIOLIN, force=(0.56, 0.60, 0.41, 0.23), least_attack=(0.12, 0.085, 0.0, 0.0)), fingering.VIOLIN, 0.20, 3.3),
     "viola": Style(VIOLA, fingering.VIOLIN, 0.20, 3.0),
     "cello": Style(replace(CELLO, force=(1.00, 0.95, 0.90, 0.85)), fingering.CELLO, 0.22, 3.0),
     "bass": Style(CONTRABASS, fingering.BASS, 0.25, 2.5),

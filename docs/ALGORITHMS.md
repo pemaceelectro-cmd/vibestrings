@@ -176,6 +176,12 @@ Irregular share of the time between 60 and 220 ms, eight detached notes on the G
 one attack for all strings, 12 / 8 / 8 / 7 / 8 % with slower low strings, 0.4 / 5 / 4 / 3 / 6 % with both. The rest is mostly in loud notes. The A and E strings were clean before and stay so.
 The viola and the cello use it too; the double bass keeps its own `landing`.
 
+**Shortest attack, live and MIDI files.** A louder note has a faster bow, and the attack was also made shorter, so the string was started much faster: at velocity 127 one attack in four on G and D took
+more than 0.1 s to settle. `least_attack_s`, per string, is a time under which the bow never reaches its speed: 120 ms on the G string of the violin and 85 ms on the D string,
+within the 50 to 90 ms of attack noise that listeners accept (Guettler) for the time to settle. The force on the G string goes from 0.75 to 0.56 N. Attacks over 0.1 s, eight detached notes, 20 to 200 ms of
+silence, velocities 60 to 127: 11 % before, 2 % after, none on first notes; most of the rest is the open G. Held notes keep their level and balance within 1 to 3 dB; notes of 0.1 s are 1 to 1.5 dB softer.
+A and E are unchanged. The velocity therefore no longer sharpens the attack on G and D, only its force. The lowest strings of the viola and the cello still have slow attacks and no such limit yet.
+
 ## Hammer
 
 `exciters/hammer.py`, solved in `dsp/string_kernel.py`. The hammer is a free mass `M` that arrives at a given
