@@ -435,10 +435,19 @@ notes: the pitch of the strongest of the first four partials, by demodulation, t
 - The pitch of bowed notes also wanders by about 3 cents, and the movement has a second harmonic, about 10 % on the violin and assumed the same on the others.
 - **Behind a fret** the finger pushes the string aside, so the pitch only rises: in the recordings each swing comes back to the pitch
   of the attack and reaches about 25 cents above it. The model does the same for the electric guitar and the sustainer. On a bent string it moves
-  both ways, which is assumed. An open string has no vibrato.
+  both ways, which is assumed. An open string of a plucked instrument has no vibrato.
 - The second guitarist of the same recordings moves much more slowly (about 1 Hz): the rate is a matter of taste, 4 Hz is only a default.
 - Not measured: a nylon guitar, the start of the vibrato (delay and growth) and the spread of the mean depth from note to note.
 - `vibrato_life=0` gives back a perfect sine. The mean depths are 13, 13, 14 and 10 cents from violin to double bass, deeper than these isolated notes on the violin and viola.
+- **Open strings under the bow.** The player cannot move their pitch, so a finger vibrates on the string beside them, at the octave: the second
+  partial of the open string finds there a string in tune, then not, five times a second. On the highest string, which has no such neighbour, the finger goes to
+  the same pitch on the string below. The gesture is documented for the octave (Demoucron and Weisser 2012: the even partials are modulated in
+  amplitude; Ge and Zhang 2024: open G of a violin, the second partial moves most, far less in all than with an ordinary vibrato), and is a player's trick, not a
+  measured setting, for the highest string. Nothing is drawn on the sound: the strings meet at the bridge as all the others do. In the model, on the open G of the violin, the
+  second partial moves by 5 dB (standard deviation) instead of 0.9, and the fundamental hardly more than without. On the highest string the fundamental itself moves,
+  by 2.6 dB on the violin and 3.9 on the cello (`tools/render_open_strings.py`). The effect is weakest on the double bass.
+  The finger comes 80 ms after the note, on notes longer than 0.3 s (0.45 s from a MIDI file), and only if that string is free: not in a double stop. Its depth is that of
+  the ordinary vibrato, which is assumed. With the vibrato at zero there is no finger and the open string sounds as before.
 - The bow does not yet move with the vibrato, and musical context (length, place in the phrase) only acts through the length of the note.
 
 ## Bridge and body
@@ -859,6 +868,8 @@ offline fingering. One instrument at a time; no MPE, no aftertouch.
 - N. H. Fletcher, C. Beebe, [Acoustics of the Harpsichord and Clavichord](https://newt.phys.unsw.edu.au/music/people/publications/Acoustics%20of%20the%20Harpsichord%20and%20Clavichord.pdf): modes of the soundboard, levels.
 - V. Valimaki et al., [Sound Synthesis of the Harpsichord Using a Computationally Efficient Physical Model](https://www.ee.columbia.edu/~dpwe/e6820/papers/ValPK04-harpsi.pdf), 2004: range of the plucking points.
 - [Versilian Community Sample Library](https://github.com/sgossner/VCSL), CC0: recorded French harpsichord, for levels and decays only.
+- M. Demoucron, S. Weisser, [Bowed strings and sympathy, from violins to indian sarangis](https://hal.archives-ouvertes.fr/hal-00810608), Acoustics 2012: vibrato of an open string through the string beside it. Read in summary only.
+- P. Ge, L. Zhang, [Open string vibrato: does it exist?](https://emerginginvestigators.org/articles/24-001), Journal of Emerging Investigators, 2024: recordings of the open G of a violin, one player. Read through a text extraction.
 - VibeReverb 1.6.0, `docs/ARCHITECTURE.md` and `docs/REFERENCES.md` of its repository: origin of the room reverb, with its own sources (Allen and Berry 1979, Jot and Chaigne 1991, Schroeder 1962, Moorer 1979, Schlecht and Habets 2015, Valimaki and Liski 2017).
 
 ## MIDI files

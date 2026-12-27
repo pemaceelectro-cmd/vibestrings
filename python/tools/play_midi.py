@@ -31,6 +31,7 @@ from vibestrings.exciters.pluck import Damp
 from vibestrings.performance import fingering, vibrato
 from vibestrings.performance.bowed import Style
 from vibestrings.performance.fingering import Neck
+from vibestrings.performance.left_hand import beside_open
 
 
 # Heavier than in the quartet on low violin strings: a light bow makes short notes speak at
@@ -102,6 +103,17 @@ def pieces(notes, changes, longest):
             parts = int(np.ceil((b - a) / longest))
             for j in range(parts):
                 out.append((a + (b - a) * j / parts, a + (b - a) * (j + 1) / parts, n, k + j))
+    return out
+
+
+def beside(player, notes, s):
+    """[(start, end, stop, note)]: long open notes for which a finger vibrates on string s, free meanwhile."""
+    out = []
+    for n in notes:
+        if n.pitch == player.open[n.string] and not n.bends and n.end - n.start > 0.45:
+            other, stop = beside_open(player.open, n.string)
+            if other == s and not any(m.string == s and m.start < n.end and m.end > n.start - 0.05 for m in notes):
+                out.append((n.start + 0.08, n.end, stop, n))
     return out
 
 
@@ -179,6 +191,16 @@ def gestures(style, notes, fixes, seed=0):
                 sway = vibrato.curve(steps, player.vibrato_cents, own.normal(player.vibrato_rate, 0.2), own,
                                      player.vibrato_habit, player.vibrato_life, delay=0.12, rise=0.3)
                 curve += zip((n.start + steps).tolist(), (base + sway).tolist())
+        for start, end, stop, n in beside(player, notes, s):
+            after = [p for p in curve if p[0] > end - 0.012]
+            curve = [p for p in curve if p[0] < start - 0.004]
+            base, steps = 100.0 * stop, np.arange(0.012, end - start - 0.012, vibrato.STEP)
+            own = np.random.default_rng((seed, n.on, n.pitch))
+            sway = vibrato.curve(steps, player.vibrato_cents, own.normal(player.vibrato_rate, 0.2), own,
+                                 player.vibrato_habit, player.vibrato_life, delay=0.12, rise=0.3)
+            curve += [(start - 0.004, curve[-1][1]), (start + 0.004, base)] if curve else [(0.0, base)]
+            curve += [*zip((start + steps).tolist(), (base + sway).tolist()), *after]
+            events.append(Damp(start, s, 0.0))
         if curve:
             events.append(PitchCurve(s, tuple((max(0.0, t), c) for t, c in curve)))
     return events

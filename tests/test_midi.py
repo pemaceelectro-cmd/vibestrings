@@ -103,6 +103,15 @@ def test_a_pluck_is_stopped_by_the_next_one_on_its_string(tmp_path):
     assert ringing[1][4] == np.inf
 
 
+def test_a_finger_vibrates_beside_a_long_open_string():
+    from types import SimpleNamespace as Played
+    player = play_midi.VIOLIN
+    notes = [Played(on=0, pitch=55, string=0, start=0.0, end=1.0, bends=()), Played(on=1, pitch=55, string=0, start=2.0, end=3.0, bends=()),
+             Played(on=1, pitch=64, string=1, start=2.0, end=3.0, bends=()), Played(on=2, pitch=55, string=0, start=4.0, end=4.2, bends=())]
+    assert [x[:3] for x in play_midi.beside(player, notes, 1)] == [(0.08, 1.0, 5)]      # not in a double stop, nor on a short note
+    assert not play_midi.beside(player, notes, 2)
+
+
 def heard(x, start, length, pitch):
     part = x[int((start + 0.35 * length) * 48000):int((start + 0.9 * length) * 48000)]
     return period_cents(part, 48000, 440 * 2 ** ((pitch - 69) / 12))

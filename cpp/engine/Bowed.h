@@ -2,7 +2,8 @@
 //
 // Two strings at most sound together under the bow, neighbours. Keys that overlap are slurred: the same bow goes on, and the finger moves.
 // Keys pressed within kFresh seconds are a double stop. Detached keys change the direction of the bow. The level follows the velocity until
-// the dynamics control moves; from then on the control sets the level, and the velocity the attack.
+// the dynamics control moves; from then on the control sets the level, and the velocity the attack. An open string has its vibrato from a
+// finger on the string beside it.
 
 #pragma once
 
@@ -42,7 +43,7 @@ public:
 
 private:
   static constexpr int kStrings = 4;
-  enum { Damp, Bounced, Shake };
+  enum { Damp, Bounced, Shake, Beside };
   struct Point { double time, speed, force; };         // shares of the speed, and newtons
   struct Track {
     Point points[8];
@@ -58,6 +59,8 @@ private:
   void attack(int s, int stop, int velocity, Articulation kind, bool slurred);
   void turn();
   void finger(int s, int stop);
+  void beside(int s);
+  void alone(int s);
   int harmonic(int note, int& stop);
   void letGo(int note);
   int open(int s) const { return hand_.neck().tuning[static_cast<std::size_t>(s)]; }
@@ -78,6 +81,8 @@ private:
   double wheel_ = 0.0, depth_ = 1.0, faster_ = 1.0, place_ = 1.0, atPlace_[kStrings] = {};
   bool moved_ = false, pedal_ = false;
   std::vector<Sway> sways_;
+  int beside_[kStrings] = {-1, -1, -1, -1};             // the open string under the bow for which a finger vibrates on this one; -1: none
+  int fingered_[kStrings] = {};                         // times that a finger came or left, to know an old reminder
 };
 
 }  // namespace vibestrings

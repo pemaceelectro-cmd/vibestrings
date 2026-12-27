@@ -10,6 +10,7 @@ namespace {
 constexpr double kNearest = 0.4, kFarthest = 1.7;      // places of the bow, over the usual one
 constexpr double kSettle = 0.04;                       // s, time constant of the dynamics
 constexpr double kBounce = 0.09;                       // s, of a spiccato note
+constexpr double kBeside = 0.08;                       // s, before a finger comes beside an open string
 constexpr double kTravel = 0.03;                       // s, time constant of the place of the bow
 
 double usualPlace(Articulation kind) { return kind == Articulation::SulPonticello ? 0.45 : kind == Articulation::SulTasto ? 1.6 : 1.0; }
@@ -74,6 +75,8 @@ void Bowed::clear() {
   ++serial_;
   for (int s = 0; s < kStrings; ++s) {
     under_[s] = touched_[s] = false;
+    beside_[s] = -1;
+    ++fingered_[s];
     tracks_[s].count = harmonics_[s] = 0;
     atPlace_[s] = style_.place[static_cast<std::size_t>(s)];
     strings_.bow(s);
@@ -136,6 +139,7 @@ void Bowed::set(int s, std::initializer_list<Point> points) {
 void Bowed::leave(int s) {
   const double t = now(), speed = tracks_[s].at(t).speed;
   under_[s] = false;
+  alone(s);
   set(s, {{t + 0.03, style_.lift * speed, 0.0}});
   if (style_.damping > 0.0) later(0.03, Damp, s);
 }
@@ -169,6 +173,8 @@ void Bowed::remind(const Reminder& what) {
   const int s = what.a;
   if (what.what == Damp) {
     if (!under_[s]) strings_.damp(s, style_.damping);
+  } else if (what.what == Beside) {
+    if (fingered_[s] == what.b) beside(s);
   } else if (what.what == Bounced) {
     if (serial_ == what.b) under_[s] = false;
   } else if (serial_ == what.b && under_[s] && kind_[s] == Articulation::Tremolo) {
@@ -203,6 +209,28 @@ void Bowed::finger(int s, int stop) {
   if (strings_.quiet(s)) strings_.jump(s, stop);
   else strings_.stop(s, stop);
   sways_[static_cast<std::size_t>(s)].start();
+  alone(s);
+  beside_[s] = -1;
+  ++fingered_[s];
+  if (stop == 0) later(kBeside, Beside, s, fingered_[s]);
+}
+
+/// No finger vibrates any more for string s.
+void Bowed::alone(int s) {
+  for (int& x : beside_)
+    if (x == s) x = -1;
+}
+
+/// Vibrato of an open string under the bow: a finger comes on the string beside it, if that one is free. The octave on the next string
+/// rings with the second partial of the open one; the highest string has no such neighbour, and the finger goes to its own pitch below.
+void Bowed::beside(int s) {
+  if (strings_.stopAt[s] != 0.0 || !under_[s] || kind_[s] == Articulation::Harmonic || kind_[s] == Articulation::Spiccato || depth_ <= 0.0) return;
+  const bool top = s + 1 == kStrings;
+  const int k = top ? s - 1 : s + 1, stop = top ? open(s) - open(k) : 12 - (open(k) - open(s));
+  if (beside_[k] >= 0 || under_[k] || stop > strings_.reach(k)) return;
+  strings_.damp(k, 0.0);
+  finger(k, stop);
+  beside_[k] = s;
 }
 
 void Bowed::noteOn(int note, int velocity) {
@@ -362,6 +390,7 @@ void Bowed::control(Control what, double value) {
       break;
     case Control::Vibrato:
       depth_ = 2.0 * value;
+      for (int s = 0; s < kStrings; ++s) beside(s);
       break;
     case Control::VibratoRate:
       faster_ = 0.5 + value;
@@ -455,7 +484,8 @@ void Bowed::run(int n, double* const* out) {
     }
     if (!moves) strings_.settleHair();
     for (int s = 0; s < kStrings; ++s) {
-      const bool moving = strings_.stopAt[s] > 0.0 && under_[s] && kind_[s] != Articulation::Harmonic && depth_ > 0.0;
+      const bool played = under_[s] && kind_[s] != Articulation::Harmonic;
+      const bool moving = strings_.stopAt[s] > 0.0 && depth_ > 0.0 && (played || beside_[s] >= 0);
       strings_.sway[s] = wheel_ + (moving ? sways_[static_cast<std::size_t>(s)].step(seconds, depth_, faster_) : 0.0);
     }
     Table none;

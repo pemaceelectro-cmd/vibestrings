@@ -446,6 +446,13 @@ Use this table during technical design and code review.
   sound, and only filter coefficients are prepared; the claims still have to be compared by a professional. VS-P02 and VS-P06 remain open for the engine.
 - A screening, not an exhaustive search, and not a legal opinion. Claims were read in summary; "expired" is the estimate of Google Patents.
 
+### 6.14 Vibrato of open strings (2026-12-27)
+
+- **Origin:** a gesture of violinists, described by Demoucron and Weisser (2012) and by Ge and Zhang (2024): a finger vibrates at the octave on the next string. The model only moves that finger; the coupling at
+  the bridge is the one already there. Own code.
+- **Searched** (web, two queries on open-string vibrato in bowed-string models and electronic instruments): only mechanical vibrato devices for guitars (such as US7718873) and sympathetic strings
+  (US10733965, US10891925), read by their titles. No patent on this gesture was seen. This is not a full search, and does not change VS-P06.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

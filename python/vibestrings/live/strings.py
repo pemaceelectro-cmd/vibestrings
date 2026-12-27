@@ -5,7 +5,7 @@ import numpy as np
 
 from ..performance import slap, vibrato
 from ..performance.fingering import Neck
-from ..performance.left_hand import FRET_HEIGHT, PULL, node
+from ..performance.left_hand import FRET_HEIGHT, PULL, beside_open, node
 from ..performance.one_note import over_board
 from ..performance.plucked import MUTE
 from .hand import FRESH, LiveHand
@@ -202,6 +202,7 @@ class LiveBowed:
     Keys that overlap are slurred: the same bow goes on, and the finger moves. Keys pressed within FRESH
     seconds are a double stop. Detached keys change the direction of the bow. The level follows the velocity until the
     dynamics control moves; from then on the control sets the level, and the velocity the attack.
+    An open string has its vibrato from a finger on the string beside it, see `beside_open`.
     """
 
     articulations = BOWED
@@ -209,6 +210,7 @@ class LiveBowed:
     PLACES = {"sul ponticello": 0.45, "sul tasto": 1.6}
     NEAREST, FARTHEST = 0.4, 1.7                     # places of the bow, over the usual one
     SETTLE = 0.04                                    # s, time constant of the dynamics
+    BESIDE = 0.08                                    # s, before a finger comes beside an open string
 
     def __init__(self, style, strings, pizzicato, now):
         """pizzicato: a `LivePlucked` for the notes without the bow."""
@@ -227,6 +229,8 @@ class LiveBowed:
         self.sways = [Sway(p.vibrato_habit, p.vibrato_rate, p.vibrato_cents, p.vibrato_life, seed=i) for i in range(4)]
         self.at_place = self.usual.copy()            # m, where the bow is on each string
         self.touched, self.harmonics = [False] * 4, [0] * 4
+        self.beside = [None] * 4                     # the open string under the bow for which a finger vibrates on this one
+        self.fingered = [0] * 4                      # times that a finger came or left, to know an old reminder
         self.kept = set()                            # keys up, held by the pedal
         self.serial = 0
         for s in range(4):
@@ -266,6 +270,7 @@ class LiveBowed:
         t = self.now()
         speed, _ = self._value(s, t)
         self.under.pop(s, None)
+        self._alone(s)
         self._set(s, [(t + 0.03, self.player.lift * speed, 0.0)])
         if self.player.damping:
             self.later(0.03, lambda: s in self.under or self.strings.damp(s, self.player.damping))
@@ -330,6 +335,27 @@ class LiveBowed:
         else:
             self.strings.stop(s, stop, seconds)
         self.sways[s].start()
+        self._alone(s)
+        self.beside[s] = None
+        self.fingered[s] += 1
+        if stop == 0:
+            serial = self.fingered[s]
+            self.later(self.BESIDE, lambda: self.fingered[s] == serial and self._beside(s))
+
+    def _alone(self, s):
+        """No finger vibrates any more for string s."""
+        self.beside = [None if x == s else x for x in self.beside]
+
+    def _beside(self, s):
+        """Vibrato of an open string under the bow: a finger comes on the string beside it, if that one is free."""
+        if self.strings.stop_at[s] or self.under.get(s) in (None, "harmonic", "spiccato") or self.depth <= 0:
+            return
+        k, stop = beside_open(self.player.open, s)
+        if self.beside[k] is not None or k in self.under or stop > self.strings.reach[k]:
+            return
+        self.strings.damp(k, 0.0)
+        self._finger(k, stop)
+        self.beside[k] = s
 
     def note_on(self, note, velocity):
         kind, t = self.articulation, self.now()
@@ -473,6 +499,8 @@ class LiveBowed:
             self.moved, self.goal = True, 0.25 + 1.15 * value
         elif name == "vibrato":
             self.depth = 2 * value
+            for s in sorted(self.under):
+                self._beside(s)
         elif name == "vibrato rate":
             self.faster = 0.5 + value
         elif name == "bow place":                    # half way: the usual place
@@ -540,7 +568,7 @@ class LiveBowed:
             if not moves:
                 strings.sim.share[:] = strings.p.share
             for s, sway in enumerate(self.sways):
-                moving = strings.stop_at[s] > 0 and s in self.under and self.under[s] != "harmonic" and self.depth > 0
+                moving = strings.stop_at[s] > 0 and self.depth > 0 and (self.beside[s] is not None or self.under.get(s, "harmonic") != "harmonic")
                 strings.sway[s] = self.wheel + (sway.step(seconds, self.depth, self.faster) if moving else 0.0)
             out += strings.run(n)[0]
         if not self.pizz.strings.silent:
