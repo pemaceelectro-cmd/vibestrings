@@ -408,7 +408,7 @@ def test_a_machine_too_slow_gets_fewer_strings(piano):
     voice.limit = voice.most
     for _ in range(200):
         voice.busy(1.2)
-    assert voice.limit == 24
+    assert voice.limit == 16
     for _ in range(200):
         voice.busy(0.2)
     assert voice.limit > 100
