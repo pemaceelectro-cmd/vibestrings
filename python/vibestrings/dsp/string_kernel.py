@@ -212,6 +212,55 @@ def stretch_cells(history, r, middle, half, cells, scale, square):
         start = stop
 
 
+# The modes of a body, whose sums may be taken in any order: several modes at a time in one instruction.
+
+@njit(cache=True, nogil=True, fastmath={"reassoc", "contract"})
+def along_modes(ports_t, j, x):
+    """What port j sees of a quantity of each mode."""
+    total = 0.0
+    for k in range(x.shape[0]):
+        total += ports_t[j, k] * x[k]
+    return total
+
+
+@njit(cache=True, nogil=True, fastmath={"reassoc", "contract"})
+def push_modes(f_mode, ports_t, j, force):
+    for k in range(f_mode.shape[0]):
+        f_mode[k] += ports_t[j, k] * force
+
+
+@njit(cache=True, nogil=True, fastmath={"reassoc", "contract"})
+def move_modes(f_mode, v_hist, cf, q, v, f_old, radiation, velocity_radiation, fs):
+    """One sample of the modes under their forces; returns the pressure at 1 m."""
+    rad = late = 0.0
+    half_dt = 0.5 / fs
+    for k in range(v.shape[0]):
+        vn = v_hist[k] + cf[k] * f_mode[k]
+        rad += radiation[k] * (vn - v[k])
+        late += velocity_radiation[k] * 0.5 * (vn + v[k])
+        q[k] += half_dt * (vn + v[k])
+        v[k] = vn
+        f_old[k] = f_mode[k]
+    return rad * fs + late
+
+
+@njit(cache=True, nogil=True, fastmath={"reassoc", "contract"})
+def move_modes_stereo(f_mode, v_hist, cf, q, v, f_old, radiation, velocity_radiation, side_radiation, fs):
+    """The same, with the difference between the microphones."""
+    rad = late = across = 0.0
+    half_dt = 0.5 / fs
+    for k in range(v.shape[0]):
+        vn = v_hist[k] + cf[k] * f_mode[k]
+        change, mean = vn - v[k], 0.5 * (vn + v[k])
+        rad += radiation[k] * change
+        late += velocity_radiation[k] * mean
+        across += side_radiation[0, k] * change * fs + side_radiation[1, k] * mean
+        q[k] += half_dt * (vn + v[k])
+        v[k] = vn
+        f_old[k] = f_mode[k]
+    return rad * fs + late, across
+
+
 @njit(cache=True, nogil=True)
 def axial_step(r, wave, history, write, half, cells, scale, keep, old, square, near, away):
     """One sample of the waves along the string of row r; returns the change of tension at the bridge, N.
@@ -238,19 +287,36 @@ def axial_step(r, wave, history, write, half, cells, scale, keep, old, square, n
 
 
 @njit(cache=True, nogil=True)
-def spread_hair(share, place, half, nut_gap, bridge_gap):
-    """Share of the bow force on each group, for hair centred `place` samples from the contact point."""
+def spread_hair(share, place, half, nut_gap, bridge_gap, first, last):
+    """Share of the bow force on each group, for hair centred `place` samples from the contact point.
+
+    first, last: groups that had a share. Returns those that may have one now.
+    """
     centre = share.shape[0] // 2
     half = max(half, 0.5)
+    share[first:last] = 0.0
+    first = max(0, centre + int(np.floor(max(-nut_gap, place - half - 0.5))))
+    last = min(share.shape[0], centre + int(np.ceil(min(bridge_gap, place + half + 0.5))) + 1)
     total = 0.0
-    for g in range(share.shape[0]):
+    for g in range(first, last):
         x = g - centre
-        share[g] = 0.0
         if -nut_gap <= x <= bridge_gap:
             share[g] = max(0.0, min(x + 0.5, place + half) - max(x - 0.5, place - half))
             total += share[g]
-    for g in range(share.shape[0]):
+    for g in range(first, last):
         share[g] /= total
+    return first, last
+
+
+@njit(cache=True, nogil=True)
+def in_use(x):
+    """First and last + 1 of the values that are not zero."""
+    first, last = 0, x.shape[0]
+    while first < last and x[first] == 0.0:
+        first += 1
+    while last > first and x[last - 1] == 0.0:
+        last -= 1
+    return first, last
 
 
 @njit(cache=True, nogil=True)
@@ -363,6 +429,19 @@ def render(
     pull, mobility = np.empty(groups), np.empty(groups)
     limits, group_force = np.empty(groups), np.empty(groups)
     active = np.empty(groups, np.int64)
+    # Per string: groups that have hair, groups that are warm or have their hair stretched.
+    hair_from, hair_to = np.zeros(ns, np.int64), np.zeros(ns, np.int64)
+    warm_from, warm_to = np.zeros(ns, np.int64), np.zeros(ns, np.int64)
+    for s in range(ns):
+        if bowed[s]:
+            hair_from[s], hair_to[s] = in_use(share[s])
+            first, last = in_use(temperature[s])
+            k, g = in_use(hair_x[s])
+            if last == first:
+                first, last = k, g
+            elif g > k:
+                first, last = min(first, k), max(last, g)
+            warm_from[s], warm_to[s] = first, last
     dt = 1.0 / fs
     a_in = np.zeros(ports_n)
     vb = np.zeros(ports_n)
@@ -384,6 +463,7 @@ def render(
     force_b = np.empty(ports_n)
     f_mode = np.empty(modes)
     v_hist = np.empty(modes)
+    ports_t = ports.T.copy()
     many = moving.shape[0]
     stereo = side_radiation.shape[1] > 0
     places = place_z.shape[0]
@@ -455,10 +535,7 @@ def render(
                     np.dot(move_ports, f_move, f_mode)
                 else:
                     for j in range(ports_n):
-                        hist[j] = 0.0
-                    for k in range(modes):
-                        for j in range(ports_n):
-                            hist[j] += ports[k, j] * v_hist[k]
+                        hist[j] = along_modes(ports_t, j, v_hist)
                     for j in range(ports_n):
                         acc = 0.0
                         for m in range(ports_n):
@@ -481,26 +558,16 @@ def render(
                 for j in range(0, ports_n, 2):
                     tot += force_b[j]
                 out_bridge[i] = tot
-                rad = late = across = 0.0
-                for k in range(modes):
-                    if many:
-                        fm = f_mode[k]
-                    else:
-                        fm = 0.0
-                        for j in range(ports_n):
-                            fm += ports[k, j] * force_b[j]
-                    vn = v_hist[k] + cf[k] * fm
-                    rad += radiation[k] * (vn - v[k])
-                    late += velocity_radiation[k] * 0.5 * (vn + v[k])
-                    if stereo:
-                        across += (side_radiation[0, k] * (vn - v[k]) * fs
-                                   + side_radiation[1, k] * 0.5 * (vn + v[k]))
-                    q[k] += 0.5 * dt * (vn + v[k])
-                    v[k] = vn
-                    f_old[k] = fm
-                out_body[i] = rad * fs + late
+                if not many:
+                    f_mode[:] = 0.0
+                    for j in range(ports_n):
+                        if force_b[j] != 0.0:
+                            push_modes(f_mode, ports_t, j, force_b[j])
                 if stereo:
-                    out_side[i] = across
+                    out_body[i], out_side[i] = move_modes_stereo(
+                        f_mode, v_hist, cf, q, v, f_old, radiation, velocity_radiation, side_radiation, fs)
+                else:
+                    out_body[i] = move_modes(f_mode, v_hist, cf, q, v, f_old, radiation, velocity_radiation, fs)
             if part == 2:
                 first, last, p, t = 0, awake_slow, now_at, dt
             else:
@@ -647,12 +714,18 @@ def render(
                     normal = bow_force[s, i]
                     if normal > 0.0 and gate == 0.0:
                         if bow_place.shape[1] > 0 and not np.isnan(bow_place[s, i]):
-                            spread_hair(share[s], bow_place[s, i], hair_half[s], nut_gap[s], bridge_gap[s])
+                            hair_from[s], hair_to[s] = spread_hair(
+                                share[s], bow_place[s, i], hair_half[s], nut_gap[s], bridge_gap[s], hair_from[s], hair_to[s])
+                        if warm_from[s] == warm_to[s]:
+                            warm_from[s], warm_to[s] = hair_from[s], hair_to[s]
+                        else:
+                            warm_from[s] = min(warm_from[s], hair_from[s])
+                            warm_to[s] = max(warm_to[s], hair_to[s])
                         speed = bow_speed[s, i]
                         travel[s] += speed * t
                         twist = from_b + from_n
                         count = 0
-                        for g in range(groups):
+                        for g in range(hair_from[s], hair_to[s]):
                             w = share[s, g]
                             if w <= 0.0:
                                 continue
@@ -717,8 +790,10 @@ def render(
                                     n3[j, wrap(at - nut_gap[s] - o, size)] += x
                                     n2[j, wrap(at + o, size)] += x
                     else:
-                        for g in range(groups):            # hair off the string
+                        for g in range(warm_from[s], warm_to[s]):      # hair off the string
                             temperature[s, g] *= 1.0 - damp_c
+                            if temperature[s, g] < 1e-9:               # cold: no need to compute it
+                                temperature[s, g] = 0.0
                             hair_x[s, g] = 0.0
                     tors_b[s, at] = from_n + ft / zt
                     tors_n[s, at] = from_b + ft / zt

@@ -151,7 +151,7 @@ class PlayTab(ttk.Frame):
         second = Flow(self, self.theme)
         second.pack(fill="x", padx=px(6), pady=px(2))
         self.device = self._combo(second, "Output", ["Default"], 34, self._audio,
-                                  "On Windows, WASAPI devices answer fastest; MME and DirectSound are slower.")
+                                  "On Windows, WASAPI devices answer fastest, above all \"exclusive\", which silences the other programs.")
         self.rate = self._combo(second, "Rate (Hz)", list(map(str, RATES)), 7, self._audio)
         self.block = self._combo(second, "Buffer", list(map(str, SIZES)), 5, self._audio,
                                  "Samples computed at once. Smaller: less delay, but more risk of clicks.")

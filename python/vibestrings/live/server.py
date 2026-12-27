@@ -18,10 +18,14 @@ import numpy as np
 SIZES = (32, 64, 128, 256, 512, 1024, 2048)
 RATES = (44100, 48000, 88200, 96000)
 REPORT = 0.1             # s
+EXCLUSIVE = ", exclusive)"
 
 
 def outputs(sd):
-    """Output devices: [(number, name with its driver)], the usual one first."""
+    """Output devices: [(number, name with its driver)], the usual one first.
+
+    WASAPI devices come twice. "Exclusive" goes around the mixer of Windows and its delay, and silences the other programs.
+    """
     apis = [a["name"] for a in sd.query_hostapis()]
     usual = sd.default.device[1]
     # On Windows, the default of PortAudio is the slowest driver: take the same device under WASAPI.
@@ -29,7 +33,22 @@ def outputs(sd):
         if "WASAPI" in a["name"] and a["default_output_device"] >= 0:
             usual = a["default_output_device"]
     found = [(i, f"{d['name']} ({apis[d['hostapi']]})") for i, d in enumerate(sd.query_devices()) if d["max_output_channels"] >= 1]
-    return sorted(found, key=lambda x: x[0] != usual)
+    found = sorted(found, key=lambda x: x[0] != usual)
+    if hasattr(sd, "WasapiSettings"):
+        found += [(i, name[:-1] + EXCLUSIVE) for i, name in found if "WASAPI" in name]
+    return found
+
+
+def wasapi(sd, name):
+    """extra_settings of a stream on the output called `name`."""
+    if "WASAPI" not in name or not hasattr(sd, "WasapiSettings"):
+        return None
+    if name.endswith(EXCLUSIVE):
+        return sd.WasapiSettings(exclusive=True)
+    try:                                     # Windows then changes the rate itself when the device has another one
+        return sd.WasapiSettings(auto_convert=True)
+    except TypeError:                        # an older sounddevice
+        return None
 
 
 class Player:
@@ -220,15 +239,9 @@ class Server:
             found = outputs(self.sd)
             if not found:
                 raise RuntimeError("no device")
-            number = next((i for i, name in found if name == self.settings["device"]), found[0][0])
+            number, name = next((x for x in found if x[1] == self.settings["device"]), found[0])
             info = self.sd.query_devices(number)
             channels = min(2, info["max_output_channels"])
-            extra = None
-            if "WASAPI" in dict(found)[number] and hasattr(self.sd, "WasapiSettings"):
-                try:                         # Windows then changes the rate itself when the device has another one
-                    extra = self.sd.WasapiSettings(auto_convert=True)
-                except TypeError:            # an older sounddevice
-                    extra = None
             engine = Engine(self.kit, rate, self.room)
             engine.volume = engine.reached = self.volume
             engine.wet = engine.wet_reached = self.wet
@@ -242,7 +255,7 @@ class Server:
                 out[:] = x if channels == 2 else x.mean(1, keepdims=True)
 
             stream = self.sd.OutputStream(samplerate=rate, blocksize=block, device=number, channels=channels, dtype="float32",
-                                          latency="low", callback=callback, extra_settings=extra)
+                                          latency="low", callback=callback, extra_settings=wasapi(self.sd, name))
             player.engine = engine
             player.xruns = player.late = player.blocks = player.top = 0
             gc.collect()
@@ -252,7 +265,7 @@ class Server:
             player.engine = None
             return {"what": "audio", "error": f"the audio output cannot be opened: {error}"}
         self.stream = stream
-        return {"what": "audio", "error": "", "device": dict(found)[number], "rate": int(rate), "block": block,
+        return {"what": "audio", "error": "", "device": name, "rate": int(rate), "block": block,
                 "output_latency": float(stream.latency), "latency": float(stream.latency) + block / rate + engine.delay}
 
     def close_stream(self):

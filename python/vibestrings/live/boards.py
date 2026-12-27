@@ -5,6 +5,7 @@ the 48 kHz of the grid. Each string is computed alone, so several can be compute
 """
 from __future__ import annotations
 
+import os
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -114,7 +115,7 @@ class _String:
 class LiveBoardStrings:
     """The calls of `bank.LiveStrings` that a plucked instrument needs, for strings that can hit the board."""
 
-    def __init__(self, bank, threads=3):
+    def __init__(self, bank, threads=None):
         self.bank, self.fs = bank, bank.fs
         self.reach = bank.reach
         count = self.count = len(bank.plucked.strings)
@@ -122,6 +123,7 @@ class LiveBoardStrings:
         self.stop_at, self.target, self.pitch, self.pace = (np.zeros(count) for _ in range(4))
         self.sway, self.swayed = np.zeros(count), np.zeros(count)
         self.pushes, self.end_at = [], np.zeros((count, 2))              # m, where each stop is
+        threads = threads or min(count, (os.cpu_count() or 2) - 1)       # the strings wait for each other: one core each if possible
         self.pool = ThreadPoolExecutor(threads) if threads > 1 else None
         self.owner = [np.array([k for k, _ in laws], np.int64) for *_, laws in bank.coils]
         self.law = [np.array([law for _, law in laws], float).reshape(-1, 5) for *_, laws in bank.coils]

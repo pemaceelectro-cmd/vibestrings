@@ -17,7 +17,7 @@ import numpy as np  # noqa: E402
 from vibestrings.acoustics.scene import Room  # noqa: E402
 from vibestrings.live import rig  # noqa: E402
 from vibestrings.live.engine import Engine, warm  # noqa: E402
-from vibestrings.live.server import SIZES, Player, outputs  # noqa: E402
+from vibestrings.live.server import SIZES, Player, outputs, wasapi  # noqa: E402
 from vibestrings.presets.library import Library  # noqa: E402
 
 FS = 48000
@@ -57,10 +57,11 @@ def measure(kit, block, seconds, room):
     return player, np.array(took), most
 
 
-def listen(kit, block, seconds, room):
-    """The same through the usual output device, at a low level."""
+def listen(kit, block, seconds, room, wanted):
+    """The same through an output device, at a low level."""
     import sounddevice as sd
-    number, name = outputs(sd)[0]
+    found = outputs(sd)
+    number, name = next((x for x in found if x[1] == wanted), found[0])
     player, step = Player(), busy_player(kit)
     player.engine = Engine(kit, FS, room)
     player.tell(("volume", 0.05))
@@ -72,9 +73,8 @@ def listen(kit, block, seconds, room):
         player.fill(x)
         out[:] = x
 
-    extra = sd.WasapiSettings(auto_convert=True) if "WASAPI" in name else None
     with sd.OutputStream(samplerate=FS, blocksize=block, device=number, channels=2, dtype="float32", latency="low", callback=callback,
-                         extra_settings=extra) as stream:
+                         extra_settings=wasapi(sd, name)) as stream:
         sd.sleep(int(1000 * seconds))
         total = stream.latency + block / FS + player.engine.delay
         return (f"{name}: {1000 * total:.1f} ms from a key to the output ({1000 * stream.latency:.1f} announced by the device), "
@@ -88,6 +88,7 @@ def main():
     parser.add_argument("--block", type=int, choices=SIZES, default=256)
     parser.add_argument("--seconds", type=float, default=5.0)
     parser.add_argument("--device", action="store_true", help="also play through the audio device")
+    parser.add_argument("--output", help="name of the audio device, as in the list of the Play tab; default: the usual one")
     a = parser.parse_args()
     room = Room(7.0, 9.0, 3.5)
     print(f"{a.block} samples at {FS} Hz: {1000 * a.block / FS:.1f} ms. Load: time of computation over time of sound.")
@@ -102,7 +103,7 @@ def main():
             print(f"{name:24}{ready:8.1f}s{took.mean():7.2f}{np.percentile(took, 99):7.2f}{took.max():7.2f}{np.sum(took > 1):6d}{most:9d}"
                   f"{player.engine.dropped:5d}{'  FAULT ' + player.engine.failure if player.engine.faults else ''}", flush=True)
             if a.device:
-                print("    " + listen(kit, a.block, a.seconds, room), flush=True)
+                print("    " + listen(kit, a.block, a.seconds, room, a.output), flush=True)
 
 
 if __name__ == "__main__":

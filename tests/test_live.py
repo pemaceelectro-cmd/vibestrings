@@ -657,6 +657,9 @@ class FakeSound:
 
     _initialize = _terminate
 
+    def WasapiSettings(self, **kw):
+        return kw
+
     def query_hostapis(self):
         return [{"name": "MME", "default_output_device": 0}, {"name": "Windows WASAPI", "default_output_device": 1}]
 
@@ -687,7 +690,8 @@ def test_server_from_the_preset_to_the_sound(guitar, monkeypatch):
     s = server.Server(pipe, sound, None)
     s.midi = Input(s.heard, ports)
     s.do("devices")
-    assert pipe.last("devices")["outputs"] == ["Speakers (Windows WASAPI)", "Speakers (MME)"] and pipe.last("devices")["inputs"] == ["Keys"]
+    assert pipe.last("devices")["outputs"] == ["Speakers (Windows WASAPI)", "Speakers (MME)", "Speakers (Windows WASAPI, exclusive)"]
+    assert pipe.last("devices")["inputs"] == ["Keys"]
     s.do("audio", None, 48000, 128)
     s.do("load", {"id": "x"}, {}, {})
     s.do("midi", "Keys")
@@ -704,6 +708,7 @@ def test_server_from_the_preset_to_the_sound(guitar, monkeypatch):
             heard.append(out.copy())
         return np.concatenate(heard)
 
+    assert stream.kw["device"] == 1 and stream.kw["extra_settings"] == {"auto_convert": True}
     assert not blocks(4).any()
     ports.heard(0x90, 64, 100, server.time.perf_counter())
     assert np.max(np.abs(blocks(40))) > 0
@@ -715,6 +720,13 @@ def test_server_from_the_preset_to_the_sound(guitar, monkeypatch):
     status.output_underflow = True
     blocks(10)
     assert s.status()["xruns"] > 0
+    for name, number, settings in (("Speakers (Windows WASAPI, exclusive)", 1, {"exclusive": True}), ("Speakers (MME)", 0, None)):
+        s.do("audio", name, 48000, 64)
+        assert not stream.active and pipe.last("audio")["device"] == name
+        stream = sound.streams[-1]
+        assert stream.kw["device"] == number and stream.kw["extra_settings"] == settings
+    s.do("audio", None, 48000, 128)
+    stream = sound.streams[-1]
     s.do("unload")
     assert not stream.active and ports.open_ is None and s.player.engine is None
     assert not blocks(1).any()
