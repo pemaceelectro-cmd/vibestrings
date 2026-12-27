@@ -129,6 +129,19 @@ def test_an_open_string_vibrates_through_the_string_beside_it(built, files, tmp_
     assert moved(0.5) > max(2.5, 2 * moved(0.0))
 
 
+@pytest.mark.parametrize("velocity", [60, 90, 105])
+def test_the_open_g_of_the_violin_speaks_at_once(built, files, tmp_path, velocity):
+    """A bow that reaches its speed as fast as on the E string makes the G string scratch for 0.2 to 0.7 s."""
+    x = in_cpp(built, files("bowed"), [(0, ("control", "vibrato", 0.0)), (0, ("on", 55, velocity))], 48000, tmp_path)[:, 0]
+
+    def repeats(start, size=735):                      # likeness of three periods and the next ones, 1 when the string is settled
+        y = x[start:start + size]
+        after = [x[start + lag:start + lag + size] for lag in range(230, 261)]
+        return max(y @ z / np.sqrt((y @ y) * (z @ z)) for z in after)
+
+    assert min(repeats(k) for k in range(9600, 36000, 480)) > 0.95
+
+
 def test_blocks_and_rates_do_not_change_the_sound(built, files, tmp_path):
     """Blocks of any size give the same samples, and another rate the same note. A finger or the wheel is left out: it glides over one block."""
     path = files("electric")

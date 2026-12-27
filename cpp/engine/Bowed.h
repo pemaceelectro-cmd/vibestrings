@@ -18,7 +18,8 @@ namespace vibestrings {
 struct BowStyle {
   explicit BowStyle(const InstrumentFile& file);
   std::vector<double> force, place;          // N and m from the bridge, per string
-  double speed, attack, longest, highRelief, highForce, lift, damping, bite, harmonicForce, tremoloRate;
+  std::vector<double> attack;                // s to reach the speed, per string
+  double speed, longest, highRelief, highForce, lift, damping, bite, harmonicForce, tremoloRate;
   double landing[2] = {0.0, 0.5};            // shares of the speed and force when the bow meets a string
   bool moving = false;                       // it is already moving then
   double vibratoCents, vibratoRate, vibratoLife;

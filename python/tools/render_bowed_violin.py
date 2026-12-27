@@ -26,7 +26,7 @@ VIOLIN = [replace(STR[k], eta_friction=3 * STR[k].eta_friction)
           for k in ("violin_g3", "violin_d4", "violin_a4", "violin_e5")]
 PLAYER = Player(strings=tuple(VIOLIN), open=(55, 62, 69, 76), body=violin_like_body(4),
                 force=(0.60, 0.55, 0.30, 0.23), distance=(0.038, 0.030, 0.030, 0.030),
-                speed=0.24, attack=0.025, high_relief=1.0, lift=0.0,
+                speed=0.24, attack=0.025, attack_growth=0.85, high_relief=1.0, lift=0.0,
                 vibrato_cents=13.0, vibrato_rate=5.7)
 # Chosen for the least scratching (sound that does not repeat from one period to the next)
 # with one slip per period: heavier scratches, lighter makes some fast notes jump an octave.

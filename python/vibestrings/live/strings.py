@@ -278,7 +278,7 @@ class LiveBowed:
     def _attack(self, s, stop, velocity, kind, slurred):
         """The bow takes string s, or turns on it."""
         t, w, v = self.now(), self._weight(s, stop, kind), self.direction * self._pace(s, kind)
-        fast = self.player.attack * (1.5 - 0.7 * velocity / 127)
+        fast = self.player.attack_on(s) * (1.5 - 0.7 * velocity / 127)
         bite = 1.0 if slurred else self.player.bite * (0.85 + 0.25 * velocity / 127)
         fresh = s not in self.under
         self.strings.damp(s, 0.0)                    # the hand that stopped the string leaves it
@@ -321,7 +321,7 @@ class LiveBowed:
         for s, kind in self.under.items():
             if kind in ("spiccato", "tremolo"):
                 continue
-            fast, v, w = 1.5 * self.player.attack, self.direction * self._pace(s, kind), self._weight(s, self.strings.stop_at[s], kind)
+            fast, v, w = 1.5 * self.player.attack_on(s), self.direction * self._pace(s, kind), self._weight(s, self.strings.stop_at[s], kind)
             self._set(s, [(t + 0.35 * fast, 0.0, 0.7 * w), (t + fast, 0.9 * v, w), (t + fast + 0.1, v, 1.05 * w)])
 
     # --- notes

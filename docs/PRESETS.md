@@ -38,7 +38,8 @@ There is no import of impulse responses (PATENTS.md, VS-P05).
 preset, the note it is tuned to and its own playing values. `left_hand`, `pluck`, `bow`, and for the electric instruments the
 pickups and the circuit, describe the rest. An electric instrument can have a `fingerboard` block (height of the strings,
 hollow, end, hardness, friction, and optionally height and hardness of the frets). Without frets, its strings then hit the board. With frets, they hit them when
-`pluck.technique` is `slap`; it is `fingers` when missing. Without this block the strings touch nothing, and cannot be slapped. The piano and the harpsichord keep their strings, hammers and jacks in the code and only expose their settings.
+`pluck.technique` is `slap`; it is `fingers` when missing. Without this block the strings touch nothing, and cannot be slapped.
+`bow.attack_s` is the time to reach the bow speed on the highest string; `bow.attack_growth`, 0 when missing, makes it longer on the lower ones. The piano and the harpsichord keep their strings, hammers and jacks in the code and only expose their settings.
 
 `python python/tools/build_presets.py` writes the bodies and the instruments of the repository from the definitions in the code.
 A test checks that both give the same engine objects, so run it again after a change in the code. The MIDI tools still use the

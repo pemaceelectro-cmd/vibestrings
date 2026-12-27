@@ -58,6 +58,8 @@ TECHNIQUE = Field(("pluck", "technique"), "Technique", kind="choice", choices=TE
 BOW = ("Bowing", (
     Field(("bow", "speed_m_per_s"), "Bow speed", "m/s", 0.02, 2.0, log=True),
     Field(("bow", "attack_s"), "Attack", "ms", 2e-3, 0.5, 1e3, log=True),
+    Field(("bow", "attack_growth"), "Slower attack on low strings", "", 0.0, 2.0, optional=True,
+          help="0: the same attack on all strings. Above, it grows as the pitch of the highest string over that of the string, to this power."),
     Field(("bow", "bite"), "Force at the attack", "%", 0.1, 2.0, 100.0),
     Field(("bow", "lift"), "Speed when the bow leaves", "%", 0.0, 1.0, 100.0),
     Field(("bow", "force_relief"), "Force relief on short strings", "", 0.0, 2.0, help="The force falls as the length of the stopped string to this power."),
@@ -290,7 +292,7 @@ def _with_strings(doc, kind, p, string_docs, body_doc):
     player = Player(
         strings=tuple(replace(s, eta_friction=bow["finger_loss"] * s.eta_friction) for s in found), open=tuning, body=built,
         force=tuple(row["bow_force_n"] for row in rows), distance=tuple(row["bow_to_bridge_m"] for row in rows),
-        speed=bow["speed_m_per_s"], attack=bow["attack_s"], vibrato_cents=bow["vibrato_cents"], vibrato_rate=bow["vibrato_rate_hz"],
+        speed=bow["speed_m_per_s"], attack=bow["attack_s"], attack_growth=bow.get("attack_growth", 0.0), vibrato_cents=bow["vibrato_cents"], vibrato_rate=bow["vibrato_rate_hz"],
         ear_partial=0, high_relief=bow["force_relief"], lift=bow["lift"], rehearsals=bow["rehearsals"],
         damping=bow["damping_n_s_per_m"], landing=tuple(landing) if landing else None, bite=bow["bite"],
         pluck_place=pluck["from_bridge_m"], pluck_force=plucked.force, pluck_damping=pluck["damping_n_s_per_m"],

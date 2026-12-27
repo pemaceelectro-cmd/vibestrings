@@ -28,7 +28,6 @@ BowStyle::BowStyle(const InstrumentFile& file) : neck(file, "stroke", 4.0) {
   for (const double x : file.numbers("stroke/force")) force.push_back(x);
   for (const double x : file.numbers("stroke/place")) place.push_back(x);
   speed = number("speed");
-  attack = number("attack");
   longest = number("longest");
   highRelief = number("high_relief");
   highForce = number("high_force");
@@ -48,6 +47,8 @@ BowStyle::BowStyle(const InstrumentFile& file) : neck(file, "stroke", 4.0) {
   const auto x = file.numbers("stroke/vibrato_habit");
   if (x.size() != 5 || force.size() != 4 || place.size() != 4 || neck.strings() != 4)
     throw std::runtime_error("the file has a bow that this engine does not play");
+  for (const int open : neck.tuning)                 // slower on the low strings, which else scratch before their waves settle
+    attack.push_back(number("attack") * std::pow(2.0, file.number("stroke/attack_growth") * (neck.tuning.back() - open) / 12.0));
   habit = {x[0], x[1], x[2], x[3], x[4]};
 }
 
@@ -147,7 +148,7 @@ void Bowed::leave(int s) {
 /// The bow takes a string, or turns on it.
 void Bowed::attack(int s, int stop, int velocity, Articulation kind, bool slurred) {
   const double t = now(), w = weight(s, stop, kind), v = direction_ * pace(kind);
-  const double fast = style_.attack * (1.5 - 0.7 * velocity / 127.0), bite = slurred ? 1.0 : style_.bite * (0.85 + 0.25 * velocity / 127.0);
+  const double fast = style_.attack[static_cast<std::size_t>(s)] * (1.5 - 0.7 * velocity / 127.0), bite = slurred ? 1.0 : style_.bite * (0.85 + 0.25 * velocity / 127.0);
   const bool fresh = !under_[s];
   strings_.damp(s, 0.0);                               // the hand that stopped the string leaves it
   under_[s] = true;
@@ -188,12 +189,12 @@ void Bowed::remind(const Reminder& what) {
 
 /// The bow comes to its end and goes back, under the same notes.
 void Bowed::turn() {
-  const double t = now(), fast = 1.5 * style_.attack;
+  const double t = now();
   direction_ = -direction_;
   since_ = t;
   for (int s = 0; s < kStrings; ++s) {
     if (!under_[s] || kind_[s] == Articulation::Spiccato || kind_[s] == Articulation::Tremolo) continue;
-    const double v = direction_ * pace(kind_[s]), w = weight(s, strings_.stopAt[s], kind_[s]);
+    const double fast = 1.5 * style_.attack[static_cast<std::size_t>(s)], v = direction_ * pace(kind_[s]), w = weight(s, strings_.stopAt[s], kind_[s]);
     set(s, {{t + 0.35 * fast, 0.0, 0.7 * w}, {t + fast, 0.9 * v, w}, {t + fast + 0.1, v, 1.05 * w}});
   }
 }

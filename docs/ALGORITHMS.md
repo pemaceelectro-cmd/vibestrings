@@ -155,11 +155,18 @@ limit is lower for the G string, about 1 N at 9 %. Single notes there settle in 
 demo's forces.
 
 The demo violinist (`tools/render_bowed_violin.py`) plays with 0.60, 0.55, 0.30 and 0.23 N on the
-G, D, A and E strings at level 1, less in high positions, forms the notes in 25 ms, and stops the
+G, D, A and E strings at level 1, less in high positions, forms the notes in 25 ms on the E string and in up to 71 on the G string, and stops the
 bow when it leaves for another string. These were tuned to reduce scratching, measured as the
 sound above 1.5 kHz that does not repeat from one period to the next: about 3 dB less in the
 slow phrase and 4 dB less in the fast one than with the first settings (0.70 to 0.40 N, 35 ms).
 Much lighter forces scratch less still, but fast notes then slip several times per period.
+
+**Attack of the low strings.** Thick strings accept only a slower start of the bow (Guettler, see the sources). With 25 ms on all strings,
+the open G of the violin was irregular for 0.3 s on average and up to 0.6 s when played alone and loud, up to 30 cents flat. The time to reach the speed
+now grows as (pitch of the highest string / pitch of the string)^0.85 on the violin (`attack_growth`): 71, 50, 35 and 25 ms. The open G settles in
+0.08 s on average, 0.18 s at worst over ten velocities. The exponent was set by measuring the periodicity, not on recordings. Less force
+instead made the note jump to the octave. Left as they are: a stopped G sharp or A on that string at the highest velocities, which can still
+break up now and then, and the other instruments, where a slower start changed little (viola, double bass) or only the lowest string (cello).
 
 ## Hammer
 
