@@ -11,6 +11,9 @@ constexpr double kNearest = 0.4, kFarthest = 1.7;      // places of the bow, ove
 constexpr double kSettle = 0.04;                       // s, time constant of the dynamics
 constexpr double kBounce = 0.09;                       // s, of a spiccato note
 constexpr double kBeside = 0.08;                       // s, before a finger comes beside an open string
+constexpr double kRinging = 0.08;                      // s, time constant of the speed at which the bow comes back to a string that it left
+constexpr double kBack = 0.7;                          // share of the speed when it comes back at once
+constexpr double kRetaken = 0.2;                       // s, silence under which the bow goes on in the same direction
 constexpr double kTravel = 0.03;                       // s, time constant of the place of the bow
 
 double usualPlace(Articulation kind) { return kind == Articulation::SulPonticello ? 0.45 : kind == Articulation::SulTasto ? 1.6 : 1.0; }
@@ -28,7 +31,6 @@ BowStyle::BowStyle(const InstrumentFile& file) : neck(file, "stroke", 4.0) {
   for (const double x : file.numbers("stroke/force")) force.push_back(x);
   for (const double x : file.numbers("stroke/place")) place.push_back(x);
   speed = number("speed");
-  attack = number("attack");
   longest = number("longest");
   highRelief = number("high_relief");
   highForce = number("high_force");
@@ -48,6 +50,8 @@ BowStyle::BowStyle(const InstrumentFile& file) : neck(file, "stroke", 4.0) {
   const auto x = file.numbers("stroke/vibrato_habit");
   if (x.size() != 5 || force.size() != 4 || place.size() != 4 || neck.strings() != 4)
     throw std::runtime_error("the file has a bow that this engine does not play");
+  for (const int open : neck.tuning)                 // slower on the low strings, which else scratch before their waves settle
+    attack.push_back(number("attack") * std::pow(2.0, file.number("stroke/attack_growth") * (neck.tuning.back() - open) / 12.0));
   habit = {x[0], x[1], x[2], x[3], x[4]};
 }
 
@@ -75,6 +79,7 @@ void Bowed::clear() {
   ++serial_;
   for (int s = 0; s < kStrings; ++s) {
     under_[s] = touched_[s] = false;
+    left_[s] = -1e9;
     beside_[s] = -1;
     ++fingered_[s];
     tracks_[s].count = harmonics_[s] = 0;
@@ -139,6 +144,7 @@ void Bowed::set(int s, std::initializer_list<Point> points) {
 void Bowed::leave(int s) {
   const double t = now(), speed = tracks_[s].at(t).speed;
   under_[s] = false;
+  left_[s] = t;
   alone(s);
   set(s, {{t + 0.03, style_.lift * speed, 0.0}});
   if (style_.damping > 0.0) later(0.03, Damp, s);
@@ -147,7 +153,7 @@ void Bowed::leave(int s) {
 /// The bow takes a string, or turns on it.
 void Bowed::attack(int s, int stop, int velocity, Articulation kind, bool slurred) {
   const double t = now(), w = weight(s, stop, kind), v = direction_ * pace(kind);
-  const double fast = style_.attack * (1.5 - 0.7 * velocity / 127.0), bite = slurred ? 1.0 : style_.bite * (0.85 + 0.25 * velocity / 127.0);
+  const double fast = style_.attack[static_cast<std::size_t>(s)] * (1.5 - 0.7 * velocity / 127.0), bite = slurred ? 1.0 : style_.bite * (0.85 + 0.25 * velocity / 127.0);
   const bool fresh = !under_[s];
   strings_.damp(s, 0.0);                               // the hand that stopped the string leaves it
   under_[s] = true;
@@ -161,8 +167,13 @@ void Bowed::attack(int s, int stop, int velocity, Articulation kind, bool slurre
   }
   const Point end[2] = {{t + fast, 0.9 * v, bite * w}, {t + fast + 0.12, v, 1.05 * w}};
   if (fresh) {
+    double moving = style_.landing[0];
+    if (!style_.moving) {                              // a bow that starts at rest on a ringing string fights with it, and scratches
+      moving = slurred ? 0.3 : 0.0;
+      moving += (kBack - moving) * std::exp(-(t - left_[s]) / kRinging);
+    }
     tracks_[s].count = 0;
-    tracks_[s].add({t, (style_.moving ? style_.landing[0] : slurred ? 0.3 : 0.0) * v, style_.landing[1] * w});
+    tracks_[s].add({t, moving * v, style_.landing[1] * w});
     set(s, {end[0], end[1]});
   } else if (!slurred) set(s, {{t + 0.3 * fast, 0.0, 0.6 * w}, end[0], end[1]});
   else set(s, {end[0], end[1]});
@@ -188,12 +199,12 @@ void Bowed::remind(const Reminder& what) {
 
 /// The bow comes to its end and goes back, under the same notes.
 void Bowed::turn() {
-  const double t = now(), fast = 1.5 * style_.attack;
+  const double t = now();
   direction_ = -direction_;
   since_ = t;
   for (int s = 0; s < kStrings; ++s) {
     if (!under_[s] || kind_[s] == Articulation::Spiccato || kind_[s] == Articulation::Tremolo) continue;
-    const double v = direction_ * pace(kind_[s]), w = weight(s, strings_.stopAt[s], kind_[s]);
+    const double fast = 1.5 * style_.attack[static_cast<std::size_t>(s)], v = direction_ * pace(kind_[s]), w = weight(s, strings_.stopAt[s], kind_[s]);
     set(s, {{t + 0.35 * fast, 0.0, 0.7 * w}, {t + fast, 0.9 * v, w}, {t + fast + 0.1, v, 1.05 * w}});
   }
 }
@@ -301,7 +312,7 @@ void Bowed::noteOn(int note, int velocity) {
   for (int k = 0; k < kStrings; ++k)
     if (under_[k] && k != s) leave(k);
   if (!slurred) {
-    direction_ = -direction_;
+    if (style_.moving || under_[s] || t - left_[s] > kRetaken) direction_ = -direction_;      // else the string still moves with the last stroke
     since_ = t;
   }
   if (!moved_) {

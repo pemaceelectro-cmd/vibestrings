@@ -1,6 +1,8 @@
 """Plucked, electric and bowed instruments under the keys: which string, which finger, which gesture."""
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from ..performance import slap, vibrato
@@ -200,7 +202,8 @@ class LiveBowed:
     """The violin family. Two strings at most sound together under the bow, neighbours.
 
     Keys that overlap are slurred: the same bow goes on, and the finger moves. Keys pressed within FRESH
-    seconds are a double stop. Detached keys change the direction of the bow. The level follows the velocity until the
+    seconds are a double stop. Detached keys change the direction of the bow, except on a string
+    that it has just left. The level follows the velocity until the
     dynamics control moves; from then on the control sets the level, and the velocity the attack.
     An open string has its vibrato from a finger on the string beside it, see `beside_open`.
     """
@@ -211,6 +214,9 @@ class LiveBowed:
     NEAREST, FARTHEST = 0.4, 1.7                     # places of the bow, over the usual one
     SETTLE = 0.04                                    # s, time constant of the dynamics
     BESIDE = 0.08                                    # s, before a finger comes beside an open string
+    RINGING = 0.08                                   # s, time constant of the speed at which the bow comes back to a string that it left
+    BACK = 0.7                                       # share of the speed when it comes back at once
+    RETAKEN = 0.2                                    # s, silence under which the bow goes on in the same direction
 
     def __init__(self, style, strings, pizzicato, now):
         """pizzicato: a `LivePlucked` for the notes without the bow."""
@@ -229,6 +235,7 @@ class LiveBowed:
         self.sways = [Sway(p.vibrato_habit, p.vibrato_rate, p.vibrato_cents, p.vibrato_life, seed=i) for i in range(4)]
         self.at_place = self.usual.copy()            # m, where the bow is on each string
         self.touched, self.harmonics = [False] * 4, [0] * 4
+        self.left = [-math.inf] * 4                  # when the bow last left each string
         self.beside = [None] * 4                     # the open string under the bow for which a finger vibrates on this one
         self.fingered = [0] * 4                      # times that a finger came or left, to know an old reminder
         self.kept = set()                            # keys up, held by the pedal
@@ -270,6 +277,7 @@ class LiveBowed:
         t = self.now()
         speed, _ = self._value(s, t)
         self.under.pop(s, None)
+        self.left[s] = t
         self._alone(s)
         self._set(s, [(t + 0.03, self.player.lift * speed, 0.0)])
         if self.player.damping:
@@ -278,7 +286,7 @@ class LiveBowed:
     def _attack(self, s, stop, velocity, kind, slurred):
         """The bow takes string s, or turns on it."""
         t, w, v = self.now(), self._weight(s, stop, kind), self.direction * self._pace(s, kind)
-        fast = self.player.attack * (1.5 - 0.7 * velocity / 127)
+        fast = self.player.attack_on(s) * (1.5 - 0.7 * velocity / 127)
         bite = 1.0 if slurred else self.player.bite * (0.85 + 0.25 * velocity / 127)
         fresh = s not in self.under
         self.strings.damp(s, 0.0)                    # the hand that stopped the string leaves it
@@ -292,7 +300,12 @@ class LiveBowed:
             return
         points = []
         if fresh:
-            moving, weight = self.player.landing or (0.3 if slurred else 0.0, 0.5)
+            # A bow that starts at rest on a ringing string fights with it, and scratches.
+            moving, weight = 0.3 if slurred else 0.0, 0.5
+            if self.player.landing:
+                moving, weight = self.player.landing
+            else:
+                moving += (self.BACK - moving) * math.exp(-(t - self.left[s]) / self.RINGING)
             self.tracks[s] = [(t, moving * v, weight * w)]
         elif not slurred:
             points.append((t + 0.3 * fast, 0.0, 0.6 * w))
@@ -321,7 +334,7 @@ class LiveBowed:
         for s, kind in self.under.items():
             if kind in ("spiccato", "tremolo"):
                 continue
-            fast, v, w = 1.5 * self.player.attack, self.direction * self._pace(s, kind), self._weight(s, self.strings.stop_at[s], kind)
+            fast, v, w = 1.5 * self.player.attack_on(s), self.direction * self._pace(s, kind), self._weight(s, self.strings.stop_at[s], kind)
             self._set(s, [(t + 0.35 * fast, 0.0, 0.7 * w), (t + fast, 0.9 * v, w), (t + fast + 0.1, v, 1.05 * w)])
 
     # --- notes
@@ -411,7 +424,9 @@ class LiveBowed:
         for other in [x for x in self.under if x != s]:
             self._leave(other)
         if not slurred:
-            self.direction, self.since = -self.direction, t
+            if self.player.landing or s in self.under or t - self.left[s] > self.RETAKEN:       # else the string still moves with the last stroke
+                self.direction = -self.direction
+            self.since = t
         if not self.moved:
             self.goal = max(0.25, velocity / 90)
             if not self.under:

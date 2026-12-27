@@ -155,11 +155,26 @@ limit is lower for the G string, about 1 N at 9 %. Single notes there settle in 
 demo's forces.
 
 The demo violinist (`tools/render_bowed_violin.py`) plays with 0.60, 0.55, 0.30 and 0.23 N on the
-G, D, A and E strings at level 1, less in high positions, forms the notes in 25 ms, and stops the
+G, D, A and E strings at level 1, less in high positions, forms the notes in 25 ms on the E string and in up to 71 on the G string, and stops the
 bow when it leaves for another string. These were tuned to reduce scratching, measured as the
 sound above 1.5 kHz that does not repeat from one period to the next: about 3 dB less in the
 slow phrase and 4 dB less in the fast one than with the first settings (0.70 to 0.40 N, 35 ms).
 Much lighter forces scratch less still, but fast notes then slip several times per period.
+
+**Attack of the low strings.** Thick strings accept only a slower start of the bow (Guettler, see the sources). With 25 ms on all strings,
+the open G of the violin was irregular for 0.3 s on average and up to 0.6 s when played alone and loud, up to 30 cents flat. The time to reach the speed
+now grows as (pitch of the highest string / pitch of the string)^0.85 on the violin (`attack_growth`): 71, 50, 35 and 25 ms. The open G settles in
+0.08 s on average, 0.18 s at worst over ten velocities. The exponent was set by measuring the periodicity, not on recordings. Less force
+instead made the note jump to the octave. Left as they are: a stopped G sharp or A on that string at the highest velocities, which can still
+break up now and then, and the other instruments, where a slower start changed little (viola, double bass) or only the lowest string (cello).
+
+**Notes played again, live.** A bow that starts at rest on a string that still rings fights with it: the low strings of the violin scratched again, whatever the
+attack time. The bow now comes back at up to 0.7 of its speed, less as the silence gets longer (time constant 0.08 s), and goes on in the direction of
+the last stroke when the silence is under 0.2 s, since the string still moves with it. On a silent string it starts at rest: a moving bow slips twice per
+period there, and the note jumps to the octave. These values were set on the model, by the periodicity of the sound and the slips under the hair, not measured on players.
+Irregular share of the time between 60 and 220 ms, eight detached notes on the G and D strings, 20 / 35 / 50 / 75 / 100 ms of silence: 20 / 10 / 11 / 14 / 17 % with
+one attack for all strings, 12 / 8 / 8 / 7 / 8 % with slower low strings, 0.4 / 5 / 4 / 3 / 6 % with both. The rest is mostly in loud notes. The A and E strings were clean before and stay so.
+The viola and the cello use it too; the double bass keeps its own `landing`.
 
 ## Hammer
 

@@ -28,7 +28,7 @@ HABIT = ("rate_spread", "depth_spread", "drift", "depth_memory", "second")
 COIL = ("resistance", "inductance", "capacitance", "eddy")
 KNOBS = ("volume_pot", "tone_pot", "tone_capacitor", "blend_pot", "cable", "amplifier", "volume", "tone")
 STROKE = ("speed", "attack", "vibrato_cents", "vibrato_rate", "vibrato_life", "high_relief", "high_force", "lift", "damping", "bite",
-          "harmonic_force", "tremolo_rate")
+          "harmonic_force", "tremolo_rate", "attack_growth")
 EMPTY = -128             # no stop there, in the table of a hand, where -1 is the stop under its position
 
 

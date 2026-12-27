@@ -71,7 +71,7 @@ class Player:
     force: tuple             # N, per string, for the open string
     distance: float | tuple  # m, bow to bridge; one value, or one per string
     speed: float             # m/s
-    attack: float            # s, to reach the bow speed
+    attack: float            # s, to reach the bow speed; on the highest string, see `attack_on`
     vibrato_cents: float
     vibrato_rate: float      # Hz, mean; each note has its own
     ear_partial: int = 1     # partial listened to for the pitch; low ones can be weak.
@@ -93,6 +93,7 @@ class Player:
     vibrato_life: float = 1.0      # 0: a perfect sine, 1: as irregular as a real hand, see `vibrato`
     reach: int = 19                # semitones above the open string, within the fingerboard
     top_reach: int = 27            # the same on the highest string
+    attack_growth: float = 0.0     # the attack grows as (pitch of the highest string over that of the string)^this
     tremolo_rate: float = 13.0     # strokes per second, assumed
     harmonic_force: float = 0.4    # share of the usual force when a light finger is on the string
 
@@ -131,6 +132,10 @@ class Player:
         if 0 < note.pitch - self.open[-1] <= self.top_reach:
             return len(self.open) - 1
         raise ValueError(f"note {note.pitch} is out of the range of this instrument")
+
+    def attack_on(self, string):
+        """s, to reach the bow speed on a string: a low one that is started too fast scratches before its waves settle."""
+        return self.attack * 2 ** (self.attack_growth * (self.open[-1] - self.open[string]) / 12)
 
     def closer(self, semitones):
         """The bow follows the shorter string above the octave: factor on its distance to the bridge."""
@@ -236,7 +241,7 @@ class Player:
                 direction = -direction
             speed = self.speed * n.level**0.7 * direction
             force = self.weight(s, semitones, n.level)
-            fast = min(self.attack, 0.2 * length)
+            fast = min(self.attack_on(s), 0.2 * length)
             end = t + length * (1 - n.gap)
             start = max(t, points[-1][0] + 1e-3) if points else t
             for time, v, f in self.stroke(n, points, start, end, speed, force, fast) if n.bowed else ():

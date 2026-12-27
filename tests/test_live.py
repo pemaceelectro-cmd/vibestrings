@@ -317,6 +317,10 @@ def test_detached_notes_turn_the_bow_and_overlapping_ones_do_not(violin):
     assert not voice.under
     clock.run(0.05)
     voice.note_on(71, 80)
+    assert voice.direction == first                  # the string still moves with the last stroke
+    voice.note_off(71)
+    clock.run(0.3)
+    voice.note_on(71, 80)
     assert voice.direction == -first
     clock.run(violin.parts["style"].stroke + 0.2)   # the bow has an end
     assert voice.direction == first

@@ -249,6 +249,14 @@ def test_the_finger_beside_an_open_string():
     assert [beside_open((28, 33, 38, 43), s) for s in range(4)] == [(1, 7), (2, 7), (3, 7), (2, 5)]
 
 
+def test_the_bow_starts_low_strings_more_slowly():
+    even = replace(FIDDLER, attack_growth=0.0)
+    assert [even.attack_on(s) for s in range(4)] == [even.attack] * 4
+    slower = [FIDDLER.attack_on(s) for s in range(4)]
+    assert slower == sorted(slower, reverse=True) and slower[3] == FIDDLER.attack
+    assert 0.06 < slower[0] < 0.08
+
+
 def test_legato_keeps_the_string_sounding_without_a_click():
     """T11: between slurred notes on a string, the level hardly falls and nothing cracks."""
     tune = (69, 71, 73, 74, 71)

@@ -129,6 +129,42 @@ def test_an_open_string_vibrates_through_the_string_beside_it(built, files, tmp_
     assert moved(0.5) > max(2.5, 2 * moved(0.0))
 
 
+def unlike(x, note, start, seconds):
+    """Share of the time when three periods do not look like the next ones: the string scratches. One look per 5 ms."""
+    period = 48000 / (440 * 2 ** ((note - 69) / 12))
+    size, lags = round(3 * period), range(round(0.96 * period), round(1.04 * period) + 1)
+    bad = []
+    for k in range(int(start * 48000), int((start + seconds) * 48000), 240):
+        y = x[k:k + size]
+        bad.append(max(y @ z / np.sqrt((y @ y) * (z @ z)) for z in (x[k + lag:k + lag + size] for lag in lags)) < 0.95)
+    return np.mean(bad)
+
+
+@pytest.mark.parametrize("velocity", [60, 90, 105])
+def test_the_open_g_of_the_violin_speaks_at_once(built, files, tmp_path, velocity):
+    """A bow that reaches its speed as fast as on the E string makes the G string scratch for 0.2 to 0.7 s."""
+    x = in_cpp(built, files("bowed"), [(0, ("control", "vibrato", 0.0)), (0, ("on", 55, velocity))], 48000, tmp_path)[:, 0]
+    assert unlike(x, 55, 0.2, 0.55) == 0
+
+
+@pytest.mark.parametrize("silence", [0.02, 0.1])
+def test_a_note_played_again_on_a_ringing_string_speaks_at_once(built, files, tmp_path, silence):
+    """Low strings of the violin, eight notes in a row: a bow that starts at rest on a string that rings scratches for up to 0.3 s."""
+    def one(job):
+        note, velocity = job
+        place = tmp_path / f"{note}-{velocity}"
+        place.mkdir()
+        events = [(0, ("control", "vibrato", 0.0))]
+        for k in range(8):
+            events += [(k * 14400, ("on", note, velocity)), (k * 14400 + 14400 - int(48000 * silence), ("off", note))]
+        x = in_cpp(built, files("bowed"), events, 8 * 14400, place)[:, 0]
+        return np.mean([unlike(x, note, 0.3 * k + 0.06, 0.16) for k in range(1, 8)])
+
+    files("bowed")
+    with ThreadPoolExecutor() as pool:
+        assert np.mean(list(pool.map(one, [(n, v) for n in (55, 57, 62, 64) for v in (60, 90, 110)]))) < 0.13
+
+
 def test_blocks_and_rates_do_not_change_the_sound(built, files, tmp_path):
     """Blocks of any size give the same samples, and another rate the same note. A finger or the wheel is left out: it glides over one block."""
     path = files("electric")

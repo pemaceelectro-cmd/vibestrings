@@ -229,7 +229,7 @@ def _bowed(e):
     s = part(e, "stroke")
     player = Player(strings=(), open=tuple(s["tuning"].tolist()), body=None, force=tuple(s["force"].tolist()), distance=tuple(s["place"].tolist()),
                     landing=tuple(s["landing"].tolist()) or None, vibrato_habit=Habit(**dict(zip(HABIT, s["vibrato_habit"].tolist()))),
-                    **named(s, (*STROKE, "reach", "top_reach")))
+                    **named(s, [x for x in (*STROKE, "reach", "top_reach") if x in s]))
     return Style(player, _hand(s), 0.0, s["longest"].item())
 
 

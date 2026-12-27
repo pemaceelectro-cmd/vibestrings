@@ -149,7 +149,7 @@ def gestures(style, notes, fixes, seed=0):
             x = n.pitch - player.open[s]
             f = player.weight(s, x, n.level)
             f *= 1.3 if n.roll else 1.0
-            fast = min(player.attack, 0.2 * (b - a))
+            fast = min(player.attack_on(s), 0.2 * (b - a))
             new = []
             if not points:
                 new.append((a, moving * v, weight * f))

@@ -120,6 +120,8 @@ def instrument_parameters(p, names, style):
             top_reach_semitones=q.top_reach, longest_stroke_s=style.stroke, broken_chord_s=style.roll, rehearsals=q.rehearsals,
             vibrato_cents=q.vibrato_cents, vibrato_rate_hz=q.vibrato_rate, vibrato_habit=_name(instruments.HABITS, q.vibrato_habit),
             vibrato_life=q.vibrato_life)
+        if q.attack_growth:
+            out["bow"]["attack_growth"] = q.attack_growth
     if p.electric:
         c, b = p.electric.circuit, p.electric.board
         if b:
