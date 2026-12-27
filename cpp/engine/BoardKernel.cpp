@@ -122,13 +122,14 @@ void BoardKernel::advance(int axis, const double* share, double c1, double c2, d
   int i = 0;
   for (; i + 4 <= n; i += 4) {
     const Pack slope = Pack::load(w + i + 1) - Pack::load(w + i), strain = slope + Pack::load(y + i + 1) - Pack::load(y + i);
-    Pack sum = Pack::all(0.0);
-    for (int r = 0; r < kRelaxations; ++r) {
+    // Written out, because not every compiler unrolls it.
+    const auto follow = [&](int r, Pack sum) {
       const Pack x = Pack::fma(a[r], Pack::load(row[r] + i), b[r] * strain);
       x.store(row[r] + i);
-      sum = Pack::fma(g[r], x, sum);
-    }
-    sum.store(followed + i);
+      return Pack::fma(g[r], x, sum);
+    };
+    static_assert(kRelaxations == 6, "one line for each");
+    (follow(4, follow(2, follow(0, Pack::all(0.0)))) + follow(5, follow(3, follow(1, Pack::all(0.0))))).store(followed + i);
   }
   for (; i < n; ++i) {
     const double strain = w[i + 1] - w[i] + y[i + 1] - y[i];

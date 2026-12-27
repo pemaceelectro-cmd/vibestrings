@@ -627,19 +627,25 @@ void StringKernel::run(int n, const Controls* controls, double* bodyOut, double*
       const StringSet& p = sets[static_cast<std::size_t>(coil.string)];
       double sum[2] = {0.0, 0.0};
       const int size = layout.lineSize, middle = std::min(std::max(-coil.first, 0), layout.coilWidth);      // weights on the nut side
-      int here = wrap(at + coil.first, size), there = wrap(at - p.nutGap - coil.first, size);
-      for (int m = 0; m < middle; ++m) {
-        for (int a = 0; a < 2; ++a) sum[a] += coil.weight[m] * (x.n2[a][here] + x.n3[a][there]);
-        here = here + 1 == size ? 0 : here + 1;
-        there = there ? there - 1 : size - 1;
-      }
-      here = wrap(at - coil.first - middle, size);
-      there = wrap(at - p.dist + coil.first + middle, size);
-      for (int m = middle; m < layout.coilWidth; ++m) {
-        for (int a = 0; a < 2; ++a) sum[a] += coil.weight[m] * (x.r1[a][here] + x.l1[a][there]);
-        here = here ? here - 1 : size - 1;
-        there = there + 1 == size ? 0 : there + 1;
-      }
+      // Both waves are read along the string: one forwards in its line, the other backwards, in stretches where neither starts again.
+      const auto read = [&](const double* const* ahead, const double* const* back, int up, int down, int from, int to) {
+        for (int m = from; m < to;) {
+          const int run = std::min({to - m, size - up, down + 1});
+          const double *weight = coil.weight + m, *f0 = ahead[0] + up, *f1 = ahead[1] + up, *b0 = back[0] + down, *b1 = back[1] + down;
+          double x0 = 0.0, x1 = 0.0;
+          for (int k = 0; k < run; ++k) {
+            x0 += weight[k] * (f0[k] + b0[-k]);
+            x1 += weight[k] * (f1[k] + b1[-k]);
+          }
+          sum[0] += x0;
+          sum[1] += x1;
+          m += run;
+          up = up + run == size ? 0 : up + run;
+          down = down < run ? size - 1 : down - run;
+        }
+      };
+      read(x.n2, x.n3, wrap(at + coil.first, size), wrap(at - p.nutGap - coil.first, size), 0, middle);
+      read(x.l1, x.r1, wrap(at - p.dist + coil.first + middle, size), wrap(at - coil.first - middle, size), middle, layout.coilWidth);
       for (int a = 0; a < 2; ++a) coilOut[static_cast<int>(2 * r) + a][i] = sum[a];
     }
     ++position;
