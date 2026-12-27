@@ -425,6 +425,8 @@ Use this table during technical design and code review.
   - JP6149354B2 (priority 2012, indexed active): key switches and a delay before each sound. Claims seen only in summary, about organ feet that follow each other; the harpsichord is in the description. **To be read** before a
     distribution in Japan: here the choirs of a key also start one after the other, from the height of their plectra and the speed of the jack.
   - US4418601A (string snubbing, 1983) is expired. JPH0363079 and US5003859 came up and were not read.
+- **Release of the keys (added 2026-12-27):** the quill that passes back over the string is the pluck of the engine with a small force, and the damper is a resistance on the string; no
+  recorded release sound is played (that is the method of Valimaki et al. 2004). A web query on harpsichord releases returned US11094307, whose text could not be read: **open**.
 - No claim on a simulated jack or plectrum was seen. A screening, not an exhaustive search, and not a legal opinion. VS-P01, VS-P02 and VS-P06 remain open for the engine.
 
 ### 6.13 Live playing (2026-12-27)

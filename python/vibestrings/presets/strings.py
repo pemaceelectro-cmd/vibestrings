@@ -24,6 +24,8 @@ PLAIN = (
 LOSSES = (
     Field(("eta_friction",), "Friction loss", "×10⁻⁴", 0.0, 0.05, 1e4, help="The same at all frequencies: sets the sustain."),
     Field(("eta_bending",), "Bending loss", "×10⁻³", 0.0, 0.5, 1e3, help="Damps the high partials."),
+    Field(("air_excess_m",), "Extra air damping", "mm", 0.0, 0.005, 1e3, optional=True,
+          help="Raises the damping by the air, most on thin strings. 0.2 for nylon and gut, 0 for clean metal."),
 )
 TORSION = (
     Field(("torsion_speed_ratio",), "Torsion wave speed", "× transverse", 1.5, 20.0, optional=True, help="Used by the bow only."),

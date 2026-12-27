@@ -8,7 +8,7 @@ from ..electric.circuit import Circuit
 from ..electric.instruments import ElectricInstrument
 from ..electric.pickups import Field as Flux
 from ..electric.pickups import MagneticPickup
-from ..exciters.pluck import BASS_FINGER, FINGER, NAIL, PICK
+from ..exciters.pluck import BASS_FINGER, FINGER, HARD_PICK, NAIL, PICK
 from ..instruments.grand_piano import PianoSettings
 from ..instruments.harpsichord import REGISTRATIONS, HarpsichordSettings
 from ..model.fingerboard import Fingerboard
@@ -22,7 +22,7 @@ from . import bodies, strings
 from .fields import Field, PresetError, check_fields, get
 
 KINDS = ("acoustic", "electric", "piano", "harpsichord")
-PROFILES = {"finger": FINGER, "nail": NAIL, "pick": PICK, "bass finger": BASS_FINGER}
+PROFILES = {"finger": FINGER, "nail": NAIL, "pick": PICK, "hard pick": HARD_PICK, "bass finger": BASS_FINGER}
 HANDS = {"violin": fingering.VIOLIN, "cello": fingering.CELLO, "bass": fingering.BASS, "guitar": fingering.GUITAR}
 HABITS = {"violin": vibrato.VIOLIN, "viola": vibrato.VIOLA, "cello": vibrato.CELLO, "bass": vibrato.BASS}
 STRINGS_MAX = 12

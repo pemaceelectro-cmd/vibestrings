@@ -442,8 +442,8 @@ class StringSimulator:
         self.sample = 0
 
     def _apply(self, event):
-        if self.p.axes == 1 and getattr(event, "angle", 0.0) != 0.0:
-            raise ValueError("these strings only move across the plate; use angle 0")
+        if self.p.axes == 1 and abs(np.sin(getattr(event, "angle", 0.0))) > 1e-9:
+            raise ValueError("these strings only move across the plate; use angle 0 or pi")
         if isinstance(event, Strike):
             self._strike(event)
             return

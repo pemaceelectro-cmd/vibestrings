@@ -16,42 +16,42 @@
         "open_note": 40,
         "detune_cents": 0.0,
         "pluck_force_n": 2.6,
-        "pluck_with": "pick"
+        "pluck_with": "hard pick"
       },
       {
         "string": "bronze_a2",
         "open_note": 45,
         "detune_cents": 0.0,
         "pluck_force_n": 2.8,
-        "pluck_with": "pick"
+        "pluck_with": "hard pick"
       },
       {
         "string": "bronze_d3",
         "open_note": 50,
         "detune_cents": 0.0,
         "pluck_force_n": 2.8,
-        "pluck_with": "pick"
+        "pluck_with": "hard pick"
       },
       {
         "string": "bronze_g3",
         "open_note": 55,
         "detune_cents": 0.0,
         "pluck_force_n": 2.6,
-        "pluck_with": "pick"
+        "pluck_with": "hard pick"
       },
       {
         "string": "steel_b3",
         "open_note": 59,
         "detune_cents": 0.0,
         "pluck_force_n": 2.6,
-        "pluck_with": "pick"
+        "pluck_with": "hard pick"
       },
       {
         "string": "steel_e4",
         "open_note": 64,
         "detune_cents": 0.0,
         "pluck_force_n": 2.6,
-        "pluck_with": "pick"
+        "pluck_with": "hard pick"
       }
     ],
     "left_hand": {

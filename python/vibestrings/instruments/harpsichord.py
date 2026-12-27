@@ -21,6 +21,13 @@ BUFF_LOSS = 0.02             # loss factor added by the leather, assumed
 STAGGER = 1.2e-3             # m, height between the plectra of two choirs: they do not pluck together
 # A quill is a small beam: it bends in proportion to the force, about 1 mm at 1.6 N (Pate et al.). Damping, slip: assumed.
 QUILL = PluckProfile("quill", 1.6e3, 1.0, 0.05, 0.03e-3, 0.30, 0.10)
+# The key is let go: the jacks fall together. Each quill, above its string since the pluck, comes back on it, turns away on its
+# tongue and slips under it; then the cloth of the damper lands. All assumed.
+FALL = 0.15                  # m/s
+OVER = 0.8e-3                # m, from the string to the quill of the choir that plucks last, key down
+DROP = 1.2e-3                # m, from the passage of the quill to the damper
+BRUSH = 0.06                 # force of the tongue when it gives way, share of the force of the pluck
+CLOTH = 1.0                  # resistance of the cloth at its place on the string, in 2 Z0
 # Jacks and keys. Levels and decays: the release of the keys of a recorded harpsichord, and what its notes hold
 # under their fundamental for the key bottom, extended above 700 Hz with the spectrum of the release. Put at the level of the
 # notes of this model.
@@ -88,22 +95,46 @@ class Harpsichord:
         begin = max(0.0, out - lift / speed)
         return Pluck(begin, i, jack.force, 0.0, replace(QUILL, speed=speed * F_REF / jack.force))
 
+    def brush(self, i):
+        """The quill of string i passes back over it."""
+        force = BRUSH * self.jacks[i].force
+        return Pluck(0.0, i, force, np.pi, replace(QUILL, speed=FALL * F_REF / force))
+
+    def damper(self, i):
+        """The cloth stops the high partials first, those that move where it touches; `absorption` stands for its width."""
+        return Damp(0.0, i, CLOTH * 2 * self.strings[i].impedance, self._absorption(i))
+
+    def falls(self, key):
+        """[(string, seconds from the release of the key to the passage of its quill, then to its damper)], the last choir first."""
+        mine = self.of_key[key]
+        times = [(OVER + (len(mine) - 1 - order) * STAGGER) / FALL for order in range(len(mine))]
+        return [(i, t, t + DROP / FALL) for i, t in zip(mine, times)][::-1]
+
     def events(self, presses):
-        out = [Damp(0.0, i, 0.0, self._absorption(i)) for i in range(len(self.jacks))]
+        out = [self.damper(i) for i in range(len(self.jacks))]
         latest = {}
         for p in sorted(presses, key=lambda p: p.start):
             for order, i in enumerate(self.of_key[p.key]):
                 pluck = self._pluck(i, p.start, p.speed, order)
                 if i in latest:              # the damper has to land before the jack rises again
-                    out.append(Damp(max(latest[i][0], min(latest[i][1], pluck.time - 0.02)), i, 0.0, self._absorption(i)))
+                    out += self._fall(i, *latest[i], pluck.time - 0.02)
                 out.append(pluck)
-                latest[i] = pluck.time + 1e-3, max(p.end, p.start + 0.03)
-        return out + [Damp(end, i, 0.0, self._absorption(i)) for i, (_, end) in latest.items()]
+                latest[i] = p.key, pluck.time + 1e-3, max(p.end, p.start + 0.03)
+        for i, last in latest.items():
+            out += self._fall(i, *last, np.inf)
+        return out
+
+    def _fall(self, i, key, plucked, end, before):
+        """Events of string i when its key is let go at `end`. The damper lands before `before`, and after the pluck."""
+        quill, damper = next((a, b) for j, a, b in self.falls(key) if j == i)
+        land = max(plucked, min(end + damper, before))
+        quill = land + quill - damper
+        return [replace(self.brush(i), time=quill)] * (quill > plucked + 0.02) + [replace(self.damper(i), time=land)]
 
     def _absorption(self, i):
-        """Felt of the jack on the string: 60 dB in 0.5 s at F1, 0.15 s at F6. Assumed."""
+        """What the cloth takes from all partials: 60 dB in 0.8 s at F1, 0.25 s at F6. Assumed."""
         jack = self.jacks[i]
-        return 1 - 10 ** (-3 / (jack.string.f0 * np.interp(jack.key, (1, 61), (0.5, 0.15))))
+        return 1 - 10 ** (-3 / (jack.string.f0 * np.interp(jack.key, (1, 61), (0.8, 0.25))))
 
     def render(self, presses, seconds=None, stereo=False, noise=None):
         """Sound at about 1 m, Pa: [sample] or, in stereo, [sample, left and right microphone]."""

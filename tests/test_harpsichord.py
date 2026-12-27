@@ -123,6 +123,28 @@ def test_the_damper_stops_the_note():
     assert level(x[int(0.9 * FS):int(1.0 * FS)]) < level(x[int(0.4 * FS):int(0.5 * FS)]) - 40
 
 
+def test_the_jacks_fall_one_after_the_other():
+    made = Harpsichord((32,), HarpsichordSettings(registration="full"))
+    falls = made.falls(32)
+    assert [i for i, *_ in falls] == made.of_key[32][::-1]       # the last one that plucked is the lowest
+    assert all(0 < quill < damper < 0.05 for _, quill, damper in falls) and falls[0][1] < falls[1][1] < falls[2][1]
+
+
+def test_the_quill_is_heard_when_it_comes_back_and_the_felt_stops_the_high_partials_first():
+    x, made = play(32, LOWER, hold=2.0, seconds=2.6)
+    end, w = 2.0, np.hanning(1200)
+    late = made.falls(32)[0][1]
+    snap = np.abs(np.diff(x, 2))
+    before, quill = snap[int((end - 0.03) * FS):int(end * FS)].max(), snap[int((end + late) * FS):int((end + late + 0.012) * FS)].max()
+    assert 1.5 < quill / before and quill < 0.2 * snap[:int(0.2 * FS)].max()      # a small sound, far under the note
+
+    def band(t, low, high):
+        spectrum = np.abs(np.fft.rfft(x[int(t * FS):int(t * FS) + 1200] * w)) ** 2
+        f = np.fft.rfftfreq(1200, 1 / FS)
+        return 10 * np.log10(spectrum[(f >= low) & (f < high)].sum())
+    assert band(end - 0.03, 1500, 6000) - band(end + 0.1, 1500, 6000) > band(end - 0.03, 200, 700) - band(end + 0.1, 200, 700) + 5
+
+
 def test_registrations():
     sounds = {name: play(32, HarpsichordSettings(registration=name), seconds=1.0) for name in REGISTRATIONS}
     assert {n: len(h.strings) for n, (_, h) in sounds.items()} == {"lower 8'": 1, "upper 8'": 1, "8' + 8'": 2, "8' + 4'": 2, "full": 3, "4'": 1, "buff": 1}
