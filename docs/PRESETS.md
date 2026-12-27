@@ -73,6 +73,7 @@ The "Play" tab plays the instrument live, one MIDI input at a time:
 - Escape, or "All notes off", stops every note.
 - The bottom line gives the delay announced by the audio device plus that of the engine, the load, the strings that sound, the dropouts, and the
   notes refused because no string was free for them. A smaller buffer shortens the delay and leaves less margin.
+- On Windows, an output whose name ends in "exclusive" goes around the mixer of the system and halves the delay or better; the other programs are silent meanwhile.
 
 ![Strings](images/editor_strings.png)
 ![Bodies](images/editor_bodies.png)

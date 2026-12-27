@@ -32,7 +32,7 @@
 | Editors | Strings, bodies and instruments first; the ensemble, the microphones and the performance come with stages 8 to 10 | Chosen by Pierre, 2026-12-27 |
 | Listening in the editors | A note or a phrase computed on demand in a second process, then played; no live keyboard before stage 8 | Chosen by Pierre, 2026-12-27 |
 | Size of a body | Computed modes follow the size and the wood; modes changed by hand and measured low modes stay | Chosen by Pierre, 2026-12-27 |
-| Live playing | Its own process, away from the window; one instrument at a time; filters prepared for one stop out of four semitones, kept on disk | Tested without a real device |
+| Live playing | Its own process, away from the window; one instrument at a time; filters prepared for one stop out of four semitones, kept on disk | Tested; listening and MIDI keyboard pending |
 | MIDI input | Windows: the system library, through `ctypes`, because python-rtmidi has no build for Python 3.14 there; elsewhere python-rtmidi | Tested with simulated messages only |
 | Plucks played live | The string starts already pulled, because a slow pull would delay the note by 20 to 80 ms | Tested, listening pending |
 | Too many strings for the computer | Piano and harpsichord damp their weakest strings; a refused note is reported, never moved | Provisional |

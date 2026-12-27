@@ -664,7 +664,7 @@ class FakeSound:
         return [{"name": "MME", "default_output_device": 0}, {"name": "Windows WASAPI", "default_output_device": 1}]
 
     def query_devices(self, number=None):
-        found = [{"name": "Speakers", "hostapi": 0, "max_output_channels": 2}, {"name": "Speakers", "hostapi": 1, "max_output_channels": 2},
+        found = [{"name": "Speakers\r\n", "hostapi": 0, "max_output_channels": 2}, {"name": "Speakers", "hostapi": 1, "max_output_channels": 2},
                  {"name": "Microphone", "hostapi": 1, "max_output_channels": 0}]
         return found if number is None else found[number]
 

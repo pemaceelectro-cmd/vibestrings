@@ -724,23 +724,35 @@ Measured in a container (one core of a Xeon at 2.1 GHz, Linux, other programs ru
 - Fretless bass: within 1 to 2 dB per partial of the offline grid at the same rate. Piano: about 1 dB. Harpsichord: each string within 0.6 dB alone; the balance
   of two choirs that sound together depends on their exact timing, and differs more.
 - Violin: within 7 cents, except for a moment after a loud double stop (35 cents once).
-- Preparation: 20 to 36 s for the violin, 18 s for the classical guitar, 10 s for the harpsichord, 32 to 39 s for the piano, under 1 s for the fretless and slap basses.
-- Load of the callback, blocks of 256 samples, chords of four notes (two under the bow) all over the range, four per second, pedal down on the
-  keyboards (`python/tools/live_benchmark.py`). Above 1 the sound is interrupted:
 
-| Instrument | Mean | 99 % of the blocks | Blocks too late, of 937 | Strings |
+Load and delay on a laptop (i7-7700HQ, 2.8 GHz, 4 cores, Windows, Python 3.14, 2026-12-27) with `python/tools/live_benchmark.py`: blocks of 256 samples at 48 kHz, chords of
+four notes (two under the bow) all over the range, four per second, pedal always down on the keyboards. Load is the time of computation over the time of sound; a block
+above 1 is late, and the sound may be interrupted.
+
+| Instrument | Mean load | 99 % of the blocks | Late, of 937 | Strings |
 |---|---|---|---|---|
-| Classical guitar | 0.24 | 0.54 | 0 | 6 |
-| Violin | 0.49 | 1.04 | 12 | 4 |
-| Electric guitar, single coils | 0.53 | 0.86 | 1 | 6 |
-| Harpsichord | 0.70 | 1.30 | 45 | 46 |
-| Grand piano | 0.72 | 1.38 | 127 | 64 |
-| Fretless bass | 0.89 | 1.40 | 236 | 4 |
-| Double bass | 0.97 | 1.79 | 286 | 4 |
+| Classical guitar | 0.21 | 0.60 | 2 | 6 |
+| Violin | 0.43 | 0.63 | 0 | 4 |
+| Double bass | 0.62 | 0.82 | 1 | 4 |
+| Fretless bass | 0.68 | 1.10 | 20 | 4 |
+| Electric guitar, single coils | 0.71 | 1.11 | 19 | 6 |
+| Harpsichord | 1.00 | 1.67 | 435 | 46 |
+| Grand piano | 1.03 | 2.05 | 435 | 53 |
 
-  This is far denser than most music, but on that machine the double bass, the fretless bass and the two keyboards cannot take it without interruptions.
+- This is far denser than most music, but the piano and the harpsichord cannot take it: the sound is interrupted. Since this measure, they give up their weakest strings
+  earlier; in the container this lowers the late blocks in most runs, not all, and it was not measured again on the laptop.
+- Preparation on the laptop: 5 s for the fretless bass, 20 s for the classical guitar, 29 s for the harpsichord, 39 to 74 s for the others.
 
-Limits of live playing: no latency was measured on a real audio device or MIDI keyboard. On the low strings of the basses, harmonics 2 and 3 are refused, because the
+| Output of the laptop (Realtek) | Buffer | From a key to the output | Announced by the device |
+|---|---|---|---|
+| WASAPI, shared | 256 | 27.3 ms | 22.0 ms |
+| WASAPI, shared | 128 | 24.7 ms | 22.0 ms |
+| WASAPI, exclusive | 256 | 13.7 ms | 8.3 ms |
+| WASAPI, exclusive | 128 | 8.3 ms | 5.7 ms |
+
+These delays are computed from what the device announces; none was measured with a microphone, and the travel of the hammer or of the jack is not counted.
+
+Limits of live playing: no MIDI keyboard was tried. On the low strings of the basses, harmonics 2 and 3 are refused, because the
 loop has no room for the light finger. The slow pull before a pluck, and its small noise, are missing. The hand does not know the next notes, so its choice can be worse than that of the
 offline fingering. One instrument at a time; no MPE, no aftertouch.
 

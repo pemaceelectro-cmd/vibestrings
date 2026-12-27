@@ -9,7 +9,7 @@ its three pedals, and quills play a French harpsichord with three choirs of stri
 of their pickups. An electromagnetic sustainer can drive their strings. Fingering is chosen automatically, and articulations (harmonics,
 spiccato, tremolo, hammer-ons, bends...) can be played. A window edits strings, bodies and
 instruments, saved as presets, and plays them on demand, or live from a MIDI keyboard (stage 8).
-Live playing has not been tried yet on a real MIDI keyboard or audio device.
+Live playing has not been tried yet with a real MIDI keyboard.
 
     python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
     pip install -e "python[dev,gui]"
@@ -39,7 +39,7 @@ Live playing has not been tried yet on a real MIDI keyboard or audio device.
     python python/tools/render_harpsichord.py tour harpsichord.wav --room  # its registrations (or: prelude)
 
 To play live, choose an instrument in the "Play" tab, press Start, and play with a MIDI keyboard, the mouse or the keys of the computer. The first start of an
-instrument prepares it, for up to a minute; the result is kept in `VibeStrings/cache`. Windows needs nothing more for MIDI; on Linux and
+instrument prepares it, for up to a minute and a half; the result is kept in `VibeStrings/cache`. Windows needs nothing more for MIDI; on Linux and
 macOS, install python-rtmidi: `pip install -e "python[dev,gui,midi]"`.
 
 The editors need Tkinter, which comes with Python on Windows (`apt install python3-tk` on Debian and Ubuntu). Without

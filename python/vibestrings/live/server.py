@@ -32,7 +32,7 @@ def outputs(sd):
     for a in sd.query_hostapis():
         if "WASAPI" in a["name"] and a["default_output_device"] >= 0:
             usual = a["default_output_device"]
-    found = [(i, f"{d['name']} ({apis[d['hostapi']]})") for i, d in enumerate(sd.query_devices()) if d["max_output_channels"] >= 1]
+    found = [(i, f"{' '.join(d['name'].split())} ({apis[d['hostapi']]})") for i, d in enumerate(sd.query_devices()) if d["max_output_channels"] >= 1]
     found = sorted(found, key=lambda x: x[0] != usual)
     if hasattr(sd, "WasapiSettings"):
         found += [(i, name[:-1] + EXCLUSIVE) for i, name in found if "WASAPI" in name]

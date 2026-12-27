@@ -191,9 +191,9 @@ class Keyboard:
         """load: share of the time that the last blocks took. Fewer strings when it is too high."""
         if self.wait > 0:                    # what was damped takes a moment to stop
             self.wait -= 1
-        elif load > 0.8:
-            self.limit, self.wait = max(24, min(self.limit, self.board.sounding) - 8), 8
-        elif load < 0.55 and self.limit < self.most:
+        elif load > 0.65:                    # room is left for the next chord
+            self.limit, self.wait = max(16, min(self.limit, int(0.55 / load * self.board.sounding))), 4
+        elif load < 0.5 and self.limit < self.most:
             self.limit += 1
 
     @property
