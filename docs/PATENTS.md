@@ -404,6 +404,16 @@ Use this table during technical design and code review.
   - US8530736 (VS-P06): no contact with a neck or fret in the part of the description that was read; claims not in it.
 - No claim on a simulated string hitting a fingerboard was seen. A screening, not an exhaustive search. VS-P02 and VS-P06 remain open for the engine.
 
+### 6.11 Slap bass (2026-12-27)
+
+- **Origin:** Rank and Kubin, ICASSP 1997 (slap bass by physical model, published); free mass against a string as in Chaigne and Askenfelt 1994; frets as in Issanchou et al. 2018. No
+  recording is played or triggered, and there is no delay loop in this part.
+- **Searched:**
+  - US8912422 (electronic stringed instrument, priority 2013): detects on a real instrument that a string touches several frets, and triggers a slap sound. Not used here: nothing is
+    detected on an instrument and no sound is triggered.
+  - US8729376 (Yamaha, priority 2011-03-24, listed active until 2032-07-10): a loop excited by a recording from which resonances were removed. Not used here: no recording excites the string.
+- No claim on a simulated thumb or on simulated frets was seen. A screening, not an exhaustive search; claims were read in summary. VS-P02 and VS-P06 remain open for the engine.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

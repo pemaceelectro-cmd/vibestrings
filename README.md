@@ -26,6 +26,8 @@ instruments, saved as presets, and plays them on demand. There is no live MIDI y
     python python/tools/pluck_midi.py piece.mid piece.wav --instrument single-coils --pickup neck  # electric guitar
     python python/tools/render_electric.py electric    # electric guitars and basses, raw signal
     python python/tools/render_fretless.py fretless    # fretless bass, strings hitting the board or not
+    python python/tools/render_slap.py slap            # slap bass, against the same line with the fingers
+    python python/tools/pluck_midi.py line.mid line.wav --instrument slap-bass  # MIDI file, slapped
     python python/tools/render_sustainer.py sustainer.wav  # the same with an electromagnetic sustainer
     python python/tools/render_articulations.py violin violin.wav  # articulations (or: guitar, electric)
     python python/tools/render_vibrato.py vibrato.wav     # regular vibrato, then a real hand, on each bowed instrument
@@ -48,7 +50,7 @@ Tested only on Linux, Python 3.12 and 3.13, NumPy/Numba 0.68, SciPy 1.18.
 - `samples/`: listening samples rendered by the current code.
 - `presets/strings/`: string definitions. `provenance` says which values are
   published and which are assumed.
-- `presets/bodies/`, `presets/instruments/`: the 9 bodies and 12 instruments of the engine, written by
+- `presets/bodies/`, `presets/instruments/`: the 9 bodies and 13 instruments of the engine, written by
   `python python/tools/build_presets.py` from the definitions in the code.
 
 License: GPL-3.0 is planned; "only" or "or later" is not decided, so no LICENSE file yet.

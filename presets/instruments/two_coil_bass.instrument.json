@@ -51,7 +51,18 @@
       "chord_spread_s": 0.018,
       "ring_s": 8.0,
       "reach_semitones": 20,
-      "top_reach_semitones": 20
+      "top_reach_semitones": 20,
+      "technique": "fingers"
+    },
+    "fingerboard": {
+      "action_m": 0.002,
+      "relief_m": 0.00025,
+      "nut_m": 0.0003,
+      "end_m": 0.268,
+      "hardness_n_per_m2": 300000000.0,
+      "friction": 0.2,
+      "fret_height_m": 0.0012,
+      "fret_hardness_n_per_m": 10000000.0
     },
     "pickups": [
       {

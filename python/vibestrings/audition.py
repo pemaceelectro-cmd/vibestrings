@@ -11,7 +11,7 @@ from .electric.circuit import Electronics
 from .instruments.grand_piano import SUSTAIN, Piano, Press, finish, hammer_speed
 from .instruments.fingerboard import FingerboardStrings
 from .instruments.simulator import PreparedStrings, StringSimulator
-from .performance import bowed, plucked
+from .performance import bowed, plucked, slap
 from .performance.fingering import Neck
 from .performance.left_hand import highest_stops, touch_range
 from .performance.one_note import FS, FS_ELECTRIC, by_ear, over_board, render_note
@@ -129,6 +129,8 @@ def _plucked(p, request):
     N = plucked.Note
     notes = [N(0.5 * k, 3.0, q, string=s) for s, (k, q) in enumerate(enumerate(low))]
     notes += [N(0.5 * (len(low) + k), 0.5 if k + 1 < len(high) else 3.0, q, string=len(p.tuning) - 1) for k, q in enumerate(high)]
+    if over_board(p) and p.technique == "slap":
+        notes = [replace(n, attack=slap.way(n.string, len(p.strings))) for n in notes]
     fs = FS_ELECTRIC if p.electric or 440 * 2 ** ((high[-1] - 69) / 12) > 1300 else FS
     body = solid_body(p.electric.neck, [s.length for s in p.strings]) if p.electric else p.body
     axis = 0 if p.electric else int(p.angle > 0.8)
@@ -140,12 +142,13 @@ def _plucked(p, request):
         return by_ear(strings, body, axis, fs=fs)[string]
 
     player = plucked.Player(p.strings, Neck(p.tuning, p.hand, p.reach, p.top_reach, skip=0.0), p.force, p.from_bridge, p.profile,
-                            p.angle, p.damping, tune=tune if p.by == "fret" else None)
+                            p.angle, p.damping, tune=tune if p.by == "fret" and not over_board(p) else None)
     events, end = player.phrase(notes, 0.55, fretted=p.by == "fret")
     strings, events, highest = highest_stops(events, p.strings, 100.0, by=p.by)
     if over_board(p):
         e = p.electric
-        board = FingerboardStrings(strings, fs, e.neck, e.pickups, e.board, p.from_bridge, highest, full=[s.length for s in p.strings])
+        board = FingerboardStrings(strings, fs, e.neck, e.pickups, e.board, p.from_bridge, highest,
+                                   full=[s.length for s in p.strings], fretted=p.by == "fret")
         return _faded(_circuit(p, board.render(int((end + 0.5) * fs), events), fs))
     prepared = PreparedStrings(strings, fs, body, [min(p.from_bridge / s.length, 0.45) for s in strings], highest=highest,
                                tuning_axis=axis, pickups=p.electric.pickups if p.electric else (), touch_range=touch_range(events, strings))

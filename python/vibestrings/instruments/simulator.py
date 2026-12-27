@@ -483,6 +483,8 @@ class StringSimulator:
             self.share[s] = self.p.hair_share(s, width)
             self.hair_half[s] = self.p._half_width(s, width)
             return
+        if event.place is not None:
+            raise ValueError("the plucking place is that of PreparedStrings")
         c = event.profile
         self.damper_target[s] = 0.0
         release = c.release_time(event.force, self.p.z0[s])

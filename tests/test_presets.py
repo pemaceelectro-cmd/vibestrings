@@ -39,7 +39,7 @@ def alike(a, b, skip=()):
 
 def test_every_factory_preset_loads_and_is_in_canonical_form(lib):
     assert lib.problems == []
-    assert [len(lib.list(t)) for t in ("string", "body", "instrument")] == [41, 9, 12]
+    assert [len(lib.list(t)) for t in ("string", "body", "instrument")] == [41, 9, 13]
     for type_ in ("body", "instrument"):
         for entry in lib.list(type_):
             assert entry.path.read_text(encoding="utf-8") == library.text_of(lib.load(type_, entry.id))
@@ -79,7 +79,7 @@ def test_a_preset_sounds_exactly_like_the_code(lib):
 
 
 @pytest.mark.parametrize("type_, id_", [("string", "bass_e1"), ("string", "violin_g3"), ("body", "violin"),
-                                        ("body", "grand_piano"), ("instrument", "cello"), ("instrument", "fretless_bass")])
+                                        ("body", "grand_piano"), ("instrument", "cello"), ("instrument", "fretless_bass"), ("instrument", "slap_bass")])
 def test_round_trip_keeps_everything(lib, type_, id_):
     doc = lib.load(type_, id_)
     doc.update(id="mine", name="Mine é", future={"kept": [1, 2.5, None]})

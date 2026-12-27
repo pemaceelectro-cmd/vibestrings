@@ -13,7 +13,7 @@ from ..instruments.grand_piano import PianoSettings
 from ..model.fingerboard import Fingerboard
 from ..performance import fingering, vibrato
 from ..performance.bowed import Player, Style
-from ..performance.one_note import Plucked
+from ..performance.one_note import TECHNIQUES, Plucked
 from ..resonators.modal_body import Soundboard
 from . import bodies, strings
 from .fields import Field, PresetError, check_fields, get
@@ -49,6 +49,9 @@ PLUCK = ("Plucking", (
     Field(("pluck", "reach_semitones"), "Highest stop", "semitones", 1, 36, kind="whole", help="Above the open string."),
     Field(("pluck", "top_reach_semitones"), "Highest stop, top string", "semitones", 1, 36, kind="whole"),
 ))
+TECHNIQUE = Field(("pluck", "technique"), "Technique", kind="choice", choices=TECHNIQUES, optional=True,
+                  help="Slap: the thumb hits the lower strings, a finger pulls the higher ones away. The strings hit the frets. "
+                       "Place, angle and what plucks are then those of slap; the pluck force sets the strength.")
 BOW = ("Bowing", (
     Field(("bow", "speed_m_per_s"), "Bow speed", "m/s", 0.02, 2.0, log=True),
     Field(("bow", "attack_s"), "Attack", "ms", 2e-3, 0.5, 1e3, log=True),
@@ -88,6 +91,10 @@ BOARD = ("Fingerboard", (
     Field(("fingerboard", "hardness_n_per_m2"), "Hardness", "N/mm²", 0.0, 3e9, 1e-6, help="0: the strings never touch the board."),
     Field(("fingerboard", "friction"), "Friction", "", 0.0, 1.0),
 ))
+FRETS = (
+    Field(("fingerboard", "fret_height_m"), "Height of the frets", "mm", 0.0, 3e-3, 1e3, optional=True),
+    Field(("fingerboard", "fret_hardness_n_per_m"), "Hardness of the frets", "N/mm", 0.0, 1e8, 1e-3, optional=True, help="0: the strings never touch the frets."),
+)
 PIANO = (
     ("Tuning", (Field(("piano", "a4_hz"), "A4", "Hz", 380.0, 480.0),
                 Field(("piano", "unison_cents"), "Spread of the unisons", "cents", 0.0, 10.0))),
@@ -130,8 +137,14 @@ def is_bowed(doc):
 
 
 def has_board(doc):
-    """A fingerboard that the strings can hit. With frets, it is not used."""
-    return isinstance(get(doc, ("parameters", "fingerboard")), dict) and get(doc, ("parameters", "left_hand", "stop")) == "finger"
+    """A fingerboard is described: the strings can be slapped."""
+    return kind_of(doc) == "electric" and isinstance(get(doc, ("parameters", "fingerboard")), dict)
+
+
+def hits_board(doc):
+    """The strings can hit the fingerboard: always without frets, only when slapped with frets."""
+    p = doc["parameters"]
+    return has_board(doc) and (get(p, ("left_hand", "stop")) == "finger" or get(p, TECHNIQUE.path) == "slap")
 
 
 def string_fields(doc):
@@ -143,11 +156,12 @@ def fields(doc):
     kind, p = kind_of(doc), doc["parameters"]
     if kind == "piano":
         return list(PIANO)
-    groups = [LEFT, PLUCK]
+    groups = [LEFT, (PLUCK[0], (TECHNIQUE, *PLUCK[1])) if has_board(doc) else PLUCK]
     if is_bowed(doc):
         groups += [BOW, VIBRATO]
-    if has_board(doc):
-        groups.append(BOARD)
+    if hits_board(doc):
+        fretted = get(p, ("left_hand", "stop")) == "fret"
+        groups.append((BOARD[0], BOARD[1] + (FRETS if fretted else ())))
     if kind == "electric":
         pickups = get(p, ("pickups",), [])
         for i, one in enumerate(pickups):
@@ -242,7 +256,8 @@ def _with_strings(doc, kind, p, string_docs, body_doc):
         tuple(found), tuning, built, tuple(row["pluck_force_n"] for row in rows), pluck["from_bridge_m"],
         tuple(PROFILES[row["pluck_with"]] for row in rows), pluck["angle_rad"], pluck["damping_n_s_per_m"],
         by=left["stop"], hand=HANDS[left["hand"]], reach=pluck["reach_semitones"], top_reach=pluck["top_reach_semitones"],
-        spread=pluck["chord_spread_s"], ring=pluck["ring_s"], electric=electric)
+        spread=pluck["chord_spread_s"], ring=pluck["ring_s"], electric=electric,
+        technique=pluck.get("technique", TECHNIQUES[0]))
     if not bow:
         return Instrument(kind, plucked)
     landing = bow.get("landing")
@@ -276,4 +291,9 @@ def _electric(p, rows, tuning, neck, fretless, board):
     circuit = Circuit(c["volume_pot_ohm"], c["tone_pot_ohm"], c["tone_capacitor_f"], c["blend_pot_ohm"], c["cable_f"], c["amplifier_ohm"],
                       c["volume"], c["tone"], positions[c["position"]], tuple(c.get("levels", ())) if c["blend_pot_ohm"] else ())
     return ElectricInstrument(tuple(row["string"] for row in rows), tuning, neck, tuple(pickups), circuit, positions, fretless,
-                              board and Fingerboard(*(board[k] for k in ("action_m", "relief_m", "nut_m", "end_m", "hardness_n_per_m2", "friction"))))
+                              board and _board(board))
+
+
+def _board(p):
+    frets = {name: p[key] for name, key in (("fret_height", "fret_height_m"), ("fret_hardness", "fret_hardness_n_per_m")) if p.get(key) is not None}
+    return Fingerboard(*(p[k] for k in ("action_m", "relief_m", "nut_m", "end_m", "hardness_n_per_m2", "friction")), **frets)

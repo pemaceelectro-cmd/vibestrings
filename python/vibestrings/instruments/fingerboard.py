@@ -1,4 +1,4 @@
-"""Strings played over a fingerboard without frets, that they can hit: the "mwah" of a fretless bass.
+"""Strings that can hit the fingerboard or the frets: the "mwah" of a fretless bass, and slap bass.
 
 Each string is computed alone, on the neck and body of the instrument, by `dsp/board_kernel.py`. It takes the
 same events as `StringSimulator`, except bows, hammers and sustainers, and gives the voltages of the pickups.
@@ -12,6 +12,7 @@ from ..dsp import board_kernel, string_kernel
 from ..electric import pickups as electric
 from ..exciters.finger import EndMotion, PitchCurve, Touch
 from ..exciters.pluck import F_REF, Damp, Pluck
+from ..exciters.slap import Slap
 from ..model.fingerboard import Fingerboard
 from ..resonators.modal_body import solid_body
 from .simulator import reflection
@@ -20,6 +21,8 @@ from .simulator import reflection
 OVERSAMPLING = 2
 RELAXATIONS = np.array([15.0, 60.0, 250.0, 1000.0, 4000.0, 16000.0])      # Hz
 ROOM = 1.10                  # tension above the one at rest that keeps the grid stable
+HARD_ROOM = 1.35             # the same for a string slapped or pulled hard
+HARD = 8.0                   # N
 MORE_STIFF = 1.12            # most that the stiffness is raised to correct the grid
 MOST_PARTIALS = 40
 APERTURE = np.linspace(-1, 1, 13)[1:-1]
@@ -28,9 +31,9 @@ APERTURE = np.linspace(-1, 1, 13)[1:-1]
 class GridString:
     """Coefficients of one string, at its rate. top: cents above f0 that it has to reach."""
 
-    def __init__(self, string, fs, top=0.0, points=None):
+    def __init__(self, string, fs, top=0.0, points=None, room=ROOM):
         s = self.string = string
-        self.fs = fs
+        self.fs, self.room = fs, room
         self.dt = 1.0 / fs
         shortest = s.stopped(s.f0 * 2 ** (max(top, 0.0) / 1200) * 1.01).length
         self.n = points or int(shortest / self.smallest_step())
@@ -42,7 +45,7 @@ class GridString:
 
     def smallest_step(self):
         s, k = self.string, self.dt
-        c2, bend = ROOM * s.tension / s.linear_density, MORE_STIFF * s.bending_stiffness / s.linear_density
+        c2, bend = self.room * s.tension / s.linear_density, MORE_STIFF * s.bending_stiffness / s.linear_density
         a = c2 * k * k + 4e-3 * k
         return 1.01 * np.sqrt(0.5 * (a + np.sqrt(a * a + 16 * bend * k * k)))
 
@@ -94,11 +97,12 @@ class GridString:
 
 
 class FingerboardStrings:
-    """strings: as prepared, stopped or not. full: open length of each. highest: as in `PreparedStrings`."""
+    """strings: as prepared, stopped or not. full: open length of each. highest: as in `PreparedStrings`.
+    fretted: the strings are stopped by frets, and hit them; else by a finger on the wood."""
 
-    def __init__(self, strings, fs, neck, pickups, board: Fingerboard, pluck_place, highest=0.0, full=None):
+    def __init__(self, strings, fs, neck, pickups, board: Fingerboard, pluck_place, highest=0.0, full=None, fretted=False):
         self.strings, self.fs, self.pickups, self.board = list(strings), float(fs), tuple(pickups), board
-        self.pluck_place, self.neck = pluck_place, neck
+        self.pluck_place, self.neck, self.fretted = pluck_place, neck, fretted
         self.highest = np.broadcast_to(np.asarray(highest, float), (len(self.strings),))
         self.full = [s.length for s in self.strings] if full is None else list(full)
         self.contacts = np.zeros((len(self.strings), 3), np.int64)
@@ -108,9 +112,9 @@ class FingerboardStrings:
         """Voltages [pickup, sample]. Strings that no event touches are silent."""
         self.emf = np.zeros((len(self.pickups), frames))
         for e in events:
-            if not isinstance(e, (Pluck, Damp, PitchCurve, EndMotion, Touch)):
+            if not isinstance(e, (Pluck, Slap, Damp, PitchCurve, EndMotion, Touch)):
                 raise ValueError(f"{type(e).__name__}: not on a string over a fingerboard")
-        for i in sorted({e.string for e in events if isinstance(e, (Pluck, EndMotion))}):
+        for i in sorted({e.string for e in events if isinstance(e, (Pluck, Slap, EndMotion))}):
             self._string(i, frames, [e for e in events if e.string == i])
         return self.emf
 
@@ -122,7 +126,8 @@ class FingerboardStrings:
             raise ValueError(f"{s.id}: the pitch curve goes above `highest`")
         body = solid_body(self.neck, [s.length])
         fs = self.fs * per
-        grid = GridString(s, fs, points[1].max())
+        hard = any(isinstance(e, Slap) or isinstance(e, Pluck) and e.force > HARD for e in events)
+        grid = GridString(s, fs, points[1].max(), room=HARD_ROOM if hard else ROOM)
         t = np.arange(frames) / self.fs
         cents = np.interp(t, *points)
         steps = np.linspace(cents.min(), cents.max(), 1 if np.ptp(cents) == 0 else 2 + int(np.ptp(cents) / 25))
@@ -133,7 +138,7 @@ class FingerboardStrings:
         if already:
             share = np.array([grid.share, grid.share])
         else:
-            pressed = GridString(s.stopped(s.f0, by="finger"), fs, points=grid.n)
+            pressed = GridString(s.stopped(s.f0, by="fret" if self.fretted else "finger"), fs, points=grid.n)
             share = np.array([grid.share, pressed.share])
         end = np.zeros((2, frames))
         for e in events:
@@ -146,6 +151,7 @@ class FingerboardStrings:
         if not already:
             full = max(full, length.max())
         board = np.array([full, b.end, b.nut, b.bridge_height(full), b.relief])
+        frets = np.array(b.frets(full) if self.fretted else [], float)
         places, shares, laws = self._coils(i, s)
         n = grid.n
         u, old, lap_old = np.zeros((2, n + 1)), np.zeros((2, n + 1)), np.zeros((2, n + 1))
@@ -153,9 +159,9 @@ class FingerboardStrings:
         cv, cq, cf = body.discretize(fs)
         q, v, f_old = np.zeros(len(cv)), np.zeros(len(cv)), np.zeros((len(cv), 2))
         stage, hold = np.zeros(1, np.int64), np.zeros(8)
-        gesture, touch_place = np.zeros(8), 0.0
+        gesture, touch_place, pluck_place = np.zeros(8), 0.0, self.pluck_place
         out = np.zeros((len(laws), 2, frames))
-        queue = sorted((e for e in events if isinstance(e, (Pluck, Damp, Touch))), key=lambda e: e.time)
+        queue = sorted((e for e in events if isinstance(e, (Pluck, Slap, Damp, Touch))), key=lambda e: e.time)
         times = [min(frames, max(0, int(round(e.time * self.fs)))) for e in queue]
         at = 0
         for k in range(len(queue) + 1):
@@ -164,8 +170,9 @@ class FingerboardStrings:
                 board_kernel.render(
                     (stop - at) * per, grid.dt, n, per, s.linear_density, grid.tension, grid.stiffness, s.axial_stiffness,
                     grid.air, grid.inner, share, np.exp(-2 * np.pi * RELAXATIONS / fs), stopped[at:stop], length[at:stop],
-                    end[:, at:stop], board, b.hardness, b.friction, cv, cq, cf, body.ports[:, :2],
-                    min(self.pluck_place, 0.45 * length[at]), touch_place, places, shares, gesture,
+                    end[:, at:stop], board, b.hardness, b.friction, frets, b.fret_hardness, b.fret_height if self.fretted else 0.0,
+                    cv, cq, cf, body.ports[:, :2],
+                    min(pluck_place, (0.6 if stage[0] == board_kernel.STRIKING else 0.45) * length[at]), touch_place, places, shares, gesture,
                     u, old, lap_old, lag, q, v, f_old, stage, hold, self.contacts[i], out[:, :, at:stop])
                 at = stop
             if k == len(queue):
@@ -177,6 +184,11 @@ class FingerboardStrings:
                 gesture = np.array([np.cos(e.angle), np.sin(e.angle), c.speed * e.force / F_REF, c.stiffness, c.exponent,
                                     c.damping, e.force, max(1.0, c.release_time(e.force, s.impedance) * fs)])
                 stage[0] = string_kernel.PULLING
+                pluck_place = self.pluck_place if e.place is None else e.place
+            elif isinstance(e, Slap):
+                hold[1] = hold[2] = hold[5] = 0.0
+                gesture = np.array([np.cos(e.angle), 0.0, e.speed, e.stiffness, e.exponent, e.damping, e.mass, 1.0])
+                stage[0], pluck_place = board_kernel.STRIKING, e.place
             elif isinstance(e, Damp):
                 hold[5] = e.resistance
             else:
