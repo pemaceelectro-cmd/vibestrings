@@ -32,6 +32,7 @@
 | Editors | Strings, bodies and instruments first; the ensemble, the microphones and the performance come with stages 8 to 10 | Chosen by Pierre, 2026-12-27 |
 | Listening in the editors | A note or a phrase computed on demand in a second process, then played; no live keyboard before stage 8 | Chosen by Pierre, 2026-12-27 |
 | Size of a body | Computed modes follow the size and the wood; modes changed by hand and measured low modes stay | Chosen by Pierre, 2026-12-27 |
+| Growl of the fretless bass | Its strings are computed on a grid of points, to know where they hit the board; the waveguide stays for all other instruments | Asked by Pierre, 2026-12-27; tested, listening pending |
 | Preset files | JSON, schema 1 for bodies and instruments, described in PRESETS.md; unknown keys are kept | Tested |
 | Presets of VibeStrings | Never written by the editors: a change is saved as a copy in the folder of the person | Tested |
 | License | GPL-3.0, "only" or "or later". `acoustics/` and `dsp/band_filter.py` derive from VibeReverb, which is under GPL v3 | Open |

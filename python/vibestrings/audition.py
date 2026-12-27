@@ -9,11 +9,12 @@ from scipy.signal import resample_poly
 
 from .electric.circuit import Electronics
 from .instruments.grand_piano import SUSTAIN, Piano, Press, finish, hammer_speed
+from .instruments.fingerboard import FingerboardStrings
 from .instruments.simulator import PreparedStrings, StringSimulator
 from .performance import bowed, plucked
 from .performance.fingering import Neck
 from .performance.left_hand import highest_stops, touch_range
-from .performance.one_note import FS, FS_ELECTRIC, by_ear, render_note
+from .performance.one_note import FS, FS_ELECTRIC, by_ear, over_board, render_note
 from .presets import instruments
 from .presets.fields import PresetError
 from .resonators.modal_body import solid_body
@@ -142,6 +143,10 @@ def _plucked(p, request):
                             p.angle, p.damping, tune=tune if p.by == "fret" else None)
     events, end = player.phrase(notes, 0.55, fretted=p.by == "fret")
     strings, events, highest = highest_stops(events, p.strings, 100.0, by=p.by)
+    if over_board(p):
+        e = p.electric
+        board = FingerboardStrings(strings, fs, e.neck, e.pickups, e.board, p.from_bridge, highest, full=[s.length for s in p.strings])
+        return _faded(_circuit(p, board.render(int((end + 0.5) * fs), events), fs))
     prepared = PreparedStrings(strings, fs, body, [min(p.from_bridge / s.length, 0.45) for s in strings], highest=highest,
                                tuning_axis=axis, pickups=p.electric.pickups if p.electric else (), touch_range=touch_range(events, strings))
     simulator = StringSimulator(prepared)

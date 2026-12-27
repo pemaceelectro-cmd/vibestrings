@@ -10,6 +10,7 @@ from ..electric.pickups import Field as Flux
 from ..electric.pickups import MagneticPickup
 from ..exciters.pluck import BASS_FINGER, FINGER, NAIL, PICK
 from ..instruments.grand_piano import PianoSettings
+from ..model.fingerboard import Fingerboard
 from ..performance import fingering, vibrato
 from ..performance.bowed import Player, Style
 from ..performance.one_note import Plucked
@@ -79,6 +80,14 @@ CIRCUIT = ("Controls and electronics", (
     Field(("circuit", "cable_f"), "Cable", "pF", 1e-12, 1e-8, 1e12, log=True),
     Field(("circuit", "amplifier_ohm"), "Amplifier input", "kΩ", 1e4, 1e8, 1e-3, log=True),
 ))
+BOARD = ("Fingerboard", (
+    Field(("fingerboard", "action_m"), "Strings at the 12th fret", "mm", 2e-4, 0.01, 1e3, log=True, help="Under the open strings, half way. Lower buzzes more."),
+    Field(("fingerboard", "relief_m"), "Hollow of the board", "mm", 0.0, 3e-3, 1e3),
+    Field(("fingerboard", "nut_m"), "Strings at the nut", "mm", 0.0, 3e-3, 1e3),
+    Field(("fingerboard", "end_m"), "End, from the bridge", "mm", 0.05, 0.5, 1e3),
+    Field(("fingerboard", "hardness_n_per_m2"), "Hardness", "N/mm²", 0.0, 3e9, 1e-6, help="0: the strings never touch the board."),
+    Field(("fingerboard", "friction"), "Friction", "", 0.0, 1.0),
+))
 PIANO = (
     ("Tuning", (Field(("piano", "a4_hz"), "A4", "Hz", 380.0, 480.0),
                 Field(("piano", "unison_cents"), "Spread of the unisons", "cents", 0.0, 10.0))),
@@ -120,6 +129,11 @@ def is_bowed(doc):
     return isinstance(get(doc, ("parameters", "bow")), dict)
 
 
+def has_board(doc):
+    """A fingerboard that the strings can hit. With frets, it is not used."""
+    return isinstance(get(doc, ("parameters", "fingerboard")), dict) and get(doc, ("parameters", "left_hand", "stop")) == "finger"
+
+
 def string_fields(doc):
     return STRING + (BOWED_STRING if is_bowed(doc) else ())
 
@@ -132,6 +146,8 @@ def fields(doc):
     groups = [LEFT, PLUCK]
     if is_bowed(doc):
         groups += [BOW, VIBRATO]
+    if has_board(doc):
+        groups.append(BOARD)
     if kind == "electric":
         pickups = get(p, ("pickups",), [])
         for i, one in enumerate(pickups):
@@ -181,7 +197,7 @@ def build(doc, string_docs, body_doc):
             check_fields(group, p)
         if kind == "piano":
             return _piano(p, body_doc)
-        return _with_strings(kind, p, string_docs, body_doc)
+        return _with_strings(doc, kind, p, string_docs, body_doc)
     except PresetError:
         raise
     except (KeyError, TypeError, AttributeError, IndexError) as error:
@@ -199,7 +215,7 @@ def _piano(p, body_doc):
         (q["phantom_wound"], q["phantom_plain"]), q["key_noise"], board))
 
 
-def _with_strings(kind, p, string_docs, body_doc):
+def _with_strings(doc, kind, p, string_docs, body_doc):
     rows, bow, left, pluck = p["strings"], p.get("bow"), p["left_hand"], p["pluck"]
     if not 1 <= len(rows) <= STRINGS_MAX:
         raise PresetError(f"an instrument has 1 to {STRINGS_MAX} strings")
@@ -218,7 +234,7 @@ def _with_strings(kind, p, string_docs, body_doc):
     if kind == "electric":
         if body != "solid":
             raise PresetError("an electric instrument needs a solid body")
-        electric = _electric(p, rows, tuning, bodies.spec_of(body_doc), left["stop"] == "finger")
+        electric = _electric(p, rows, tuning, bodies.spec_of(body_doc), left["stop"] == "finger", p["fingerboard"] if has_board(doc) else None)
     elif body not in ("bowed", "guitar"):
         raise PresetError("an acoustic instrument needs the body of a guitar or of the violin family")
     built = None if electric else bodies.build(body_doc, count)
@@ -242,7 +258,7 @@ def _with_strings(kind, p, string_docs, body_doc):
     return Instrument(kind, plucked, Style(player, plucked.hand, bow["broken_chord_s"], bow["longest_stroke_s"]))
 
 
-def _electric(p, rows, tuning, neck, fretless):
+def _electric(p, rows, tuning, neck, fretless, board):
     c, pickups = p["circuit"], []
     if not p["pickups"]:
         raise PresetError("an electric instrument needs a pickup")
@@ -259,4 +275,5 @@ def _electric(p, rows, tuning, neck, fretless):
         raise PresetError("each switch position needs one value per pickup, and at least one pickup on")
     circuit = Circuit(c["volume_pot_ohm"], c["tone_pot_ohm"], c["tone_capacitor_f"], c["blend_pot_ohm"], c["cable_f"], c["amplifier_ohm"],
                       c["volume"], c["tone"], positions[c["position"]], tuple(c.get("levels", ())) if c["blend_pot_ohm"] else ())
-    return ElectricInstrument(tuple(row["string"] for row in rows), tuning, neck, tuple(pickups), circuit, positions, fretless)
+    return ElectricInstrument(tuple(row["string"] for row in rows), tuning, neck, tuple(pickups), circuit, positions, fretless,
+                              board and Fingerboard(*(board[k] for k in ("action_m", "relief_m", "nut_m", "end_m", "hardness_n_per_m2", "friction"))))

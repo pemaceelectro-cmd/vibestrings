@@ -2,9 +2,9 @@
   "schema_version": 1,
   "type": "instrument",
   "id": "fretless_bass",
-  "name": "Fretless bass",
+  "name": "Electric bass, fretless",
   "description": "",
-  "provenance": "Flux law: Novak et al. 2018. Places of the coils: measured instruments; other values assumed, docs/ALGORITHMS.md",
+  "provenance": "Flux law: Novak et al. 2018. Places of the coils: measured instruments; fingerboard: a usual low setting; other values assumed, docs/ALGORITHMS.md",
   "references": {
     "body": "solid_bass"
   },
@@ -52,6 +52,14 @@
       "ring_s": 8.0,
       "reach_semitones": 20,
       "top_reach_semitones": 20
+    },
+    "fingerboard": {
+      "action_m": 0.0016,
+      "relief_m": 0.00015,
+      "nut_m": 0.0003,
+      "end_m": 0.216,
+      "hardness_n_per_m2": 300000000.0,
+      "friction": 0.2
     },
     "pickups": [
       {
