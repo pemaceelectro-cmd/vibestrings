@@ -287,6 +287,19 @@ def test_detached_notes_turn_the_bow_and_overlapping_ones_do_not(violin):
     assert voice.direction == first
 
 
+def test_a_stopped_string_is_free_again_for_the_next_note(violin):
+    """The hand that stops the string, after a panic or when the bow leaves it, must not stay on it."""
+    clock = rig.Clock(violin)
+    levels = []
+    for _ in range(3):
+        clock.voice.note_on(64, 90)
+        x = clock.run(0.6)[0]
+        levels.append(np.sqrt(np.mean(x[len(x) // 2:] ** 2)))
+        clock.voice.panic()
+        clock.run(0.5)
+    assert min(levels) > 0.7 * max(levels)
+
+
 def test_double_stops_are_neighbours_and_a_third_note_is_refused(violin):
     clock = rig.Clock(violin)
     voice = clock.voice

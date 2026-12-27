@@ -1,0 +1,83 @@
+// The violin family under the keys. Port of LiveBowed, python/vibestrings/live/strings.py.
+//
+// Two strings at most sound together under the bow, neighbours. Keys that overlap are slurred: the same bow goes on, and the finger moves.
+// Keys pressed within kFresh seconds are a double stop. Detached keys change the direction of the bow. The level follows the velocity until
+// the dynamics control moves; from then on the control sets the level, and the velocity the attack.
+
+#pragma once
+
+#include <memory>
+#include <vector>
+
+#include "Plucked.h"
+
+namespace vibestrings {
+
+/// The bow and the player: python/vibestrings/performance/bowed.py explains each value.
+struct BowStyle {
+  explicit BowStyle(const InstrumentFile& file);
+  std::vector<double> force, place;          // N and m from the bridge, per string
+  double speed, attack, longest, highRelief, highForce, lift, damping, bite, harmonicForce, tremoloRate;
+  double landing[2] = {0.0, 0.5};            // shares of the speed and force when the bow meets a string
+  bool moving = false;                       // it is already moving then
+  double vibratoCents, vibratoRate, vibratoLife;
+  Habit habit;
+  Neck neck;
+};
+
+class Bowed final : public Voice {
+public:
+  Bowed(const BowStyle& style, const StringBank& bank, std::unique_ptr<Plucked> pizzicato, Schedule& schedule);
+  void noteOn(int note, int velocity) override;
+  void noteOff(int note) override;
+  void bend(double semitones) override;
+  void control(Control what, double value) override;
+  void articulate(Articulation what) override { articulation_ = what; }
+  void panic() override;
+  void remind(const Reminder& what) override;
+  void clear() override;
+  void run(int n, double* const* out) override;
+  int sounding() const override { return strings_.sounding() + pizzicato_->sounding(); }
+  Diagnostics diagnostics() const override;
+
+private:
+  static constexpr int kStrings = 4;
+  enum { Damp, Bounced, Shake };
+  struct Point { double time, speed, force; };         // shares of the speed, and newtons
+  struct Track {
+    Point points[8];
+    int count = 0;
+    void add(Point p) { if (count < 8) points[count++] = p; }
+    Point at(double time) const;
+  };
+  double weight(int s, double stop, Articulation kind) const;
+  double spot(int s, Articulation kind) const;
+  double pace(Articulation kind) const;
+  void set(int s, std::initializer_list<Point> points);
+  void leave(int s);
+  void attack(int s, int stop, int velocity, Articulation kind, bool slurred);
+  void turn();
+  void finger(int s, int stop);
+  int harmonic(int note, int& stop);
+  void letGo(int note);
+  int open(int s) const { return hand_.neck().tuning[static_cast<std::size_t>(s)]; }
+  bool under(int s) const { return under_[s]; }
+  double closer(double stop) const;
+
+  const BowStyle& style_;
+  WaveStrings strings_;
+  std::unique_ptr<Plucked> pizzicato_;
+  Hand hand_;
+  Articulation articulation_ = Articulation::Arco;
+  KeyList held_, kept_;                                // keys down; keys up, held by the pedal
+  bool under_[kStrings] = {}, touched_[kStrings] = {};
+  Articulation kind_[kStrings] = {};
+  Track tracks_[kStrings];
+  int harmonics_[kStrings] = {}, serial_ = 0;
+  double direction_ = 1.0, since_ = 0.0, latest_ = -1.0, level_ = 0.8, goal_ = 0.8;
+  double wheel_ = 0.0, depth_ = 1.0, faster_ = 1.0, place_ = 1.0, atPlace_[kStrings] = {};
+  bool moved_ = false, pedal_ = false;
+  std::vector<Sway> sways_;
+};
+
+}  // namespace vibestrings

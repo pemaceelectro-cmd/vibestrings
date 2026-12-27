@@ -276,6 +276,7 @@ class LiveBowed:
         fast = self.player.attack * (1.5 - 0.7 * velocity / 127)
         bite = 1.0 if slurred else self.player.bite * (0.85 + 0.25 * velocity / 127)
         fresh = s not in self.under
+        self.strings.damp(s, 0.0)                    # the hand that stopped the string leaves it
         self.under[s] = kind
         self.serial += 1
         serial = self.serial

@@ -1,17 +1,62 @@
-# The C++ side of VibeStrings. So far: the reader of exported instruments, for the plug-in to come, and a tool that shows them.
+# The C++ side of VibeStrings: the reader of exported instruments, the engine that plays them, and their tools.
+#
+#   cmake -S cpp -B build/cpp -DCMAKE_BUILD_TYPE=Release && cmake --build build/cpp --config Release
 cmake_minimum_required(VERSION 3.16)
 project(VibeStringsCpp LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# The sums over the modes of a body are two to three times faster with AVX2, which processors have had since about 2013. A build with it does
+# not run on older ones.
+option(VIBESTRINGS_AVX2 "Use AVX2 and FMA" ON)
+
+function(vibestrings_flags target)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 $<$<BOOL:${VIBESTRINGS_AVX2}>:/arch:AVX2>)
+  else()
+    target_compile_options(${target} PRIVATE -Wall -Wextra $<$<BOOL:${VIBESTRINGS_AVX2}>:-mavx2 -mfma>)
+  endif()
+endfunction()
 
 add_library(vibestrings_file INTERFACE)
-target_include_directories(vibestrings_file INTERFACE adapters)
+target_include_directories(vibestrings_file INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/adapters)
+
+add_library(vibestrings_engine STATIC
+  engine/BoardKernel.cpp engine/Bowed.cpp engine/Electrics.cpp engine/Engine.cpp engine/Hand.cpp engine/Keyboards.cpp engine/Plucked.cpp
+  engine/StringKernel.cpp engine/Strings.cpp)
+target_include_directories(vibestrings_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/engine)
+target_link_libraries(vibestrings_engine PUBLIC vibestrings_file)
+set_target_properties(vibestrings_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
+vibestrings_flags(vibestrings_engine)
+
+# What a plug-in needs around the engine, without any plug-in library.
+add_library(vibestrings_player STATIC adapters/Player.cpp)
+target_link_libraries(vibestrings_player PUBLIC vibestrings_engine)
+set_target_properties(vibestrings_player PROPERTIES POSITION_INDEPENDENT_CODE ON)
+vibestrings_flags(vibestrings_player)
+
+# A plug-in that takes this directory in only needs the libraries.
+if(NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  return()
+endif()
+find_package(Threads REQUIRED)
 
 add_executable(inspect_instrument tools/inspect_instrument.cpp)
 target_link_libraries(inspect_instrument PRIVATE vibestrings_file)
-if(MSVC)
-  target_compile_options(inspect_instrument PRIVATE /W4)
-else()
-  target_compile_options(inspect_instrument PRIVATE -Wall -Wextra)
-endif()
+vibestrings_flags(inspect_instrument)
+
+add_executable(play_instrument tools/play_instrument.cpp)
+target_link_libraries(play_instrument PRIVATE vibestrings_engine)
+vibestrings_flags(play_instrument)
+
+add_executable(stress tests/stress.cpp)
+target_link_libraries(stress PRIVATE vibestrings_engine)
+vibestrings_flags(stress)
+
+add_executable(player tests/player.cpp)
+target_link_libraries(player PRIVATE vibestrings_player Threads::Threads)
+vibestrings_flags(player)

@@ -6,3 +6,6 @@ __pycache__/
 build/
 dist/
 .DS_Store
+
+# iPlug2 and the other libraries of the C++ build: local copies, never committed
+dependencies/
