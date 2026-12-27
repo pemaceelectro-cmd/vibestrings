@@ -10,6 +10,8 @@ a1 = -2 r cos(theta), a2 = r^2, r < 1.
 """
 from __future__ import annotations
 
+from functools import lru_cache
+
 import numpy as np
 from scipy.optimize import least_squares
 
@@ -82,6 +84,7 @@ def _fit(string, fs, n, w, count, fixed_delay):
     return np.c_[-2 * r * np.cos(t), r * r], cents, bulk
 
 
+@lru_cache(maxsize=1024)         # the arrays it returns are not to be changed
 def design(string, fs, fixed_delay, max_sections=24, max_partials=60, fmax=9000.0,
            tolerance=1.0):
     """Return (sections [m, 2], error in cents of each partial).

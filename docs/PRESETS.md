@@ -52,7 +52,7 @@ needs, to give it to someone. "Open" reads such a file.
 
 ## The window
 
-`python -m vibestrings.gui`, with three tabs: Strings, Bodies, Instruments. It is usable from 800 × 600, with a zoom from 80 to
+`python -m vibestrings.gui`, with four tabs: Strings, Bodies, Instruments, Play. It is usable from 800 × 600, with a zoom from 80 to
 200 %; what does not fit is reached with scroll bars.
 
 - Every number can be typed, with a point or a comma, or set with its slider or the arrow keys. A value that cannot be used is
@@ -64,6 +64,18 @@ needs, to give it to someone. "Open" reads such a file.
   usable meanwhile. All sounds are played at the same peak level.
 - A string or a body is heard on the instrument chosen next to the buttons.
 
+The "Play" tab plays the instrument live, one MIDI input at a time:
+
+- "Start" plays the instrument as it is on the screen, saved or not. After a change, the button becomes "Play the changes".
+- "Learn" waits for the next controller moved, or key pressed, and gives it to that control or articulation. A number or a note can
+  also be typed; an empty box removes it. The settings are kept for each family of instruments.
+- Silent keys, in green, choose the articulation and make no sound. By default they start from a C below the lowest note.
+- Escape, or "All notes off", stops every note.
+- The bottom line gives the delay announced by the audio device plus that of the engine, the load, the strings that sound, the dropouts, and the
+  notes refused because no string was free for them. A smaller buffer shortens the delay and leaves less margin.
+- On Windows, an output whose name ends in "exclusive" goes around the mixer of the system and halves the delay or better; the other programs are silent meanwhile.
+
 ![Strings](images/editor_strings.png)
 ![Bodies](images/editor_bodies.png)
 ![Instruments](images/editor_instruments.png)
+![Play](images/editor_play.png)

@@ -1,4 +1,4 @@
-"""The window: tool bar, three editors, listening."""
+"""The window: tool bar, three editors, live playing, listening."""
 from __future__ import annotations
 
 import json
@@ -11,6 +11,7 @@ from ..presets.fields import PresetError
 from ..presets.library import Library, user_folder, write
 from .body_editor import BodyEditor
 from .instrument_editor import InstrumentEditor
+from .play_tab import PlayTab
 from .sound import Output, Worker
 from .string_editor import StringEditor
 from .theme import ZOOMS, Theme
@@ -20,7 +21,7 @@ FIRST = {"string": "violin_g3", "body": "violin", "instrument": "violin"}
 
 
 class App:
-    def __init__(self, root, library=None, worker=None, output=None, zoom=None):
+    def __init__(self, root, library=None, worker=None, output=None, zoom=None, remote=None):
         self.root, self.library = root, library or Library()
         self.worker, self.output = worker or Worker(), output or Output()
         self.preferences = self._read_preferences()
@@ -37,6 +38,8 @@ class App:
             editor = kind(self.book, self, id_ if id_ in self.library.entries[kind.type] else FIRST[kind.type])
             self.editors.append(editor)
             self.book.add(editor, text=name)
+        self.live = PlayTab(self.book, self, remote)
+        self.book.add(self.live, text="Play")
         self.ready = True
         for editor in self.editors:
             editor.refresh()
@@ -113,7 +116,13 @@ class App:
 
     @property
     def editor(self):
-        return self.editors[self.book.index("current")]
+        """The one shown, or the instrument that the « Play » tab plays."""
+        return self.editors[min(self.book.index("current"), 2)]
+
+    @property
+    def current(self):
+        """The tab shown."""
+        return self.live if self.book.index("current") == len(self.editors) else self.editor
 
     def _turned(self, _=None):
         for editor in self.editors:
@@ -121,6 +130,13 @@ class App:
                 editor.flush()
         self.show_history()
         self._hosts()
+        if self.current is self.live:
+            self.listen.pack_forget()
+            self.output.stop()
+            self.live.opened()
+        elif not self.listen.winfo_ismapped():
+            self.live._all_up()
+            self.listen.pack(side="bottom", fill="x", padx=self.theme.px(6), pady=self.theme.px(4), before=self.book)
 
     def undo(self):
         self.editor.flush()
@@ -134,11 +150,14 @@ class App:
             h = self.editor.history
             self.buttons["Undo"].state(["!disabled" if h.at else "disabled"])
             self.buttons["Redo"].state(["!disabled" if h.at + 1 < len(h.steps) else "disabled"])
+            if self.current is self.live:
+                self.live.refresh()
 
     def set_zoom(self, zoom):
         self.theme.set_zoom(zoom)
         for editor in self.editors:
             editor.zoomed()
+        self.live.zoomed()
         self.tools.after_idle(self.tools.arrange)
         self.listen.after_idle(self.listen.arrange)
 
@@ -194,7 +213,7 @@ class App:
         self.gesture.set(self.wanted if "bow" in p else "pluck")
 
     def play(self, what):
-        if not self.editor.flush():
+        if self.current is self.live or not self.editor.flush():
             return
         text = self.note.get().strip()
         gesture = self.gesture.get()
@@ -230,6 +249,8 @@ class App:
         self.error(problem) if problem else self.say(text)
 
     def previous(self):
+        if self.current is self.live:
+            return
         if len(self.sounds) < 2:
             self.say("There is no sound before this one yet")
             return
@@ -239,6 +260,7 @@ class App:
 
     def stop(self):
         self.output.stop()
+        self.live.silence()
         if self.waiting:
             self.waiting = False
             self.worker.forget()
@@ -262,11 +284,13 @@ class App:
                 return
         try:
             write(self._preference_file(), json.dumps({
-                **self.preferences, "zoom": self.theme.zoom, "last": {e.type: e.doc["id"] for e in self.editors}}, indent=2))
+                **self.preferences, "zoom": self.theme.zoom, "last": {e.type: e.doc["id"] for e in self.editors},
+                "live": self.live.preferences()}, indent=2))
         except OSError as error:
             messagebox.showwarning("VibeStrings", f"The preferences were not saved: {error}")
         self.output.stop()
         self.worker.close()
+        self.live.close()
         self.root.destroy()
 
 

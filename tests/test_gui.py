@@ -46,6 +46,34 @@ class FakeOutput:
         pass
 
 
+class FakeRemote:
+    """The process that plays, for an instrument with two articulations."""
+
+    def __init__(self):
+        self.asked, self.pending, self.closed = [], [], False
+
+    def ask(self, *request):
+        self.asked.append(request)
+        return True
+
+    def answers(self):
+        out, self.pending = self.pending, []
+        return out
+
+    def close(self):
+        self.closed = True
+
+    def ready(self, kind="bowed", controls=("dynamics", "vibrato", "sustain")):
+        table = {"what": "table", "mapping": {"channel": 0, "bend": 2.0, "controls": {}, "switches": {}},
+                 "controls": {**dict.fromkeys(controls, 1), "volume": 7}, "switches": {"arco": 48, "pizzicato": 49}}
+        self.pending += [table, {"what": "loaded", "error": "", "id": "violin", "kind": kind, "lowest": 55, "highest": 103, "electric": False,
+                                 "articulations": ("arco", "pizzicato"), "controls": controls, "tone": 1.0},
+                         {"what": "audio", "error": "", "device": "Speakers", "rate": 48000, "block": 256, "output_latency": 0.01, "latency": 0.016}]
+
+    def last(self, name):
+        return [r for r in self.asked if r[0] == name][-1]
+
+
 @pytest.fixture
 def app(tmp_path, monkeypatch):
     def unexpected(*a, **k):
@@ -59,11 +87,14 @@ def app(tmp_path, monkeypatch):
         pytest.skip("no display")
     problems = []
     root.report_callback_exception = lambda *error: problems.append(error)
-    app = App(root, Library(user=tmp_path / "presets"), FakeWorker(), FakeOutput(), zoom=100)
+    app = App(root, Library(user=tmp_path / "presets"), FakeWorker(), FakeOutput(), zoom=100, remote=FakeRemote())
     root.geometry("800x600")
     settle(app)
     yield app
-    root.destroy()
+    try:
+        root.destroy()
+    except tk.TclError:                              # closed by the test
+        pass
     assert not problems, problems
 
 
@@ -413,3 +444,143 @@ def test_the_worker_answers_the_newest_request(app):
         worker.close()
     sound, error = answer
     assert error is None and sound.dtype == np.float32 and np.max(np.abs(sound)) == pytest.approx(audition.PEAK)
+
+
+# --- live playing
+
+@pytest.fixture
+def live(app):
+    """The « Play » tab with an instrument that plays."""
+    app.book.select(3)
+    settle(app)
+    app.live.remote.pending.append({"what": "devices", "outputs": ["Speakers (WASAPI)", "Speakers (MME)"], "inputs": ["Keys"], "problem": "", "midi_problem": ""})
+    settle(app)
+    app.live.toggle()
+    app.live.remote.ready()
+    settle(app)
+    return app.live
+
+
+def test_play_tab_starts_the_instrument_as_it_is_shown(app, live):
+    remote = live.remote
+    assert remote.asked[0] == ("devices",) and live.input.get() == "Keys"
+    names = [r[0] for r in remote.asked]
+    assert names.index("audio") < names.index("load") and remote.last("load")[1]["id"] == app.editors[2].doc["id"]
+    assert remote.last("midi") == ("midi", "Keys") and live.start.cget("text") == "■ Stop"
+    app.editors[2].edit("name", lambda doc: doc.update(name="Changed"))
+    settle(app)
+    assert live.start.cget("text") == "▶ Play the changes"
+    app.undo()
+    live.toggle()
+    assert remote.asked[-1] == ("unload",) and live.start.cget("text") == "▶ Start"
+
+
+def test_play_tab_fits_a_small_window(app, live):
+    app.root.update()
+    for widget in (live.start, live.keys, live.meter, live.block):
+        assert widget.winfo_ismapped() and widget.winfo_rootx() + widget.winfo_width() <= app.root.winfo_rootx() + app.root.winfo_width() + 1
+        assert widget.winfo_rooty() + widget.winfo_height() <= app.root.winfo_rooty() + app.root.winfo_height() + 1
+    app.set_zoom(150)
+    settle(app)
+    app.set_zoom(100)
+
+
+def test_virtual_keyboard(app, live):
+    keys, remote = live.keys, live.remote
+    assert (keys.low, keys.high) == (48, 103)
+    box = keys.coords(keys.items[69])
+    x, soft, loud = (box[0] + box[2]) / 2, 0.70 * box[3], 0.98 * box[3]
+    assert keys.note_at(x, loud)[0] == 69 and keys.note_at(x, loud)[1] > keys.note_at(x, soft)[1]
+    keys.event_generate("<ButtonPress-1>", x=int(x), y=int(loud))
+    assert remote.last("play")[1:3] == ("on", 69) and 69 in keys.down
+    other = keys.coords(keys.items[71])
+    keys.event_generate("<B1-Motion>", x=int((other[0] + other[2]) / 2), y=int(loud))
+    assert [r[1:3] for r in remote.asked[-2:]] == [("on", 71), ("off", 69)]
+    keys.event_generate("<ButtonRelease-1>")
+    assert remote.last("play")[1:] == ("off", 71) and not keys.down
+    live.press(49, 90)                               # a silent key
+    assert remote.last("play")[1:] == ("articulation", "pizzicato") and live.articulation.get() == "pizzicato"
+
+
+class Key:
+    state = 0
+
+    def __init__(self, widget, keysym):
+        self.widget, self.keysym = widget, keysym
+
+
+def test_keys_of_the_computer(app, live):
+    remote = live.remote
+    live.octave = 4
+    live._key_down(Key(live, "a"))
+    live._key_down(Key(live, "a"))                   # the system repeats it
+    assert [r for r in remote.asked if r[:2] == ("play", "on")] == [("play", "on", 60, 90)]
+    live._key_up(Key(live, "a"))
+    live._key_down(Key(live, "a"))                   # as X11 repeats it
+    settle(app)
+    assert not [r for r in remote.asked if r[:2] == ("play", "off")]
+    live._key_up(Key(live, "a"))
+    settle(app)
+    assert remote.last("play") == ("play", "off", 60)
+    live._key_down(Key(live, "Prior"))
+    live._key_down(Key(live, "q"))                   # the same key on a French keyboard
+    assert remote.last("play")[2] == 72
+    app.stop()
+    assert remote.last("play") == ("play", "panic") and not live.typed
+    count = len(remote.asked)
+    live._key_down(Key(live.rows["control", "volume"][1], "a"))          # typing in an entry plays nothing
+    app.book.select(0)
+    settle(app)
+    live._key_down(Key(app.editors[0], "a"))
+    assert not [r for r in remote.asked[count:] if r[:2] == ("play", "on")]
+
+
+def test_controls_learn_and_typed_controllers(app, live):
+    remote = live.remote
+    slider, entry, learn = live.rows["control", "dynamics"]
+    slider.set(0.9)
+    assert remote.last("play") == ("play", "control", "dynamics", 0.9)
+    learn.invoke()
+    assert remote.asked[-1] == ("learn", "control", "dynamics") and learn.cget("text") == "Waiting…"
+    learn.invoke()
+    assert remote.asked[-1] == ("learn", None, "dynamics")
+    entry.delete(0, "end")
+    entry.insert(0, "11")
+    live._typed("control", "dynamics")
+    assert remote.asked[-1] == ("assign", "control", "dynamics", 11)
+    entry.delete(0, "end")
+    entry.insert(0, "200")
+    live._typed("control", "dynamics")
+    assert remote.asked[-1] == ("assign", "control", "dynamics", 11) and "0 to 119" in app.status.cget("text")
+    remote.pending.append({"what": "status", "playing": True, "load": 0.3, "top": 0.5, "xruns": 2, "late": 0, "peak": 0.1, "strings": 4, "refused": 1,
+                           "dropped": 0, "faults": 0, "failure": "", "bent": 0, "recent": [("refused", 30)],
+                           "notes": [("control", "dynamics", 0.2), ("on", 69, 80), ("articulation", "pizzicato")]})
+    count = len(remote.asked)
+    live._poll()
+    assert slider.get() == pytest.approx(0.2) and len(remote.asked) == count        # moved by the keyboard: not sent back
+    assert 69 in live.keys.down and live.articulation.get() == "pizzicato"
+    assert "Delay 16 ms" in live.meter.cget("text") and "Dropouts 2" in live.meter.cget("text")
+    assert "not played" in app.status.cget("text")
+
+
+def test_live_settings_are_kept(app, live, tmp_path):
+    live.device.set("Speakers (MME)")
+    live.block.set("128")
+    live.channel.current(3)
+    live._mapping()
+    app.close()
+    kept = json.loads((tmp_path / "preferences.json").read_text(encoding="utf-8"))["live"]
+    assert (kept["device"], kept["block"], kept["input"], kept["mapping"]["channel"]) == ("Speakers (MME)", 128, "Keys", 3)
+    assert live.remote.closed
+    again = App(tk.Tk(), app.library, FakeWorker(), FakeOutput(), remote=FakeRemote())
+    assert again.live.block.get() == "128" and again.live.mapping.channel == 3
+    again.close()
+
+
+def test_play_tab_says_what_went_wrong(app, live):
+    live.remote.pending += [{"what": "audio", "error": "the audio output cannot be opened: busy"}]
+    settle(app)
+    assert "busy" in app.status.cget("text") and live.meter.cget("text") == "No sound"
+    live.remote.pending += [{"what": "gone"}]
+    settle(app)
+    assert live.loaded is None and live.start.cget("text") == "▶ Start"
