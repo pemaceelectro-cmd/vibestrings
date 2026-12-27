@@ -77,6 +77,7 @@ private:
   bool under_[kStrings] = {}, touched_[kStrings] = {};
   Articulation kind_[kStrings] = {};
   Track tracks_[kStrings];
+  double left_[kStrings] = {};                          // when the bow last left the string
   int harmonics_[kStrings] = {}, serial_ = 0;
   double direction_ = 1.0, since_ = 0.0, latest_ = -1.0, level_ = 0.8, goal_ = 0.8;
   double wheel_ = 0.0, depth_ = 1.0, faster_ = 1.0, place_ = 1.0, atPlace_[kStrings] = {};

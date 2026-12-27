@@ -168,6 +168,13 @@ now grows as (pitch of the highest string / pitch of the string)^0.85 on the vio
 instead made the note jump to the octave. Left as they are: a stopped G sharp or A on that string at the highest velocities, which can still
 break up now and then, and the other instruments, where a slower start changed little (viola, double bass) or only the lowest string (cello).
 
+**Notes played again.** A bow that starts at rest on a string that still rings fights with it: the low strings of the violin scratched again, whatever the
+attack time. When the bow comes back to a string, it now arrives with up to 0.7 of its speed and 0.3 of its force; this fades with the silence (time constant 0.2 s)
+to the start at rest with half the force, because on a silent string a moving bow slips twice per period and the note jumps to the octave. All these values were set on the
+model, by the slips under the hair, not measured on players. Irregular share of the time between 60 and 220 ms, eight detached notes on G and D at three velocities: 25 % with one attack for all strings,
+18 % with slower low strings, 8 % with both. The A and E strings were clean before and stay so. The viola and the cello use it too; the double bass
+keeps its own `landing`.
+
 ## Hammer
 
 `exciters/hammer.py`, solved in `dsp/string_kernel.py`. The hammer is a free mass `M` that arrives at a given

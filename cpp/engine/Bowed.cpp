@@ -11,6 +11,8 @@ constexpr double kNearest = 0.4, kFarthest = 1.7;      // places of the bow, ove
 constexpr double kSettle = 0.04;                       // s, time constant of the dynamics
 constexpr double kBounce = 0.09;                       // s, of a spiccato note
 constexpr double kBeside = 0.08;                       // s, before a finger comes beside an open string
+constexpr double kRinging = 0.2;                       // s, time constant of what is left of the sound when the bow comes back
+constexpr double kBack[2] = {0.7, 0.3};                // shares of the speed and force when it meets a string that still rings
 constexpr double kTravel = 0.03;                       // s, time constant of the place of the bow
 
 double usualPlace(Articulation kind) { return kind == Articulation::SulPonticello ? 0.45 : kind == Articulation::SulTasto ? 1.6 : 1.0; }
@@ -76,6 +78,7 @@ void Bowed::clear() {
   ++serial_;
   for (int s = 0; s < kStrings; ++s) {
     under_[s] = touched_[s] = false;
+    left_[s] = -1e9;
     beside_[s] = -1;
     ++fingered_[s];
     tracks_[s].count = harmonics_[s] = 0;
@@ -140,6 +143,7 @@ void Bowed::set(int s, std::initializer_list<Point> points) {
 void Bowed::leave(int s) {
   const double t = now(), speed = tracks_[s].at(t).speed;
   under_[s] = false;
+  left_[s] = t;
   alone(s);
   set(s, {{t + 0.03, style_.lift * speed, 0.0}});
   if (style_.damping > 0.0) later(0.03, Damp, s);
@@ -162,8 +166,15 @@ void Bowed::attack(int s, int stop, int velocity, Articulation kind, bool slurre
   }
   const Point end[2] = {{t + fast, 0.9 * v, bite * w}, {t + fast + 0.12, v, 1.05 * w}};
   if (fresh) {
+    double moving = style_.landing[0], weight = style_.landing[1];
+    if (!style_.moving) {                              // a bow that starts at rest on a ringing string fights with it, and scratches
+      const double ring = std::exp(-(t - left_[s]) / kRinging);
+      moving = slurred ? 0.3 : 0.0;
+      moving += (kBack[0] - moving) * ring;
+      weight += (kBack[1] - weight) * ring;
+    }
     tracks_[s].count = 0;
-    tracks_[s].add({t, (style_.moving ? style_.landing[0] : slurred ? 0.3 : 0.0) * v, style_.landing[1] * w});
+    tracks_[s].add({t, moving * v, weight * w});
     set(s, {end[0], end[1]});
   } else if (!slurred) set(s, {{t + 0.3 * fast, 0.0, 0.6 * w}, end[0], end[1]});
   else set(s, {end[0], end[1]});

@@ -5,6 +5,7 @@ phrase, so a slurred note keeps the vibration of the one before.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -22,6 +23,8 @@ from .fingering import Hand, Neck, Request, choose
 from .left_hand import beside_open, highest_stops, node, touch_range
 
 FS_OUT, FS = 48000, 96000
+RINGING = 0.2                # s, time constant of what is left of the sound when the bow comes back to a string
+BACK = (0.7, 0.3)            # shares of the speed and force of the bow when it meets a string that still rings
 # Stick of the bow thrown on the string: part of its mass, and hard wood on a thin contact. Assumed.
 STICK = Hammer(0.004, 3.0e7, 1.5, 0.3)
 TECHNIQUES = ("", "spiccato", "tremolo", "pizzicato", "col legno")
@@ -82,7 +85,7 @@ class Player:
     damping: float = 0.0     # N s/m, hand laid on a string when the bow has left it for
                              # another one; 0 lets it ring
     landing: tuple | None = None  # shares of the speed and force when the bow meets a
-                             # string, already moving; None: it starts there, at rest
+                             # string, already moving; None: it starts there, at rest, see `arrival`
     bite: float = 0.85       # share of the force at the end of the attack
     pluck_place: float = 0.095     # m from the bridge, finger of the pizzicato or stick
     pluck_force: tuple = (1.8, 1.6, 1.5, 1.7)       # N, per string
@@ -137,6 +140,14 @@ class Player:
         """s, to reach the bow speed on a string: a low one that is started too fast scratches before its waves settle."""
         return self.attack * 2 ** (self.attack_growth * (self.open[-1] - self.open[string]) / 12)
 
+    def arrival(self, silence, slurred=False):
+        """Shares of the speed and force when the bow meets a string that it left `silence` s ago. A bow that starts at rest on a string
+        that still rings fights with it, and scratches: it comes back moving, and lighter."""
+        if self.landing:
+            return self.landing
+        ring, moving = math.exp(-max(0.0, silence) / RINGING), 0.3 if slurred else 0.0
+        return moving + (BACK[0] - moving) * ring, 0.5 + (BACK[1] - 0.5) * ring
+
     def closer(self, semitones):
         """The bow follows the shorter string above the octave: factor on its distance to the bridge."""
         return 2 ** (-max(0.0, semitones - 12) / 12)
@@ -150,8 +161,8 @@ class Player:
         """The bow leaves its usual place, or the string is also plucked elsewhere."""
         return any(n.spot != 1.0 or not n.bowed or self.closer(n.stopped - self.open[self.choose_string(n)]) < 1 for n in notes if n.pitch is not None)
 
-    def stroke(self, n, points, start, end, speed, force, fast):
-        """(time, speed, force) of the bow for one note. points: the stroke it goes on with, if any."""
+    def stroke(self, n, points, start, end, speed, force, fast, silence=math.inf):
+        """(time, speed, force) of the bow for one note. points: the stroke it goes on with, if any. silence: s since the bow left the string."""
         # Near the bridge a string answers only to a slower bow with more force; with the usual one it
         # jumps to the octave.
         force = force * n.place ** (-0.5 if n.place < 1 else -1.2)
@@ -173,7 +184,7 @@ class Player:
                 out += [(t, 0.0, 0.7 * force), (t + 0.3 * each, v, force), (t + 0.75 * each, v, force)]
             return out
         if not points:
-            moving, weight = self.landing or (0.3 if n.slur else 0.0, 0.5)
+            moving, weight = self.arrival(silence, n.slur)
             out.append((start, moving * speed, weight * force))
         elif not n.slur:
             out.append((start + 0.3 * fast, 0.0, 0.6 * force))
@@ -194,6 +205,7 @@ class Player:
         rng = np.random.default_rng(seed)
         events, curves, t, direction = [], {s: [] for s in range(4)}, 0.05, 1.0
         points, last = [], None                      # stroke being built, and its string
+        left = {}                                    # when the bow last left each string
         touched, plucked = {}, {}                    # light finger; plucked notes, by string
         usual = np.broadcast_to(self.distance, (4,))
         travels = self.travels(notes)
@@ -204,6 +216,7 @@ class Player:
                 time, speed = points[-1][:2]
                 points.append((time + 0.03, lift * speed, 0.0, *points[-1][3:]))
                 events.append(BowStroke(last, tuple(points)))
+                left[last] = time
             points = []
 
         for k, n in enumerate(notes):
@@ -244,7 +257,8 @@ class Player:
             fast = min(self.attack_on(s), 0.2 * length)
             end = t + length * (1 - n.gap)
             start = max(t, points[-1][0] + 1e-3) if points else t
-            for time, v, f in self.stroke(n, points, start, end, speed, force, fast) if n.bowed else ():
+            silence = t - left.get(s, -math.inf)
+            for time, v, f in self.stroke(n, points, start, end, speed, force, fast, silence) if n.bowed else ():
                 points.append((time, v, f, usual[s] * n.spot * self.closer(semitones)) if travels else (time, v, f))
             # Left hand: lands in 8 ms, then vibrato grows, mostly below the note.
             base = 100.0 * semitones + rng.normal(0, 2.0) + corrections[k]

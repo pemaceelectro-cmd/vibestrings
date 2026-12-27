@@ -120,7 +120,6 @@ def beside(player, notes, s):
 def gestures(style, notes, fixes, seed=0):
     """Bow strokes and finger movements for notes that have a schedule."""
     player = style.player
-    moving, weight = player.landing or (0.0, 0.5)
     rng, events = np.random.default_rng(seed), []
     changes = sorted({n.stroke: n.start for n in reversed(notes)}.items())
     changes = [(t, k) for k, t in changes]
@@ -152,6 +151,7 @@ def gestures(style, notes, fixes, seed=0):
             fast = min(player.attack_on(s), 0.2 * (b - a))
             new = []
             if not points:
+                moving, weight = player.arrival(a - before[0] if before else np.inf)
                 new.append((a, moving * v, weight * f))
             elif not slur:
                 new.append((max(a, points[-1][0] + 1e-3) + 0.3 * fast, 0.0, 0.6 * f))

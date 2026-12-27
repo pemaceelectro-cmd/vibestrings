@@ -257,6 +257,14 @@ def test_the_bow_starts_low_strings_more_slowly():
     assert 0.06 < slower[0] < 0.08
 
 
+def test_the_bow_comes_back_moving_to_a_string_that_rings():
+    assert FIDDLER.arrival(np.inf) == (0.0, 0.5) and FIDDLER.arrival(np.inf, slurred=True) == (0.3, 0.5)
+    assert FIDDLER.arrival(0.0) == pytest.approx((0.7, 0.3))
+    speeds = [FIDDLER.arrival(x)[0] for x in (0.0, 0.1, 0.5, 2.0)]
+    assert speeds == sorted(speeds, reverse=True)
+    assert replace(FIDDLER, landing=(0.6, 0.2)).arrival(0.0) == (0.6, 0.2)
+
+
 def test_legato_keeps_the_string_sounding_without_a_click():
     """T11: between slurred notes on a string, the level hardly falls and nothing cracks."""
     tune = (69, 71, 73, 74, 71)

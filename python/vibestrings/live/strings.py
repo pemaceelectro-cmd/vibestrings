@@ -1,6 +1,8 @@
 """Plucked, electric and bowed instruments under the keys: which string, which finger, which gesture."""
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from ..performance import slap, vibrato
@@ -229,6 +231,7 @@ class LiveBowed:
         self.sways = [Sway(p.vibrato_habit, p.vibrato_rate, p.vibrato_cents, p.vibrato_life, seed=i) for i in range(4)]
         self.at_place = self.usual.copy()            # m, where the bow is on each string
         self.touched, self.harmonics = [False] * 4, [0] * 4
+        self.left = [-math.inf] * 4                  # when the bow last left each string
         self.beside = [None] * 4                     # the open string under the bow for which a finger vibrates on this one
         self.fingered = [0] * 4                      # times that a finger came or left, to know an old reminder
         self.kept = set()                            # keys up, held by the pedal
@@ -270,6 +273,7 @@ class LiveBowed:
         t = self.now()
         speed, _ = self._value(s, t)
         self.under.pop(s, None)
+        self.left[s] = t
         self._alone(s)
         self._set(s, [(t + 0.03, self.player.lift * speed, 0.0)])
         if self.player.damping:
@@ -292,7 +296,7 @@ class LiveBowed:
             return
         points = []
         if fresh:
-            moving, weight = self.player.landing or (0.3 if slurred else 0.0, 0.5)
+            moving, weight = self.player.arrival(t - self.left[s], slurred)
             self.tracks[s] = [(t, moving * v, weight * w)]
         elif not slurred:
             points.append((t + 0.3 * fast, 0.0, 0.6 * w))
