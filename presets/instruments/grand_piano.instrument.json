@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "type": "instrument",
+  "id": "grand_piano",
+  "name": "Grand piano",
+  "description": "",
+  "provenance": "Strings and hammers interpolated from five keys of a Steinway D (Chabassier, Chaigne and Joly); decay and balance set on recorded notes of a Yamaha C5 (CC BY 3.0)",
+  "references": {
+    "body": "grand_piano"
+  },
+  "parameters": {
+    "kind": "piano",
+    "piano": {
+      "a4_hz": 440.0,
+      "unison_cents": 0.25,
+      "felt_stiffness": 1.0,
+      "felt_damping_s_per_m": 0.1,
+      "phantom_wound": 0.8,
+      "phantom_plain": 0.15,
+      "key_noise": 1.0
+    }
+  }
+}

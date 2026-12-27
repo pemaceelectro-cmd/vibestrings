@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "type": "instrument",
+  "id": "violin",
+  "name": "Violin",
+  "description": "",
+  "provenance": "Bowing and plucking set by ear and by measurement on this model",
+  "references": {
+    "body": "violin"
+  },
+  "parameters": {
+    "kind": "acoustic",
+    "strings": [
+      {
+        "string": "violin_g3",
+        "open_note": 55,
+        "detune_cents": 0.0,
+        "pluck_force_n": 1.8,
+        "pluck_with": "finger",
+        "bow_force_n": 0.75,
+        "bow_to_bridge_m": 0.038
+      },
+      {
+        "string": "violin_d4",
+        "open_note": 62,
+        "detune_cents": 0.0,
+        "pluck_force_n": 1.6,
+        "pluck_with": "finger",
+        "bow_force_n": 0.6,
+        "bow_to_bridge_m": 0.03
+      },
+      {
+        "string": "violin_a4",
+        "open_note": 69,
+        "detune_cents": 0.0,
+        "pluck_force_n": 1.5,
+        "pluck_with": "finger",
+        "bow_force_n": 0.41,
+        "bow_to_bridge_m": 0.03
+      },
+      {
+        "string": "violin_e5",
+        "open_note": 76,
+        "detune_cents": 0.0,
+        "pluck_force_n": 1.7,
+        "pluck_with": "finger",
+        "bow_force_n": 0.23,
+        "bow_to_bridge_m": 0.03
+      }
+    ],
+    "left_hand": {
+      "stop": "finger",
+      "hand": "violin"
+    },
+    "pluck": {
+      "from_bridge_m": 0.095,
+      "angle_rad": 1.22,
+      "damping_n_s_per_m": 3.0,
+      "chord_spread_s": 0.018,
+      "ring_s": 5.0,
+      "reach_semitones": 12,
+      "top_reach_semitones": 19
+    },
+    "bow": {
+      "speed_m_per_s": 0.24,
+      "attack_s": 0.025,
+      "bite": 0.85,
+      "lift": 0.0,
+      "force_relief": 1.0,
+      "high_force": 1.0,
+      "finger_loss": 3.0,
+      "damping_n_s_per_m": 0.0,
+      "landing": null,
+      "reach_semitones": 19,
+      "top_reach_semitones": 27,
+      "longest_stroke_s": 3.3,
+      "broken_chord_s": 0.2,
+      "rehearsals": 3,
+      "vibrato_cents": 13.0,
+      "vibrato_rate_hz": 5.7,
+      "vibrato_habit": "violin",
+      "vibrato_life": 1.0
+    }
+  }
+}

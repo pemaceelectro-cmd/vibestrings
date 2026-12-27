@@ -1,0 +1,67 @@
+# Presets and editors
+
+## Files
+
+| File | Holds | Where |
+|---|---|---|
+| `*.string.json` | One string: length, pitch, effective properties or construction, losses, torsion. Schema 1 or 2, see ALGORITHMS.md | `presets/strings/` |
+| `*.body.json` | One body, schema 1 | `presets/bodies/` |
+| `*.instrument.json` | A body, its strings and how they are played, schema 1 | `presets/instruments/` |
+
+Values are in SI units, with the unit in the name of the key. The editors show them in the usual units. Limits, labels and units
+are declared once, in `vibestrings/presets/strings.py`, `bodies.py` and `instruments.py`: the same declaration checks the files
+and makes the forms.
+
+All three share an envelope: `schema_version`, `type`, `id` (also the file name), `name`, `description`, `provenance`,
+`parameters`, and `references` for the instruments. A newer `schema_version`, a missing value, a value outside its limits or a
+number that is not finite is refused with a message. Keys that this version does not know are kept when the file is written again.
+
+### Bodies
+
+`parameters.kind` is one of:
+
+| Kind | Used for | Modes in the file |
+|---|---|---|
+| `bowed` | Violin family: two plates, a bridge, ribs | `modes`: the measured low modes. The others are computed from the plates |
+| `guitar` | Acoustic guitars: one plate and the air | `modes`: the measured low modes. The others are computed |
+| `solid` | Neck and body of the electric instruments | `modes`: all of them |
+| `soundboard` | Piano | None: all are computed |
+
+A computed mode that is changed by hand goes to `edited_modes`, with its half-wave numbers and its values. When the size or the
+wood changes, the computed modes are computed again, and the modes in `modes` and `edited_modes` do not move.
+
+There is no import of impulse responses (PATENTS.md, VS-P05).
+
+### Instruments
+
+`parameters.kind` is `acoustic`, `electric` or `piano`. `strings` goes from the lowest to the highest; each entry names a string
+preset, the note it is tuned to and its own playing values. `left_hand`, `pluck`, `bow`, and for the electric instruments the
+pickups and the circuit, describe the rest. The piano keeps its strings and hammers in the code and only exposes its settings.
+
+`python python/tools/build_presets.py` writes the bodies and the instruments of the repository from the definitions in the code.
+A test checks that both give the same engine objects, so run it again after a change in the code. The MIDI tools still use the
+definitions of the code, not the presets.
+
+### Folders
+
+The presets of VibeStrings are never written by the editors. Yours are in `VibeStrings/presets` in your home folder, or in
+`$VIBESTRINGS_HOME/presets`. "Export" writes one file that also carries (`embedded`) the strings and the body that an instrument
+needs, to give it to someone. "Open" reads such a file.
+
+## The window
+
+`python -m vibestrings.gui`, with three tabs: Strings, Bodies, Instruments. It is usable from 800 × 600, with a zoom from 80 to
+200 %; what does not fit is reached with scroll bars.
+
+- Every number can be typed, with a point or a comma, or set with its slider or the arrow keys. A value that cannot be used is
+  refused, and the line at the bottom says why.
+- Undo and redo (Ctrl+Z, Ctrl+Y) go through every change of the current tab. The drag of a slider is one step.
+- "Save" on a preset of VibeStrings asks for a name and saves a copy.
+- "Note" (F5) and "Phrase" compute the sound with the values on the screen, saved or not, and play it. "Previous sound"
+  goes back and forth between the last two sounds. The computation takes a few seconds, longer the first time, and the window stays
+  usable meanwhile. All sounds are played at the same peak level.
+- A string or a body is heard on the instrument chosen next to the buttons.
+
+![Strings](images/editor_strings.png)
+![Bodies](images/editor_bodies.png)
+![Instruments](images/editor_instruments.png)

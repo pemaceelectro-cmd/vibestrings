@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "type": "body",
+  "id": "folk_guitar",
+  "name": "Folk guitar",
+  "description": "",
+  "provenance": "Mode frequencies: Russell, one large flat-top guitar. Main peak after Gore; other values assumed",
+  "parameters": {
+    "kind": "guitar",
+    "length_m": 0.3,
+    "width_m": 0.27,
+    "stiffness_along_n_m": 23.0,
+    "stiffness_across_n_m": 12.0,
+    "stiffness_mixed_n_m": 8.5,
+    "surface_mass_kg_per_m2": 2.5,
+    "edge_fixity": 0.32,
+    "loss_factor": 0.016,
+    "loss_factor_per_khz": 0.004,
+    "bridge": {
+      "mass_kg": 0.025,
+      "gyration_m": 0.035,
+      "along": 0.38,
+      "across": 0.5,
+      "offset_m": 0.004,
+      "motion_share": 0.34
+    },
+    "string_height_m": 0.011,
+    "string_spacing_m": 0.0105,
+    "plate_from_hz": 450.0,
+    "max_frequency_hz": 9000.0,
+    "modes": [
+      {
+        "frequency_hz": 103.0,
+        "q": 22.0,
+        "peak_mobility_s_per_kg": 0.075,
+        "radiation_m2": null,
+        "rocks": false
+      },
+      {
+        "frequency_hz": 188.0,
+        "q": 15.0,
+        "peak_mobility_s_per_kg": 0.11,
+        "radiation_m2": 0.04,
+        "rocks": false
+      },
+      {
+        "frequency_hz": 231.0,
+        "q": 20.0,
+        "peak_mobility_s_per_kg": 0.035,
+        "radiation_m2": 0.015,
+        "rocks": false
+      },
+      {
+        "frequency_hz": 262.0,
+        "q": 30.0,
+        "peak_mobility_s_per_kg": 0.05,
+        "radiation_m2": 0.003,
+        "rocks": true
+      },
+      {
+        "frequency_hz": 315.0,
+        "q": 30.0,
+        "peak_mobility_s_per_kg": 0.018,
+        "radiation_m2": 0.01,
+        "rocks": false
+      },
+      {
+        "frequency_hz": 385.0,
+        "q": 32.0,
+        "peak_mobility_s_per_kg": 0.015,
+        "radiation_m2": 0.01,
+        "rocks": false
+      },
+      {
+        "frequency_hz": 440.0,
+        "q": 32.0,
+        "peak_mobility_s_per_kg": 0.015,
+        "radiation_m2": -0.01,
+        "rocks": false
+      }
+    ],
+    "edited_modes": []
+  }
+}

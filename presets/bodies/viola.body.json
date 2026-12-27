@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "type": "body",
+  "id": "viola",
+  "name": "Viola",
+  "description": "",
+  "provenance": "Main resonances: Johannsson. The rest is the violin enlarged or assumed; modes and radiation set on recorded notes (TinySOL, CC BY 4.0)",
+  "parameters": {
+    "kind": "bowed",
+    "length_m": 0.371,
+    "width_m": 0.236,
+    "top": {
+      "thickness_m": 0.0031,
+      "density_kg_per_m3": 420.0,
+      "stiffness_along_pa": 1100000000.0,
+      "stiffness_across_pa": 84000000.0,
+      "stiffness_poisson_pa": 67000000.0,
+      "stiffness_twist_pa": 230000000.0
+    },
+    "back": {
+      "thickness_m": 0.0043,
+      "density_kg_per_m3": 650.0,
+      "stiffness_along_pa": 860000000.0,
+      "stiffness_across_pa": 170000000.0,
+      "stiffness_poisson_pa": 140000000.0,
+      "stiffness_twist_pa": 230000000.0
+    },
+    "bridge": {
+      "mass_kg": 0.0036,
+      "rocking_stiffness_n_m": 206.4475684950394,
+      "bouncing_stiffness_n_per_m": 1883689.0089413521,
+      "waist_m": 0.022,
+      "rocking_q": 2.0,
+      "bouncing_q": 15.0,
+      "mute_kg": 0.0
+    },
+    "feet": {
+      "along_m": 0.139,
+      "bass_m": 0.101,
+      "treble_m": 0.135
+    },
+    "string_height_m": 0.038,
+    "string_span_m": 0.038,
+    "arch_radius_m": 0.048,
+    "bass_bar_share": 0.4,
+    "post_share": 0.16,
+    "plate_from_hz": 780.0,
+    "damping_from_hz": 420.0,
+    "max_frequency_hz": 9000.0,
+    "radiation_trim": [
+      [
+        800,
+        -6
+      ],
+      [
+        1100,
+        -1
+      ],
+      [
+        1500,
+        2
+      ],
+      [
+        1900,
+        4
+      ],
+      [
+        2300,
+        5
+      ],
+      [
+        2800,
+        6
+      ],
+      [
+        3400,
+        15
+      ],
+      [
+        4200,
+        7
+      ],
+      [
+        5200,
+        0
+      ],
+      [
+        6500,
+        8
+      ],
+      [
+        8000,
+        7
+      ]
+    ],
+    "modes": [
+      {
+        "frequency_hz": 221.0,
+        "q": 18.0,
+        "mass_kg": 0.2,
+        "bass_foot": 0.65,
+        "treble_foot": 0.1,
+        "radiation_m2": -0.0463
+      },
+      {
+        "frequency_hz": 288.0,
+        "q": 21.0,
+        "mass_kg": 0.3,
+        "bass_foot": 0.5,
+        "treble_foot": 0.15,
+        "radiation_m2": 0.0276
+      },
+      {
+        "frequency_hz": 346.0,
+        "q": 20.0,
+        "mass_kg": 0.135,
+        "bass_foot": 0.85,
+        "treble_foot": 0.1,
+        "radiation_m2": 0.0315
+      },
+      {
+        "frequency_hz": 418.0,
+        "q": 22.0,
+        "mass_kg": 0.115,
+        "bass_foot": 0.9,
+        "treble_foot": -0.1,
+        "radiation_m2": 0.0096
+      },
+      {
+        "frequency_hz": 483.0,
+        "q": 26.0,
+        "mass_kg": 0.25,
+        "bass_foot": 0.6,
+        "treble_foot": 0.1,
+        "radiation_m2": -0.1131
+      },
+      {
+        "frequency_hz": 725.0,
+        "q": 16.0,
+        "mass_kg": 0.18,
+        "bass_foot": 0.6,
+        "treble_foot": -0.1,
+        "radiation_m2": 0.039
+      }
+    ],
+    "edited_modes": []
+  }
+}

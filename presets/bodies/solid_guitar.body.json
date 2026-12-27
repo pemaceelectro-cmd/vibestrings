@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "type": "body",
+  "id": "solid_guitar",
+  "name": "Solid guitar",
+  "description": "",
+  "provenance": "Frequencies after Fleischer 2001, rounded; last mode, size and Q assumed. Bridge: Pate et al.",
+  "parameters": {
+    "kind": "solid",
+    "length_m": 0.81,
+    "conductance_s_per_kg": 0.03,
+    "bridge_share": 0.06,
+    "side_share": 0.4,
+    "modes": [
+      {
+        "frequency_hz": 58.0,
+        "q": 35.0
+      },
+      {
+        "frequency_hz": 195.0,
+        "q": 35.0
+      },
+      {
+        "frequency_hz": 432.0,
+        "q": 35.0
+      },
+      {
+        "frequency_hz": 700.0,
+        "q": 35.0
+      }
+    ]
+  }
+}

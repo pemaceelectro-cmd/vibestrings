@@ -10,7 +10,11 @@ requires-python = ">=3.10"
 dependencies = ["numpy", "numba", "scipy"]
 
 [project.optional-dependencies]
+gui = ["sounddevice"]
 dev = ["pytest", "soundfile", "matplotlib"]
+
+[project.gui-scripts]
+vibestrings = "vibestrings.gui.app:main"
 
 [tool.setuptools.packages.find]
 include = ["vibestrings*"]

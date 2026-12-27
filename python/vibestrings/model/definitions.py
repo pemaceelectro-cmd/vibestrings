@@ -134,7 +134,11 @@ def load_string(path) -> StringDefinition:
     A schema 2 file with a `construction` block describes a wound string: its
     effective properties are computed, and must not also be given.
     """
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    return string_from_json(json.loads(Path(path).read_text(encoding="utf-8")), path)
+
+
+def string_from_json(data, path="string") -> StringDefinition:
+    """The same from the content of the file. path is only used in messages."""
     version = data.get("schema_version")
     if version not in (1, 2) or data.get("type") != "string":
         raise ValueError(f"{path}: unsupported schema_version or type")

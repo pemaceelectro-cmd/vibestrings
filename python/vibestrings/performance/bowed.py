@@ -18,7 +18,7 @@ from ..exciters.pluck import FINGER, Damp, Pluck
 from ..instruments.simulator import PreparedStrings, StringSimulator
 from ..resonators.modal_body import ModalBody
 from . import vibrato
-from .fingering import Neck, Request, choose
+from .fingering import Hand, Neck, Request, choose
 from .left_hand import highest_stops, node, touch_range
 
 FS_OUT, FS = 48000, 96000
@@ -350,3 +350,12 @@ class Player:
     def phrase(self, notes, beat, ring=0.9, seed=0, **kw):
         events, end = self.bow_phrase(notes, beat, seed, self.listen(notes, beat, seed, **kw))
         return self.play(events, end + ring, **kw)
+
+
+@dataclass(frozen=True)
+class Style:
+    """A player with the hand and the habits that a score needs."""
+    player: Player
+    hand: Hand
+    roll: float           # s, low strings of a broken chord before the others
+    stroke: float         # s, longest bow stroke

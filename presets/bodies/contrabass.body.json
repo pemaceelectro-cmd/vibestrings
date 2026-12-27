@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "type": "body",
+  "id": "contrabass",
+  "name": "Double bass",
+  "description": "",
+  "provenance": "Modes: Askenfelt 1982, Brown 2004, then set on recorded notes with the radiation (TinySOL, CC BY 4.0). Other values assumed",
+  "parameters": {
+    "kind": "bowed",
+    "length_m": 1.12,
+    "width_m": 0.56,
+    "top": {
+      "thickness_m": 0.0065,
+      "density_kg_per_m3": 420.0,
+      "stiffness_along_pa": 1100000000.0,
+      "stiffness_across_pa": 84000000.0,
+      "stiffness_poisson_pa": 67000000.0,
+      "stiffness_twist_pa": 230000000.0
+    },
+    "back": {
+      "thickness_m": 0.0065,
+      "density_kg_per_m3": 650.0,
+      "stiffness_along_pa": 860000000.0,
+      "stiffness_across_pa": 170000000.0,
+      "stiffness_poisson_pa": 140000000.0,
+      "stiffness_twist_pa": 230000000.0
+    },
+    "bridge": {
+      "mass_kg": 0.06,
+      "rocking_stiffness_n_m": 7770.536937065673,
+      "bouncing_stiffness_n_per_m": 5684892.135027469,
+      "waist_m": 0.09,
+      "rocking_q": 2.5,
+      "bouncing_q": 15.0,
+      "mute_kg": 0.0
+    },
+    "feet": {
+      "along_m": 0.42,
+      "bass_m": 0.223,
+      "treble_m": 0.337
+    },
+    "string_height_m": 0.155,
+    "string_span_m": 0.085,
+    "arch_radius_m": 0.09,
+    "bass_bar_share": 0.4,
+    "post_share": 0.16,
+    "plate_from_hz": 270.0,
+    "damping_from_hz": 140.0,
+    "max_frequency_hz": 5000.0,
+    "radiation_trim": [
+      [
+        270,
+        5
+      ],
+      [
+        340,
+        1
+      ],
+      [
+        430,
+        -2
+      ],
+      [
+        540,
+        -10
+      ],
+      [
+        660,
+        -12
+      ],
+      [
+        820,
+        -5
+      ],
+      [
+        1000,
+        -6
+      ],
+      [
+        1180,
+        -1
+      ],
+      [
+        1400,
+        7
+      ],
+      [
+        1700,
+        7
+      ],
+      [
+        2200,
+        -1
+      ],
+      [
+        2900,
+        11
+      ],
+      [
+        3800,
+        16
+      ],
+      [
+        5000,
+        16
+      ]
+    ],
+    "modes": [
+      {
+        "frequency_hz": 72.0,
+        "q": 16.0,
+        "mass_kg": 2.0,
+        "bass_foot": 0.55,
+        "treble_foot": 0.1,
+        "radiation_m2": -0.4554
+      },
+      {
+        "frequency_hz": 101.0,
+        "q": 12.0,
+        "mass_kg": 2.0,
+        "bass_foot": 0.5,
+        "treble_foot": 0.1,
+        "radiation_m2": -0.2683
+      },
+      {
+        "frequency_hz": 113.5,
+        "q": 15.0,
+        "mass_kg": 1.2,
+        "bass_foot": 0.85,
+        "treble_foot": 0.0,
+        "radiation_m2": 0.1321
+      },
+      {
+        "frequency_hz": 141.5,
+        "q": 12.0,
+        "mass_kg": 1.8,
+        "bass_foot": 0.5,
+        "treble_foot": 0.1,
+        "radiation_m2": 0.1277
+      },
+      {
+        "frequency_hz": 192.0,
+        "q": 11.5,
+        "mass_kg": 1.8,
+        "bass_foot": 0.55,
+        "treble_foot": -0.1,
+        "radiation_m2": -0.1152
+      },
+      {
+        "frequency_hz": 238.5,
+        "q": 31.0,
+        "mass_kg": 1.5,
+        "bass_foot": 0.6,
+        "treble_foot": -0.1,
+        "radiation_m2": 0.0751
+      }
+    ],
+    "edited_modes": []
+  }
+}

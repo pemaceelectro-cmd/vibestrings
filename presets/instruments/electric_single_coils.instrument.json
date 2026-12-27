@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "type": "instrument",
+  "id": "electric_single_coils",
+  "name": "Electric guitar, single coils",
+  "description": "",
+  "provenance": "Flux law: Novak et al. 2018. Places of the coils: usual ones; other values assumed, docs/ALGORITHMS.md",
+  "references": {
+    "body": "solid_guitar"
+  },
+  "parameters": {
+    "kind": "electric",
+    "strings": [
+      {
+        "string": "wound_steel_e2",
+        "open_note": 40,
+        "detune_cents": 0.0,
+        "pluck_force_n": 2.0,
+        "pluck_with": "pick"
+      },
+      {
+        "string": "wound_steel_a2",
+        "open_note": 45,
+        "detune_cents": 0.0,
+        "pluck_force_n": 2.0,
+        "pluck_with": "pick"
+      },
+      {
+        "string": "wound_steel_d3",
+        "open_note": 50,
+        "detune_cents": 0.0,
+        "pluck_force_n": 1.8,
+        "pluck_with": "pick"
+      },
+      {
+        "string": "electric_g3",
+        "open_note": 55,
+        "detune_cents": 0.0,
+        "pluck_force_n": 1.6,
+        "pluck_with": "pick"
+      },
+      {
+        "string": "electric_b3",
+        "open_note": 59,
+        "detune_cents": 0.0,
+        "pluck_force_n": 1.5,
+        "pluck_with": "pick"
+      },
+      {
+        "string": "electric_e4",
+        "open_note": 64,
+        "detune_cents": 0.0,
+        "pluck_force_n": 1.4,
+        "pluck_with": "pick"
+      }
+    ],
+    "left_hand": {
+      "stop": "fret",
+      "hand": "guitar"
+    },
+    "pluck": {
+      "from_bridge_m": 0.12,
+      "angle_rad": 0.9,
+      "damping_n_s_per_m": 6.0,
+      "chord_spread_s": 0.018,
+      "ring_s": 8.0,
+      "reach_semitones": 21,
+      "top_reach_semitones": 21
+    },
+    "pickups": [
+      {
+        "name": "bridge",
+        "coils_m": [
+          0.041
+        ],
+        "distance_m": 0.003,
+        "side_m": 0.001,
+        "aperture_m": 0.01,
+        "polarity": 1,
+        "resistance_ohm": 6000.0,
+        "inductance_h": 2.2,
+        "capacitance_f": 1.2e-10,
+        "eddy_ohm": 1000000.0,
+        "flux": {
+          "strength": 0.02151,
+          "length_m": 0.01298,
+          "radius_m": 0.00277
+        }
+      },
+      {
+        "name": "middle",
+        "coils_m": [
+          0.098
+        ],
+        "distance_m": 0.003,
+        "side_m": 0.001,
+        "aperture_m": 0.01,
+        "polarity": 1,
+        "resistance_ohm": 6000.0,
+        "inductance_h": 2.2,
+        "capacitance_f": 1.2e-10,
+        "eddy_ohm": 1000000.0,
+        "flux": {
+          "strength": 0.02151,
+          "length_m": 0.01298,
+          "radius_m": 0.00277
+        }
+      },
+      {
+        "name": "neck",
+        "coils_m": [
+          0.162
+        ],
+        "distance_m": 0.003,
+        "side_m": 0.001,
+        "aperture_m": 0.01,
+        "polarity": 1,
+        "resistance_ohm": 6000.0,
+        "inductance_h": 2.2,
+        "capacitance_f": 1.2e-10,
+        "eddy_ohm": 1000000.0,
+        "flux": {
+          "strength": 0.02151,
+          "length_m": 0.01298,
+          "radius_m": 0.00277
+        }
+      }
+    ],
+    "circuit": {
+      "position": "neck",
+      "positions": {
+        "bridge": [
+          true,
+          false,
+          false
+        ],
+        "bridge+middle": [
+          true,
+          true,
+          false
+        ],
+        "middle": [
+          false,
+          true,
+          false
+        ],
+        "middle+neck": [
+          false,
+          true,
+          true
+        ],
+        "neck": [
+          false,
+          false,
+          true
+        ]
+      },
+      "volume": 1.0,
+      "tone": 1.0,
+      "volume_pot_ohm": 250000.0,
+      "tone_pot_ohm": 250000.0,
+      "tone_capacitor_f": 2.2e-08,
+      "blend_pot_ohm": 0.0,
+      "levels": [],
+      "cable_f": 4.7e-10,
+      "amplifier_ohm": 1000000.0
+    }
+  }
+}
