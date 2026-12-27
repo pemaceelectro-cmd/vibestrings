@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..model.fingerboard import Fingerboard
 from .circuit import Circuit
 from .pickups import HUMBUCKER_COIL_FIELD, MagneticPickup
 
@@ -20,6 +21,7 @@ class ElectricInstrument:
     circuit: Circuit         # with its usual switch position
     positions: dict          # switch positions by name
     fretless: bool = False
+    board: Fingerboard | None = None      # that the strings can hit; frets are not modelled
 
 
 GUITAR_STRINGS = ("wound_steel_e2", "wound_steel_a2", "wound_steel_d3", "electric_g3", "electric_b3", "electric_e4")
@@ -61,6 +63,6 @@ TWO_COIL_BASS = ElectricInstrument(BASS_STRINGS, (28, 33, 38, 43), "bass", JAZZ_
                                    {"both": (True, True), "bridge": (True, False), "neck": (False, True)})
 FRETLESS_BASS = ElectricInstrument(BASS_STRINGS, (28, 33, 38, 43), "bass", JAZZ_COILS,
                                    Circuit(tone_capacitor=47e-9, blend_pot=250e3, selected=(True, True), levels=(1.0, 0.6)),
-                                   TWO_COIL_BASS.positions, fretless=True)
+                                   TWO_COIL_BASS.positions, fretless=True, board=Fingerboard())
 ELECTRIC = {"single-coils": SINGLE_COILS, "humbuckers": HUMBUCKERS, "split-bass": SPLIT_BASS,
             "two-coil-bass": TWO_COIL_BASS, "fretless-bass": FRETLESS_BASS}

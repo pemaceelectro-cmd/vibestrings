@@ -25,6 +25,7 @@ instruments, saved as presets, and plays them on demand. There is no live MIDI y
     python python/tools/pluck_midi.py piece.mid piece.wav --instrument guitar  # MIDI file, plucked
     python python/tools/pluck_midi.py piece.mid piece.wav --instrument single-coils --pickup neck  # electric guitar
     python python/tools/render_electric.py electric    # electric guitars and basses, raw signal
+    python python/tools/render_fretless.py fretless    # fretless bass, strings hitting the board or not
     python python/tools/render_sustainer.py sustainer.wav  # the same with an electromagnetic sustainer
     python python/tools/render_articulations.py violin violin.wav  # articulations (or: guitar, electric)
     python python/tools/render_vibrato.py vibrato.wav     # regular vibrato, then a real hand, on each bowed instrument

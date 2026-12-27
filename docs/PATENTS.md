@@ -394,6 +394,16 @@ Use this table during technical design and code review.
   - US6175073: claim 1 is about a loop with a switched nonlinear conversion, not vibrato. Its status was not checked.
 - This is one query, not a full search.
 
+### 6.10 String that hits a fingerboard (2026-12-27)
+
+- **Origin:** finite differences of the stiff string (Chaigne and Askenfelt 1994) with a one-sided spring at each point (Bilbao, Torin and Chatziioannou 2015; Issanchou et al. 2018); own code. No modal
+  coordinates for the string (VS-P02) and no delay loop (VS-P06) in this part; the neck is still the modal body of the other instruments.
+- **Searched** (web, two queries on simulated contact of a string with a fret or fingerboard), pages read through a text extraction:
+  - US5229536 and EP0459393 (Yamaha, priority 1990): loops excited by the reaction force of a hammer or pick. Indexed as expired.
+  - US8874243 (Harmonix, indexed as active): game controller and scoring; no string contact seen, claims not in the text that was read.
+  - US8530736 (VS-P06): no contact with a neck or fret in the part of the description that was read; claims not in it.
+- No claim on a simulated string hitting a fingerboard was seen. A screening, not an exhaustive search. VS-P02 and VS-P06 remain open for the engine.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

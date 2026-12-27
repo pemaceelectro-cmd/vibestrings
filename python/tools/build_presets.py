@@ -39,7 +39,7 @@ SOUNDS = {      # id: name, name in the tools, body, provenance
     "electric_humbuckers": ("Electric guitar, humbuckers", "humbuckers", "solid_guitar", "Flux law: Novak et al. 2018. Places of the coils: usual ones; other values assumed, docs/ALGORITHMS.md"),
     "split_coil_bass": ("Electric bass, split coil", "split-bass", "solid_bass", "Flux law: Novak et al. 2018. Places of the coils: measured instruments; other values assumed, docs/ALGORITHMS.md"),
     "two_coil_bass": ("Electric bass, two coils", "two-coil-bass", "solid_bass", "Flux law: Novak et al. 2018. Places of the coils: measured instruments; other values assumed, docs/ALGORITHMS.md"),
-    "fretless_bass": ("Fretless bass", "fretless-bass", "solid_bass", "Flux law: Novak et al. 2018. Places of the coils: measured instruments; other values assumed, docs/ALGORITHMS.md"),
+    "fretless_bass": ("Electric bass, fretless", "fretless-bass", "solid_bass", "Flux law: Novak et al. 2018. Places of the coils: measured instruments; fingerboard: a usual low setting; other values assumed, docs/ALGORITHMS.md"),
 }
 
 
@@ -116,7 +116,10 @@ def instrument_parameters(p, names, style):
             vibrato_cents=q.vibrato_cents, vibrato_rate_hz=q.vibrato_rate, vibrato_habit=_name(instruments.HABITS, q.vibrato_habit),
             vibrato_life=q.vibrato_life)
     if p.electric:
-        c = p.electric.circuit
+        c, b = p.electric.circuit, p.electric.board
+        if b:
+            out["fingerboard"] = dict(action_m=b.action, relief_m=b.relief, nut_m=b.nut, end_m=b.end, hardness_n_per_m2=b.hardness,
+                                      friction=b.friction)
         out["pickups"] = [dict(
             name=k.name, coils_m=[list(x) if isinstance(x, tuple) else x for x in k.coils], distance_m=k.distance, side_m=k.side,
             aperture_m=k.aperture, polarity=k.polarity, resistance_ohm=k.resistance, inductance_h=k.inductance,

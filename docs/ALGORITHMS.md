@@ -268,10 +268,34 @@ and three basses, `solid_body` their neck. The output is the raw voltage at the 
   values quoted from memory, not checked against a source.
 - **Bass finger.** The usual fingertip would leave a bass string in 6 ms. A shorter slip is assumed (`BASS_FINGER`).
 - **Not modelled:** pull of the magnets on the strings (excluded by the specification), string touching the pole or the frets, slap,
-  the growl of a fretless fingerboard, hum and noise. The fretless bass only has the higher losses of a fingertip.
+  hum and noise.
 - **Limits.** Stiffness is lumped at the nut, so for a coil the place of high partials is slightly wrong: 1 % at partial 12 of the low E. On the
   highest frets, a neck pickup is read a few samples nearer the bridge than it is.
 - **Cost** at 96 kHz, one core: about 0.35 s per second of sound for a guitar, 0.2 for a bass.
+
+## Fretless bass: strings that hit the fingerboard
+
+`dsp/board_kernel.py`, `instruments/fingerboard.py`, heights in `model/fingerboard.py`. Without frets, a stopped string starts at the level
+of the board and leaves it at a small angle: a normal pluck throws it on the wood again and again, close to the finger. This feeds the high
+partials while the note lasts, which players call "mwah" or growl.
+
+- **Why not the waveguide.** `string_kernel` lumps the stiffness at the nut, as a delay that can take 65 % of the loop on a thick string stopped at the octave. The
+  motion near the finger, where the contact happens, is not in its lines. These strings are therefore computed point by point: explicit centred
+  differences of the stiff string, 140 to 550 points, 192 kHz, both axes.
+- **Matched to the other strings.** Tension and stiffness are corrected (stiffness by 12 % at most) so that the partials of the grid follow the stiff-string law: within
+  12 cents up to partial 40 or 6 kHz. Losses: six relaxations of the material, a constant and a second-order term, fitted on `loss_factor` with positive weights. The largest gap is
+  45 %, at the edges of the band. Without contact, the levels of four bands up to 2.5 kHz stay within 4 dB of the waveguide, and the pitch within 5 cents.
+- **Board.** Free height under each point from the height of the open strings at the 12th fret (1.6 mm), at the nut (0.3 mm) and the hollow of the board
+  (0.15 mm). Players report 2.4 to 2.7 mm at the 17th fret and lower for this sound; these are forum figures, not measurements.
+- **Contact.** Each point in the wood is pushed back by a spring of 3e8 N/m per metre of string (assumed), taken at the end of the step, which can only lose energy. Friction of
+  0.2 across the board (assumed). Between 1e8 and 1e10 N/m2 the treble changes by several dB: this value and the height of the strings are the ones to set by ear.
+- **Result**, usual setting against no contact, strings E, A and D, note stopped at the 5th or 7th semitone: 5 dB more or better between 1.2 and 5 kHz at the attack, 2 dB or more
+  half a second later, and 3 to 5 dB less in the lowest partials. The sequence of contacts is chaotic: with a finer grid (384 and 768 kHz) the levels move by a few dB, not the character.
+- **Limits.** Each string is alone: the others do not ring in sympathy. The finger is a rigid end with higher losses, and the board does not vibrate.
+  The sustainer still uses the waveguide, without contact. Fretted instruments are not concerned.
+- **Cost**: about 1 s per second of sound for each string.
+- **Sources**: Issanchou et al. 2018 (string and frets of an electric bass, measured and simulated), Bilbao, Torin and Chatziioannou 2015 (collisions in
+  finite differences), Chaigne and Askenfelt 1994 (stiff string in finite differences).
 
 ## Electromagnetic sustainer
 
@@ -617,7 +641,7 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 
 ## Known limits
 
-- Longitudinal waves and fret contact are not implemented. A `PitchCurve` keeps the
+- Longitudinal waves (except on the piano) and fret contact are not implemented. A `PitchCurve` keeps the
   stiffness and loss filters of the prepared string: partials of plucked notes far above it are stretched too much. Prepare a new string for those.
   The same fixed filters limit how high a curve can go. Players ask for the room they need (`highest`, `highest_stops`).
 - Slurs in MIDI files are not read: `pluck_midi.py` plucks every note and `play_midi.py` slurs within its bow strokes.
@@ -682,6 +706,9 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - J. Kirkness, [Double bass string tensions](https://jordankirkness.tripod.com/dbstringtension.html): tensions of published string sets.
 - K. Guettler, [The bowed string](https://knutsacoustics.com/files/thesis-guettler-020607.pdf), thesis, KTH, 2002: impedances of double bass strings.
 - D. Russell, [Modal Analysis of an Acoustic Folk Guitar](https://www.acs.psu.edu/drussell/guitars/hummingbird.html), Penn State: mode frequencies.
+- C. Issanchou et al., [String/frets contacts in the electric bass sound: simulations and experiments](https://hal-ensta.archives-ouvertes.fr/hal-01582578): the contact of a bass string with its neck.
+- S. Bilbao, A. Torin, V. Chatziioannou, [Numerical modeling of collisions in musical instruments](https://arxiv.org/pdf/1405.2589): one-sided springs in finite differences.
+- A. Chaigne, A. Askenfelt, Numerical simulations of piano strings, JASA 95(2), 1994: finite differences of a stiff string with losses.
 - D'Addario, [EJ16 phosphor bronze set](https://daddario.com/products/guitar/acoustic-guitar/phosphor-bronze/ej16-phosphor-bronze-acoustic-guitar-strings-light-12-53): tensions.
 - R. Mores, [Archive for the acoustical documentation of classical Spanish guitars, flamenco guitars and romantic guitars](https://zenodo.org/records/4604577), 2021, CC BY 4.0: bridge mobility and near-field sound of 65 guitars.
 - [CNSM Dataset](https://zenodo.org/records/18696786), 2026, CC BY 4.0: bridge admittance of three violins.

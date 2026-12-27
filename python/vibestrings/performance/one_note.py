@@ -10,6 +10,7 @@ from ..electric.instruments import ElectricInstrument
 from ..exciters.finger import PitchCurve
 from ..exciters.pluck import Damp, Pluck
 from ..exciters.sustainer import Sustain, Sustainer
+from ..instruments.fingerboard import FingerboardStrings
 from ..instruments.simulator import PreparedStrings, StringSimulator
 from ..resonators.modal_body import ModalBody, solid_body
 from . import fingering
@@ -64,6 +65,11 @@ def by_ear(strings, body, axis, partials=5, fs=FS):
     return offsets
 
 
+def over_board(p):
+    """The strings can hit a fingerboard: each is then computed alone (`instruments/fingerboard.py`)."""
+    return bool(p.electric and p.electric.board and p.by == "finger" and not p.sustainer)
+
+
 def render_note(job):
     """One pluck. job: (Plucked, string, fingers, force, damping time, pitch bends).
 
@@ -80,10 +86,6 @@ def render_note(job):
     axis = 0 if e else int(p.angle > 0.8)        # a pickup hears the motion towards it
     # Short loops have no room for the filters at the lower rate.
     fs = FS_ELECTRIC if e or max(s.f0 for s in strings) * 2 ** (max([0.0] + [x for _, x in bends]) / 12) > 1300 else FS
-    body = solid_body(e.neck, [s.length for s in strings]) if e else p.body
-    offsets = by_ear(strings, body, axis, fs=fs) if p.by == "fret" else None
-    prepared = PreparedStrings(strings, fs, body, position, tuning_cents=offsets, tuning_axis=axis,
-                               pickups=e.pickups if e else (), sustainer=p.sustainer)
     events = [Pluck(0.0, string, force, angle=p.angle, profile=p.profile[string])]
     ring = p.ring
     if p.sustainer:
@@ -100,12 +102,23 @@ def render_note(job):
                 curve += [(t - 0.004, level), (t + 0.004, 100.0 * up)]
                 level = 100.0 * up
         events.append(PitchCurve(string, tuple(curve)))
-    simulator = StringSimulator(prepared)
-    sound, _ = simulator.render(int(ring * fs), events)
+    if over_board(p):
+        highest = np.zeros(len(strings))
+        highest[string] = 100.0 * max([0.0] + [x for _, x in bends])
+        simulator = FingerboardStrings(strings, fs, e.neck, e.pickups, e.board, p.from_bridge, highest,
+                                       full=[s.length for s in p.strings])
+    else:
+        body = solid_body(e.neck, [s.length for s in strings]) if e else p.body
+        offsets = by_ear(strings, body, axis, fs=fs) if p.by == "fret" else None
+        simulator = StringSimulator(PreparedStrings(strings, fs, body, position, tuning_cents=offsets, tuning_axis=axis,
+                                                    pickups=e.pickups if e else (), sustainer=p.sustainer))
+    rendered = simulator.render(int(ring * fs), events)
     if e:
         sound = simulator.emf.astype(np.float32)
-    elif fs != FS:
-        sound, fs = resample_poly(sound, FS, fs), FS
+    else:
+        sound = rendered[0]
+        if fs != FS:
+            sound, fs = resample_poly(sound, FS, fs), FS
     n = min(sound.shape[-1], int(0.3 * fs))
     sound[..., -n:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, n)))
     return sound

@@ -135,7 +135,12 @@ class Player:
                 begin = t + (n.move if n.attack in ("slide", "bend") else 0.0)
                 hand.vibrato(begin, stop - 0.02, s, n.vibrato, self.vibrato_rate,
                              upward=self.pushes and n.attack != "bend")
-            if after is None or lead + after.start * beat > stop + 0.02:
+            free = np.inf                    # when the string is taken again: a hand laid later would stop the next note
+            if after is not None:
+                free = lead + after.start * beat - 0.02
+                if after.attack == "pluck" and not after.harmonic:
+                    free = min(free, lead + after.start * beat - self.pull_time(s, after.pitch - self.neck.tuning[s], self.force[s] * after.level))
+            if stop < free:
                 events.append(Damp(stop, s, self.damping))
             end = max(end, stop)
         return events + hand.events(), end
