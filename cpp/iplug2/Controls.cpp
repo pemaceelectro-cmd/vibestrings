@@ -59,7 +59,7 @@ void ControllerMenu::Open(float x, float y, bool tellHost) {
 /// Not all the hosts have a menu to add to; IGraphics would then show nothing.
 bool ControllerMenu::OpenInHost([[maybe_unused]] float x, [[maybe_unused]] float y) {
 #if defined VST3_API
-  auto* plug = dynamic_cast<VST3_API_BASE*>(owner_.GetDelegate());
+  auto* plug = dynamic_cast<PLUGIN_API_BASE*>(owner_.GetDelegate());
   if (!plug || !plug->GetComponentHandler() || !plug->GetView()) return false;
   Steinberg::FUnknownPtr<Steinberg::Vst::IComponentHandler3> handler(plug->GetComponentHandler());
   if (!handler) return false;
