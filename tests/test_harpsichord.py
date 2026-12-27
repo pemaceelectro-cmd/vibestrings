@@ -1,0 +1,177 @@
+"""Strings, jacks, soundboard and tuning of the harpsichord."""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from vibestrings.calibration.pitch import cents, partial_frequency
+from vibestrings.instruments.harpsichord import (
+    ACTION,
+    FS,
+    REGISTRATIONS,
+    Harpsichord,
+    HarpsichordPress,
+    HarpsichordSettings,
+    jack_speed,
+)
+from vibestrings.model import harpsichord as model
+from vibestrings.resonators.harpsichord_board import HarpsichordBoard, harpsichord_body
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python/tools"))
+import harpsichord_midi  # noqa: E402
+
+LOWER = HarpsichordSettings(registration="lower 8'")
+
+
+def play(key, settings=LOWER, speed=0.12, seconds=1.6, hold=3.0, noise=0.0):
+    """Sound from the moment the string leaves the plectrum, and the instrument."""
+    made = Harpsichord((key,), settings)
+    x = made.render([HarpsichordPress(0.1, 0.1 + hold, key, speed)], seconds + 0.1, noise=noise)
+    return x[int(0.1 * FS):], made
+
+
+def level(x):
+    return 10 * np.log10(np.mean(x**2) + 1e-30)
+
+
+def test_strings_of_the_published_harpsichord():
+    lengths = [model.length(k) for k in (1, 8, 20, 32, 44)]
+    assert lengths == pytest.approx([1.764, 1.617, 1.178, 0.711, 0.357])
+    assert [model.make_jack(k).string.material for k in (10, 11, 19, 20)] == ["red", "yellow", "yellow", "iron"]
+    for choir in model.CHOIRS:
+        jacks = [model.make_jack(k, choir) for k in model.KEYS]
+        assert all(a.string.length > b.string.length and a.string.diameter >= b.string.diameter for a, b in zip(jacks, jacks[1:]))
+        assert all(0.04 < j.pluck <= 0.5 for j in jacks)
+    # Ends of the strings of the 8-foot: tensions of a harpsichord, far below those of a piano (700 N).
+    assert all(25 < model.make_jack(k).string.tension < 90 for k in model.KEYS)
+
+
+def test_the_upper_choir_is_plucked_nearer_the_nut():
+    assert all(model.make_jack(k, model.UPPER).pluck < model.make_jack(k, model.LOWER).pluck for k in model.KEYS)
+
+
+@pytest.mark.parametrize("name", list(model.TEMPERAMENTS))
+def test_temperaments_leave_a_in_place_and_close_the_circle(name):
+    t = np.array(model.TEMPERAMENTS[name])
+    assert t[9] == 0 and model.frequency(41, temperament=name) == pytest.approx(440)
+    fifths = [700 + t[(7 * k + 7) % 12] - t[7 * k % 12] for k in range(12)]
+    assert sum(fifths) == pytest.approx(8400)
+    # Fifths are pure, or narrowed by a share of the comma; only the meantone has a wolf.
+    wide = [f for f in fifths if f > 702.2]
+    assert len(wide) == (name == "meantone") and min(fifths) > 696
+
+
+@pytest.mark.parametrize("key", [1, 8, 20, 32, 44, 55, 61])
+@pytest.mark.parametrize("choir", ["lower 8'", "4'"])
+def test_in_tune(key, choir):
+    x, made = play(key, HarpsichordSettings(registration=choir))
+    f0 = made.strings[0].f0
+    assert f0 == pytest.approx(440 * 2 ** ((key - 41) / 12 + (choir == "4'")))
+    assert abs(cents(partial_frequency(x[4800:], FS, f0), f0)) < 5
+
+
+def test_the_board_has_the_published_number_of_modes():
+    body = harpsichord_body(HarpsichordBoard(), [(k, 8) for k in (1, 30, 61)])
+    assert np.sum(body.freq < 600) == pytest.approx(36, abs=3)
+    assert np.all(body.mass > 0) and np.all(body.q_factor > 0)
+
+
+def test_the_speed_of_the_jack_hardly_changes_the_note():
+    """Pate et al.: 1 to 2 dB at most, no change of the brightness."""
+    sounds = [play(38, speed=v, seconds=1.0)[0] for v in (0.05, 0.12, 0.30)]
+    levels = [level(x) for x in sounds]
+    assert max(levels) - min(levels) < 2
+    f = np.fft.rfftfreq(FS, 1 / FS)
+    centroid = [np.sum(f * np.abs(np.fft.rfft(x, FS))) / np.sum(np.abs(np.fft.rfft(x, FS))) for x in sounds]
+    assert max(centroid) / min(centroid) < 1.1
+    assert jack_speed(0) == pytest.approx(0.05) and jack_speed(127) == pytest.approx(0.30)
+
+
+def test_the_string_is_lifted_as_measured():
+    """1.7 to 2.4 mm on the G4 of a harpsichord (Pate et al.), with a string of 475 mm."""
+    jack = model.make_jack(38)
+    s = jack.string
+    assert 1.7e-3 < jack.force * jack.pluck * (1 - jack.pluck) * s.length / s.tension < 2.4e-3
+
+
+def test_the_note_starts_when_asked_whatever_the_speed():
+    for speed in (0.05, 0.3):
+        made = Harpsichord((32,), LOWER)
+        x = made.render([HarpsichordPress(0.2, 1.0, 32, speed)], 0.6, noise=0)
+        high = np.abs(np.diff(x, 2))                         # the snap is the first sharp event
+        assert np.argmax(high > 0.2 * high.max()) / FS == pytest.approx(0.2, abs=0.004)
+
+
+# Median decay of the partials of recorded notes in the first second, dB/s (French double harpsichord, VCSL).
+@pytest.mark.parametrize("key, band, recorded", [(8, (400, 800), 5.6), (8, (1600, 3200), 8.8), (32, (800, 1600), 12.5), (32, (1600, 3200), 13.8),
+                                                 (50, (800, 1600), 16.9), (50, (1600, 3200), 23.1)])
+def test_partials_die_as_on_recorded_notes(key, band, recorded):
+    x, made = play(key)
+    s, w = made.strings[0], np.hanning(9600)
+    f = s.partial_frequency(np.arange(1, 80))
+    f = f[(f > band[0]) & (f < band[1])]
+    out = []
+    for t in (0.05, 0.85):
+        spectrum = np.abs(np.fft.rfft(x[int(t * FS):int(t * FS) + 9600] * w, FS))
+        out.append([20 * np.log10(spectrum[int(q - 0.35 * s.f0):int(q + 0.35 * s.f0)].max()) for q in f])
+    assert np.median((np.array(out[0]) - out[1]) / 0.8) == pytest.approx(recorded, rel=0.5)
+
+
+def test_the_damper_stops_the_note():
+    x, _ = play(32, hold=0.5, seconds=1.4)
+    assert level(x[int(0.9 * FS):int(1.0 * FS)]) < level(x[int(0.4 * FS):int(0.5 * FS)]) - 40
+
+
+def test_registrations():
+    sounds = {name: play(32, HarpsichordSettings(registration=name), seconds=1.0) for name in REGISTRATIONS}
+    assert {n: len(h.strings) for n, (_, h) in sounds.items()} == {"lower 8'": 1, "upper 8'": 1, "8' + 8'": 2, "8' + 4'": 2, "full": 3, "4'": 1, "buff": 1}
+    late = {n: level(x[int(0.7 * FS):]) - level(x[:int(0.1 * FS)]) for n, (x, _) in sounds.items()}
+    assert late["buff"] < late["lower 8'"] - 20                 # the leather
+
+
+def test_more_choirs_are_louder_on_average():
+    """The strings do not start together, so on one key they can add up or cancel; not over many keys."""
+    keys = (20, 25, 30, 35, 40, 45)
+    one, all_ = (np.mean([level(play(k, HarpsichordSettings(registration=r), seconds=0.6)[0]) for k in keys]) for r in ("lower 8'", "full"))
+    assert 1 < all_ - one < 7
+
+
+def test_a_key_can_be_repeated_quickly():
+    made = Harpsichord((32,), HarpsichordSettings(registration="full"))
+    presses = [HarpsichordPress(0.1 + 0.1 * k, 0.18 + 0.1 * k, 32, 0.2) for k in range(8)]
+    x = made.render(presses, noise=0)
+    peaks = [np.abs(x[int((0.1 + 0.1 * k) * FS):int((0.18 + 0.1 * k) * FS)]).max() for k in range(8)]
+    # The plectrum meets a string that still moves: the level varies, but it neither builds up nor dies.
+    assert 0.5 < min(peaks) / peaks[0] and max(peaks) / peaks[0] < 2
+
+
+def test_the_same_twice_and_in_stereo():
+    made = Harpsichord((20, 60), HarpsichordSettings(registration="full"))
+    presses = [HarpsichordPress(0.1, 0.4, 20), HarpsichordPress(0.2, 0.4, 60)]
+    a, b = made.render(presses, 0.6, stereo=True), made.render(presses, 0.6, stereo=True)
+    assert np.array_equal(a, b) and a.shape == (int(0.6 * FS), 2) and not np.array_equal(a[:, 0], a[:, 1])
+
+
+def test_the_noise_of_the_jacks_is_far_below_the_note():
+    made = Harpsichord((32,), LOWER)
+    presses = [HarpsichordPress(0.1, 0.6, 32)]
+    note, all_ = (made.render(presses, 1.2, noise=n) for n in (0, 1))
+    noise = all_ - note
+    assert -45 < level(noise[int(0.1 * FS):int(0.2 * FS)]) - level(note[int(0.1 * FS):int(0.2 * FS)]) < -10
+    assert np.abs(noise[int(0.6 * FS):]).max() > 0
+    assert len(ACTION.bottom) == len(ACTION.release) == len(ACTION.per_band) == len(ACTION.edges) - 1
+
+
+def test_refusals(tmp_path):
+    with pytest.raises(ValueError):
+        model.make_jack(62)
+    with pytest.raises(ValueError):
+        model.make_jack(10, "16'")
+    notes = bytes((0, 0x90, 60, 90, 96, 0x80, 60, 0, 0, 0x90, 20, 90, 96, 0x80, 20, 0, 0, 0xFF, 0x2F, 0))
+    path = tmp_path / "two.mid"
+    path.write_bytes(b"MThd" + (6).to_bytes(4, "big") + bytes((0, 0, 0, 1, 0, 96)) + b"MTrk" + len(notes).to_bytes(4, "big") + notes)
+    with pytest.raises(ValueError, match="G#0"):
+        harpsichord_midi.load(path)
+    kept, = harpsichord_midi.load(path, skip_unplayable=True)
+    assert kept.key == 32 and kept.start == pytest.approx(harpsichord_midi.LEAD) and kept.end - kept.start == pytest.approx(0.5)

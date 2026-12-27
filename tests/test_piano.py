@@ -7,7 +7,7 @@ import pytest
 
 from vibestrings.calibration.pitch import cents, partial_frequency, unison_offsets
 from vibestrings.dsp.string_kernel import SOLVER_STEPS, axial_step, solve_hammer
-from vibestrings.exciters.action_noise import BOTTOM, EDGES, PER_BAND, ActionNoise
+from vibestrings.exciters.action_noise import PIANO, ActionNoise
 from vibestrings.exciters.hammer import Hammer, Strike
 from vibestrings.exciters.pluck import Damp, Pluck
 from vibestrings.instruments.simulator import AxialWaves, PreparedStrings, StringSimulator
@@ -393,11 +393,11 @@ def test_phantom_partials_grow_faster_than_the_note():
 
 def test_the_keys_make_the_measured_noise():
     noise = ActionNoise(48000)
-    level = np.zeros(len(PER_BAND))
+    level = np.zeros(len(PIANO.per_band))
     for key in range(1, 89):
         spectrum = np.abs(np.fft.rfft(noise.blow("bottom", key)[:2400, 0], 48000)) ** 2 * 2 / 48000
-        level += [spectrum[a:b].sum() / 88 for a, b in zip(EDGES, EDGES[1:])]
-    assert 10 * np.log10(level) == pytest.approx(BOTTOM, abs=3)
+        level += [spectrum[a:b].sum() / 88 for a, b in zip(PIANO.edges, PIANO.edges[1:])]
+    assert 10 * np.log10(level) == pytest.approx(PIANO.bottom, abs=3)
     presses = [(0.1, 0.5, 30, 1.0), (0.6, 0.9, 30, 2.0)]
     x = noise.render(48000 * 2, presses)
     assert np.array_equal(x, noise.render(48000 * 2, presses))

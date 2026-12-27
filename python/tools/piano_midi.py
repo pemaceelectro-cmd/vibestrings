@@ -18,7 +18,7 @@ import argparse
 
 import numpy as np
 import soundfile as sf
-from midi_score import read_midi
+from midi_score import read_midi, steady
 
 from vibestrings.instruments.grand_piano import (
     FS,
@@ -44,13 +44,7 @@ def load(path, transpose=0, seconds=None):
     if not notes:
         raise ValueError(f"{path}: no notes")
 
-    def at(tick):
-        total = 0.0
-        for (a, pace), (b, _) in zip([(0, 0.5)] + tempo, tempo + [(np.inf, 0)]):
-            if tick > a:
-                total += (min(tick, b) - a) * pace / division
-        return total
-
+    at = steady(tempo, division)
     first = at(notes[0].on) - 0.02
     presses = [Press(at(n.on) - first, at(n.off) - first, n.pitch - 20 + transpose, hammer_speed(n.velocity))
                for n in notes]

@@ -121,6 +121,17 @@ def clock(tempo, division):
     return seconds
 
 
+def steady(tempo, division):
+    """Seconds at a tick, exactly as written."""
+    def seconds(tick):
+        total = 0.0
+        for (a, pace), (b, _) in zip([(0, 0.5)] + tempo, tempo + [(np.inf, 0)]):
+            if tick > a:
+                total += (min(tick, b) - a) * pace / division
+        return total
+    return seconds
+
+
 def choose_strings(groups, neck, bar=None, skip_unplayable=False, second=960.0):
     """String, finger and position of every note, see `vibestrings.performance.fingering`.
 

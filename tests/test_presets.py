@@ -16,6 +16,7 @@ from play_midi import STYLES  # noqa: E402
 from pluck_midi import INSTRUMENTS  # noqa: E402
 
 from vibestrings.instruments.grand_piano import PianoSettings  # noqa: E402
+from vibestrings.instruments.harpsichord import HarpsichordSettings  # noqa: E402
 from vibestrings.model.definitions import load_string  # noqa: E402
 from vibestrings.performance.one_note import render_note  # noqa: E402
 from vibestrings.presets import bodies, library, strings  # noqa: E402
@@ -39,7 +40,7 @@ def alike(a, b, skip=()):
 
 def test_every_factory_preset_loads_and_is_in_canonical_form(lib):
     assert lib.problems == []
-    assert [len(lib.list(t)) for t in ("string", "body", "instrument")] == [41, 9, 13]
+    assert [len(lib.list(t)) for t in ("string", "body", "instrument")] == [41, 10, 14]
     for type_ in ("body", "instrument"):
         for entry in lib.list(type_):
             assert entry.path.read_text(encoding="utf-8") == library.text_of(lib.load(type_, entry.id))
@@ -72,6 +73,18 @@ def test_the_piano_is_the_same(lib):
     assert lib.build(lib.load("instrument", "grand_piano")).piano == PianoSettings()
 
 
+def test_the_harpsichord_is_the_same(lib):
+    assert lib.build(lib.load("instrument", "harpsichord")).harpsichord == HarpsichordSettings()
+
+
+@pytest.mark.parametrize("id_, other", [("harpsichord", "grand_piano"), ("grand_piano", "harpsichord")])
+def test_a_keyboard_needs_its_own_soundboard(lib, id_, other):
+    doc = lib.load("instrument", id_)
+    doc["references"]["body"] = other
+    with pytest.raises(PresetError, match="soundboard"):
+        lib.build(doc)
+
+
 def test_a_preset_sounds_exactly_like_the_code(lib):
     made = lib.build(lib.load("instrument", "classical_guitar")).plucked
     job = 2, (0, 2, 2, 1, 0, 0), 2.0, 0.2, ()
@@ -79,7 +92,7 @@ def test_a_preset_sounds_exactly_like_the_code(lib):
 
 
 @pytest.mark.parametrize("type_, id_", [("string", "bass_e1"), ("string", "violin_g3"), ("body", "violin"),
-                                        ("body", "grand_piano"), ("instrument", "cello"), ("instrument", "fretless_bass"), ("instrument", "slap_bass")])
+                                        ("body", "grand_piano"), ("body", "harpsichord"), ("instrument", "harpsichord"), ("instrument", "cello"), ("instrument", "fretless_bass"), ("instrument", "slap_bass")])
 def test_round_trip_keeps_everything(lib, type_, id_):
     doc = lib.load(type_, id_)
     doc.update(id="mine", name="Mine é", future={"kept": [1, 2.5, None]})
@@ -159,7 +172,7 @@ def test_a_file_loader_and_the_library_agree(lib):
 
 # --- bodies
 
-@pytest.mark.parametrize("id_", ["violin", "classical_guitar", "grand_piano"])
+@pytest.mark.parametrize("id_", ["violin", "classical_guitar", "grand_piano", "harpsichord"])
 def test_computed_modes_follow_the_size_and_edited_ones_stay(lib, id_):
     doc = lib.load("body", id_)
     before = bodies.computed_modes(doc)
@@ -181,7 +194,7 @@ def test_computed_modes_follow_the_size_and_edited_ones_stay(lib, id_):
     assert not any(edited for *_, edited in bodies.computed_modes(doc))
 
 
-@pytest.mark.parametrize("id_", ["violin", "classical_guitar", "grand_piano"])
+@pytest.mark.parametrize("id_", ["violin", "classical_guitar", "grand_piano", "harpsichord"])
 def test_an_edit_with_the_computed_values_changes_nothing(lib, id_):
     doc = lib.load("body", id_)
     usual = lib.build(doc)

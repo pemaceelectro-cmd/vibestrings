@@ -26,7 +26,7 @@ def pitch(sound, near):
 
 
 @pytest.mark.parametrize("id_, note, gesture", [("violin", 69, "bow"), ("classical_guitar", 57, "pluck"), ("split_coil_bass", 40, "pluck"),
-                                                ("grand_piano", 60, "pluck")])
+                                                ("grand_piano", 60, "pluck"), ("harpsichord", 60, "pluck")])
 def test_a_note_is_in_tune_and_at_one_level(tmp_path, id_, note, gesture):
     sound = audition.render(request(tmp_path, id_, what="note", note=note, gesture=gesture))
     assert np.isfinite(sound).all() and np.max(np.abs(sound)) == pytest.approx(audition.PEAK, rel=1e-6)

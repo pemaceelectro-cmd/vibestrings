@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "type": "body",
+  "id": "harpsichord",
+  "name": "Harpsichord soundboard",
+  "description": "",
+  "provenance": "Mode density: Fletcher and Beebe. Mobility and balance set on the analysis of recorded notes of a French double harpsichord (VCSL, CC0). Size, bridges, loss and place of the microphones assumed",
+  "parameters": {
+    "kind": "soundboard",
+    "layout": "harpsichord",
+    "width_m": 0.85,
+    "length_m": 1.75,
+    "wave_m2_per_s": 8.64825581395349,
+    "mobility": [
+      [
+        60,
+        0.003
+      ],
+      [
+        150,
+        0.0065
+      ],
+      [
+        300,
+        0.0065
+      ],
+      [
+        600,
+        0.004
+      ],
+      [
+        1200,
+        0.0025
+      ],
+      [
+        2500,
+        0.003
+      ],
+      [
+        9000,
+        0.003
+      ]
+    ],
+    "loss": [
+      [
+        60,
+        0.035
+      ],
+      [
+        300,
+        0.03
+      ],
+      [
+        1000,
+        0.022
+      ],
+      [
+        9000,
+        0.02
+      ]
+    ],
+    "radiation_trim": [
+      [
+        50,
+        -8
+      ],
+      [
+        75,
+        -8
+      ],
+      [
+        100,
+        -2
+      ],
+      [
+        180,
+        -4
+      ],
+      [
+        560,
+        -4
+      ],
+      [
+        800,
+        -2
+      ],
+      [
+        1500,
+        -1
+      ],
+      [
+        3000,
+        0
+      ],
+      [
+        9000,
+        1
+      ]
+    ],
+    "microphones_m": [
+      [
+        0.2,
+        0.6,
+        1.0
+      ],
+      [
+        0.65,
+        0.6,
+        1.0
+      ]
+    ],
+    "edited_modes": []
+  }
+}

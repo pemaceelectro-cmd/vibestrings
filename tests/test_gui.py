@@ -237,7 +237,7 @@ def test_leaving_unsaved_changes_asks(app, monkeypatch):
     assert app.root.winfo_exists() and len(asked) == 2
 
 
-@pytest.mark.parametrize("id_", ["violin", "classical_guitar", "grand_piano"])
+@pytest.mark.parametrize("id_", ["violin", "classical_guitar", "grand_piano", "harpsichord"])
 def test_an_edited_mode_stays_when_the_size_changes(app, id_):
     e = turn(app, 1, id_)
     key, values, _ = e.computed[5]

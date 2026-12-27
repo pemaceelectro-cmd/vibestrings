@@ -5,7 +5,7 @@ choice), stage 1 (string, tension variation, wound strings, fretted and
 finger-stopped notes) and first versions of stage 2 (nonlinear pluck) and stage 3 (bridge and modal body), plus a room
 reverb reduced from VibeReverb. A first bow (stage 4) plays violin, viola,
 cello and double bass strings. A felt hammer (stage 5) plays a grand piano of 88 keys with
-its three pedals. MIDI files can be rendered offline. Two electric guitars and three basses give the raw signal
+its three pedals, and quills play a French harpsichord with three choirs of strings. MIDI files can be rendered offline. Two electric guitars and three basses give the raw signal
 of their pickups. An electromagnetic sustainer can drive their strings. Fingering is chosen automatically, and articulations (harmonics,
 spiccato, tremolo, hammer-ons, bends...) can be played. A window edits strings, bodies and
 instruments, saved as presets, and plays them on demand. There is no live MIDI yet.
@@ -33,6 +33,8 @@ instruments, saved as presets, and plays them on demand. There is no live MIDI y
     python python/tools/render_vibrato.py vibrato.wav     # regular vibrato, then a real hand, on each bowed instrument
     python python/tools/piano_midi.py piece.mid piece.wav  # MIDI file, grand piano
     python python/tools/render_piano.py prelude piano.wav  # piano: Bach prelude (or: tour)
+    python python/tools/harpsichord_midi.py piece.mid piece.wav  # MIDI file, harpsichord
+    python python/tools/render_harpsichord.py tour harpsichord.wav --room  # its registrations (or: prelude)
 
 The editors need Tkinter, which comes with Python on Windows (`apt install python3-tk` on Debian and Ubuntu). Without
 `sounddevice` they work, but silently. Presets you save go to `VibeStrings/presets` in your home folder, or in the folder named
@@ -50,7 +52,7 @@ Tested only on Linux, Python 3.12 and 3.13, NumPy/Numba 0.68, SciPy 1.18.
 - `samples/`: listening samples rendered by the current code.
 - `presets/strings/`: string definitions. `provenance` says which values are
   published and which are assumed.
-- `presets/bodies/`, `presets/instruments/`: the 9 bodies and 13 instruments of the engine, written by
+- `presets/bodies/`, `presets/instruments/`: the 10 bodies and 14 instruments of the engine, written by
   `python python/tools/build_presets.py` from the definitions in the code.
 
 License: GPL-3.0 is planned; "only" or "or later" is not decided, so no LICENSE file yet.

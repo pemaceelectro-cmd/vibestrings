@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "type": "instrument",
+  "id": "harpsichord",
+  "name": "Harpsichord",
+  "description": "",
+  "provenance": "Strings after the Taskin of 1769 (Di Veroli). Force of the plectra: Pate et al. Decay, balance, noise and place of the lower jacks set on the analysis of recorded notes of a French double harpsichord (VCSL, CC0). Other values assumed, docs/ALGORITHMS.md",
+  "references": {
+    "body": "harpsichord"
+  },
+  "parameters": {
+    "kind": "harpsichord",
+    "harpsichord": {
+      "registration": "8' + 8'",
+      "a4_hz": 440.0,
+      "temperament": "equal",
+      "unison_cents": 0.6,
+      "voicing": 1.0,
+      "action_noise": 1.0
+    }
+  }
+}
