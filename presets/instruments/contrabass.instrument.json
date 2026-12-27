@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "type": "instrument",
+  "id": "contrabass",
+  "name": "Double bass",
+  "description": "",
+  "provenance": "Bowing and plucking set by ear and by measurement on this model",
+  "references": {
+    "body": "contrabass"
+  },
+  "parameters": {
+    "kind": "acoustic",
+    "strings": [
+      {
+        "string": "contrabass_e1",
+        "open_note": 28,
+        "detune_cents": 0.0,
+        "pluck_force_n": 4.5,
+        "pluck_with": "finger",
+        "bow_force_n": 3.0,
+        "bow_to_bridge_m": 0.14
+      },
+      {
+        "string": "contrabass_a1",
+        "open_note": 33,
+        "detune_cents": 0.0,
+        "pluck_force_n": 4.5,
+        "pluck_with": "finger",
+        "bow_force_n": 3.6,
+        "bow_to_bridge_m": 0.17
+      },
+      {
+        "string": "contrabass_d2",
+        "open_note": 38,
+        "detune_cents": 0.0,
+        "pluck_force_n": 4.2,
+        "pluck_with": "finger",
+        "bow_force_n": 3.2,
+        "bow_to_bridge_m": 0.17
+      },
+      {
+        "string": "contrabass_g2",
+        "open_note": 43,
+        "detune_cents": 0.0,
+        "pluck_force_n": 4.0,
+        "pluck_with": "finger",
+        "bow_force_n": 1.9,
+        "bow_to_bridge_m": 0.17
+      }
+    ],
+    "left_hand": {
+      "stop": "finger",
+      "hand": "bass"
+    },
+    "pluck": {
+      "from_bridge_m": 0.3,
+      "angle_rad": 1.22,
+      "damping_n_s_per_m": 6.0,
+      "chord_spread_s": 0.018,
+      "ring_s": 5.0,
+      "reach_semitones": 12,
+      "top_reach_semitones": 19
+    },
+    "bow": {
+      "speed_m_per_s": 0.22,
+      "attack_s": 0.05,
+      "bite": 0.7,
+      "lift": 0.0,
+      "force_relief": 0.5,
+      "high_force": 0.5,
+      "finger_loss": 3.0,
+      "damping_n_s_per_m": 3.0,
+      "landing": [
+        0.6,
+        0.2
+      ],
+      "reach_semitones": 17,
+      "top_reach_semitones": 24,
+      "longest_stroke_s": 2.5,
+      "broken_chord_s": 0.25,
+      "rehearsals": 4,
+      "vibrato_cents": 10.0,
+      "vibrato_rate_hz": 5.3,
+      "vibrato_habit": "bass",
+      "vibrato_life": 1.0
+    }
+  }
+}

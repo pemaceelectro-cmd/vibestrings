@@ -74,6 +74,22 @@ def radiated(body, f, port):
         velocity * (1j * w * body.radiation + body.velocity_radiation), axis=1)
 
 
+def _changed(edits, key, values):
+    """The computed values of a mode, or those that were entered by hand for it.
+
+    edits: ((key, values), ...). A mode keeps its key, its number of half waves, when the plate changes.
+    """
+    for k, mine in edits:
+        if k == key:
+            return mine
+    return values
+
+
+def _kept(edits, key, inside):
+    """An edited mode stays in the body even when the plate would now put it out of range."""
+    return inside or any(k == key for k, _ in edits)
+
+
 def _sin_integral(m, size, k):
     """Integral over [0,size] of sin(m pi x/size) exp(-j k (x-size/2))."""
     x, wx = np.polynomial.legendre.leggauss(80)
@@ -108,72 +124,117 @@ FOLK_GUITAR_MODES = (
 GUITAR_ARM = 0.021                      # m, from the middle of the bridge to the measured points
 
 
-def guitar_like_body(string_count, spacing=0.0105, max_freq=9000.0, modes=GUITAR_MODES,
-                     bridge_mass=0.015, share=0.42):
-    """Measured low modes (GUITAR_MODES), then the modes of an effective braced spruce plate.
+@dataclass(frozen=True)
+class GuitarBody:
+    """Entered low modes, then the modes of an effective braced plate. SI units.
 
-    Above 450 Hz the plate carries the bridge as a rigid part. Its stiffness, masses and
+    Above `plate_from` the plate carries the bridge as a rigid part. Its stiffness, masses and
     damping are assumed values, checked against the band averages of the same guitars
     (docs/ALGORITHMS.md). Radiation areas are assumed too.
-
-    bridge_mass: kg, moving at the strings. share: motion that the bridge patch and the braces leave.
     """
-    a, b = 0.30, 0.27                     # effective plate, m (grain, cross)
-    d_long, d_cross, d_mix = 23.0, 12.0, 8.5       # N m
-    surface_mass = 2.5                    # kg/m^2, braces included
-    bridge_radius = 0.035                 # m, radius of gyration about its middle
-    clamp = 0.32                          # edge fixity: 0 supported, 0.5 clamped
-    x0, y0 = 0.38 * a, 0.5 * b + 0.004    # bridge centre, slightly off axis
-    height = 0.011                        # string height above the plate, m
-    side = (np.arange(string_count) - (string_count - 1) / 2) * spacing
+    modes: tuple = GUITAR_MODES
+    length: float = 0.30            # effective plate, along and across the grain
+    width: float = 0.27
+    stiffness: tuple = (23.0, 12.0, 8.5)    # N m, along, across, mixed
+    surface_mass: float = 2.5       # kg/m^2, braces included
+    clamp: float = 0.32             # edge fixity: 0 supported, 0.5 clamped
+    bridge_place: tuple = (0.38, 0.5)       # share of the length and width
+    bridge_offset: float = 0.004    # m, slightly off axis
+    bridge_mass: float = 0.015      # kg, moving at the strings
+    bridge_radius: float = 0.035    # m, radius of gyration about its middle
+    share: float = 0.42             # motion that the bridge patch and the braces leave
+    string_height: float = 0.011    # above the plate
+    string_spacing: float = 0.0105
+    loss: tuple = (0.016, 0.004)    # loss factor of the plate at 0 Hz, and what each kHz adds
+    plate_from: float = 450.0       # Hz
+    max_freq: float = 9000.0
+    edits: tuple = ()               # (((m, n), (freq, Q, mass, lift, turn, radiation)), ...)
 
-    freq, q, peak, area, rocks = (np.array(x) for x in zip(*modes))
-    inverse_mass = peak * 2 * np.pi * freq / q
-    # Far below the modes, the air that leaves the hole is what the plate pushes: no net flow.
-    static = inverse_mass / freq**2
-    air = [i for i, x in enumerate(area) if x is None][0]
-    area[air] = 0.0
-    area[air] = -np.sum(static * area * (rocks == 0)) / static[air]
-    lift, tilt = 1.0 - rocks, rocks / GUITAR_ARM
 
-    rows = []
+GUITAR_BODY = GuitarBody()
+FOLK_GUITAR_BODY = GuitarBody(modes=FOLK_GUITAR_MODES, bridge_mass=0.025, share=0.34)
+
+
+def guitar_plate_modes(spec):
+    """(keys, array [mode, (freq, Q, mass, lift, turn, radiation)]) of the plate alone, before the bridge."""
+    a, b = spec.length, spec.width
+    d_long, d_cross, d_mix = spec.stiffness
+    x0, y0 = spec.bridge_place[0] * a, spec.bridge_place[1] * b + spec.bridge_offset
+    modal_mass = spec.surface_mass * a * b / 4
+    keys, rows = [], []
     for m in range(1, 60):
         for n in range(1, 60):
             km, kn = m * np.pi / a, n * np.pi / b
-            ke, kf = (m + clamp) * np.pi / a, (n + clamp) * np.pi / b
+            ke, kf = (m + spec.clamp) * np.pi / a, (n + spec.clamp) * np.pi / b
             stiff = d_long * ke**4 + 2 * d_mix * ke**2 * kf**2 + d_cross * kf**4
-            f = np.sqrt(stiff / surface_mass) / (2 * np.pi)
-            if not 450.0 < f < 1.3 * max_freq:
+            f = np.sqrt(stiff / spec.surface_mass) / (2 * np.pi)
+            if not _kept(spec.edits, (m, n), spec.plate_from < f < 1.3 * spec.max_freq):
                 continue
             k_air = 2 * np.pi * f / AIR_SOUND_SPEED
             wx = _sin_integral(m, a, k_air * np.sin(np.radians(20)))
             wy = _sin_integral(n, b, k_air * np.sin(np.radians(25)))
             weight = wx * wy
-            rows.append((f, np.sin(km * x0) * np.sin(kn * y0), np.sin(km * x0) * kn * np.cos(kn * y0),
-                         np.abs(weight) * (1.0 if weight.real >= 0 else -1.0)))
-    f, up, turn, sound = np.array(rows).T
-    up, turn = share * up, share * turn
-    modal_mass = surface_mass * a * b / 4
-    inertia = np.diag(np.full(len(f), modal_mass)) + bridge_mass * (
-        np.outer(up, up) + bridge_radius**2 * np.outer(turn, turn))
-    squared, shapes = eigh(np.diag(modal_mass * (2 * np.pi * f) ** 2), inertia)
-    f = np.sqrt(squared) / (2 * np.pi)
-    keep = f < max_freq
-    f, shapes = f[keep], shapes[:, keep]
-    loss = 0.016 + 0.004 * f / 1000.0
+            keys.append((m, n))
+            rows.append(_changed(spec.edits, (m, n), (
+                f, 1 / _plate_loss(spec, f), modal_mass,
+                spec.share * (np.sin(km * x0) * np.sin(kn * y0)),
+                spec.share * (np.sin(km * x0) * kn * np.cos(kn * y0)),
+                np.abs(weight) * (1.0 if weight.real >= 0 else -1.0))))
+    return keys, np.array(rows, dtype=float).reshape(-1, 6)
+
+
+def _plate_loss(spec, f):
+    return spec.loss[0] + spec.loss[1] * f / 1000.0
+
+
+def guitar_body(spec, string_count):
+    """The body that `string_count` strings meet."""
+    side = (np.arange(string_count) - (string_count - 1) / 2) * spec.string_spacing
+    freq, q, peak, area, rocks = (np.array(x) for x in zip(*spec.modes))
+    inverse_mass = peak * 2 * np.pi * freq / q
+    # Far below the modes, the air that leaves the hole is what the plate pushes: no net flow.
+    static = inverse_mass / freq**2
+    for air in [i for i, x in enumerate(area) if x is None][:1]:
+        area[air] = 0.0
+        area[air] = -np.sum(static * area * (rocks == 0)) / static[air]
+    lift, tilt = 1.0 - rocks, rocks / GUITAR_ARM
+
+    keys, rows = guitar_plate_modes(spec)
+    f, own_q, mass, up, turn, sound = rows.T
+    inertia = np.diag(mass) + spec.bridge_mass * (
+        np.outer(up, up) + spec.bridge_radius**2 * np.outer(turn, turn))
+    squared, shapes = eigh(np.diag(mass * (2 * np.pi * f) ** 2), inertia)
+    plate_f, f = f, np.sqrt(squared) / (2 * np.pi)
+    loss = _plate_loss(spec, f)
+    for i, key in enumerate(keys):
+        if any(k == key for k, _ in spec.edits):    # its own loss goes with its share in each new mode
+            loss = loss + shapes[i] ** 2 * mass[i] * (1 / own_q[i] - _plate_loss(spec, plate_f[i]))
+    loss = np.maximum(loss, 1e-4)
+    keep = f < spec.max_freq
+    f, shapes, loss = f[keep], shapes[:, keep], loss[keep]
 
     lift, tilt = np.r_[lift, shapes.T @ up], np.r_[tilt, shapes.T @ turn]
     ports = np.zeros((len(lift), 2 * string_count))
     ports[:, 0::2] = lift[:, None] + tilt[:, None] * side
-    ports[:, 1::2] = height * tilt[:, None]     # in-plane force acts through the bridge height
+    ports[:, 1::2] = spec.string_height * tilt[:, None]     # in-plane force acts through the bridge height
     return ModalBody(np.r_[freq, f], np.r_[q, 1 / loss], np.r_[1 / inverse_mass, np.ones(len(f))],
                      ports, np.r_[area, shapes.T @ sound].astype(float))
+
+
+def guitar_like_body(string_count, spacing=0.0105, max_freq=9000.0, modes=GUITAR_MODES,
+                     bridge_mass=0.015, share=0.42):
+    """Measured low modes (GUITAR_MODES), then the modes of an effective braced spruce plate.
+
+    bridge_mass: kg, moving at the strings. share: motion that the bridge patch and the braces leave.
+    """
+    return guitar_body(replace(GUITAR_BODY, string_spacing=spacing, max_freq=max_freq, modes=modes,
+                               bridge_mass=bridge_mass, share=share), string_count)
 
 
 def folk_guitar_like_body(string_count, max_freq=9000.0):
     """Steel-string flat-top guitar: FOLK_GUITAR_MODES, then the plate of the classical guitar with
     a heavier bridge and stiffer braces (assumed)."""
-    return guitar_like_body(string_count, 0.0105, max_freq, FOLK_GUITAR_MODES, 0.025, 0.34)
+    return guitar_body(replace(FOLK_GUITAR_BODY, max_freq=max_freq), string_count)
 
 
 @dataclass(frozen=True)
@@ -252,6 +313,8 @@ class BowedBody:
     radiation_trim: tuple       # (Hz, dB) points: gain on the radiation of the plate modes
     bar: float = 0.4            # share of motion left to the feet: bass bar, soundpost
     post: float = 0.16
+    max_freq: float = 9000.0    # Hz, highest plate mode
+    edits: tuple = ()           # (((plate, m, n), (freq, Q, mass, bass foot, treble foot, R, S)), ...)
 
 
 SPRUCE = 420.0, (1100e6, 67e6, 84e6, 230e6)
@@ -300,7 +363,8 @@ CELLO = BowedBody(
     plates=((4.5e-3, *SPRUCE, True), (5.0e-3, *MAPLE, False)),
     plate_from=320.0, damping_from=200.0,
     radiation_trim=((320, 10), (400, -1), (500, -5), (630, -4), (800, -14), (1000, -3), (1300, -3),
-                    (1600, 3), (2000, 16), (2500, 11), (3200, 6), (4200, 11), (6000, 16)))
+                    (1600, 3), (2000, 16), (2500, 11), (3200, 6), (4200, 11), (6000, 16)),
+    max_freq=6000.0)
 
 CONTRABASS = BowedBody(         # a 3/4 bass, 1.05 m strings
     length=1.12, width=0.56, feet=((0.42, 0.223), (0.42, 0.337)),
@@ -315,7 +379,8 @@ CONTRABASS = BowedBody(         # a 3/4 bass, 1.05 m strings
     plates=((6.5e-3, *SPRUCE, True), (6.5e-3, *MAPLE, False)),
     plate_from=270.0, damping_from=140.0,
     radiation_trim=((270, 5), (340, 1), (430, -2), (540, -10), (660, -12), (820, -5), (1000, -6),
-                    (1180, -1), (1400, 7), (1700, 7), (2200, -1), (2900, 11), (3800, 16), (5000, 16)))
+                    (1180, -1), (1400, 7), (1700, 7), (2200, -1), (2900, 11), (3800, 16), (5000, 16)),
+    max_freq=5000.0)
 
 
 def violin_like_body(string_count=4, max_freq=9000.0, bridge=None):
@@ -323,7 +388,7 @@ def violin_like_body(string_count=4, max_freq=9000.0, bridge=None):
     dimensions (Woodhouse 2005). Modal masses, damping and bridge rocking follow the
     bridge mobility of three violins; participations are assumed; radiation is set on recordings.
     """
-    return _bowed_body(VIOLIN, string_count, max_freq, bridge)
+    return bowed_body(replace(VIOLIN, max_freq=max_freq), string_count, bridge)
 
 
 def viola_like_body(string_count=4, max_freq=9000.0, bridge=None):
@@ -331,7 +396,7 @@ def viola_like_body(string_count=4, max_freq=9000.0, bridge=None):
     peaks 23 to 44 % below the violin's (Patynen and Lokki). The rest is the violin enlarged
     or assumed; radiation is set on recordings.
     """
-    return _bowed_body(VIOLA, string_count, max_freq, bridge)
+    return bowed_body(replace(VIOLA, max_freq=max_freq), string_count, bridge)
 
 
 def cello_like_body(string_count=4, max_freq=6000.0, bridge=None):
@@ -340,7 +405,7 @@ def cello_like_body(string_count=4, max_freq=6000.0, bridge=None):
     0.11 s/kg (Fleischer 2010), which sets its mass. Other masses, plate
     dimensions, participations and damping are assumed; radiation is set on recordings.
     """
-    return _bowed_body(CELLO, string_count, max_freq, bridge)
+    return bowed_body(replace(CELLO, max_freq=max_freq), string_count, bridge)
 
 
 def contrabass_like_body(string_count=4, max_freq=5000.0, bridge=None):
@@ -348,44 +413,45 @@ def contrabass_like_body(string_count=4, max_freq=5000.0, bridge=None):
     (Askenfelt 1982; Brown 2004). Frequencies are then set on recorded notes, as the radiation
     is. Masses, plate dimensions, participations, bridge resonance and damping are assumed.
     """
-    return _bowed_body(CONTRABASS, string_count, max_freq, bridge)
+    return bowed_body(replace(CONTRABASS, max_freq=max_freq), string_count, bridge)
 
 
-def _bowed_body(spec, string_count, max_freq, bridge=None):
+def bowed_body(spec, string_count, bridge=None):
     """Port order: string 0 is the lowest (bass side); axis 0 is normal to the top of the
     bridge at that string, axis 1 along the bowing direction.
     """
     # The entered resonances are those of the instrument with its usual bridge on.
-    modes = _body_modes(replace(spec, signature=_without_bridge(spec, max_freq)), max_freq)
+    modes = _body_modes(replace(spec, signature=_without_bridge(spec)))
     return _on_bridge(spec, modes, bridge or spec.bridge, string_count)
 
 
 @lru_cache(maxsize=32)
-def _without_bridge(spec, max_freq):
+def _without_bridge(spec):
     """Signature modes whose frequencies become the entered ones once the bridge is on."""
     count = len(spec.signature)
     wanted = np.array([m[0] for m in spec.signature])
     signature = spec.signature
     for _ in range(4):
-        modes = _body_modes(replace(spec, signature=signature), max_freq)
+        modes = _body_modes(replace(spec, signature=signature))
         freq, _, shapes = _coupled(spec, modes, spec.bridge)
         got = freq[np.argmax(np.abs(shapes[:count]) * np.sqrt(modes[2][:count, None]), axis=1)]
         signature = tuple((m[0] * w / g, *m[1:]) for m, w, g in zip(signature, wanted, got))
     return signature
 
 
-def _body_modes(spec, max_freq):
+def _body_modes(spec):
     """Arrays (freq, Q, mass, bass foot, treble foot, radiation, quadrature)."""
     entered = np.array([(*mode, 0.0) for mode in spec.signature]).T.reshape(7, -1)
-    return np.hstack([entered, _plate_modes(replace(spec, signature=()), max_freq)])
+    return np.hstack([entered, bowed_plate_modes(replace(spec, signature=()))[1].T])
 
 
 @lru_cache(maxsize=32)
-def _plate_modes(spec, max_freq):
+def bowed_plate_modes(spec):
+    """(keys, array [mode, (freq, Q, mass, bass foot, treble foot, R, S)]) of the plates, before the bridge."""
     a, b, feet = spec.length, spec.width, spec.feet
-    rows = []
+    keys, rows = [], []
     trim_at, trim = np.log([f for f, _ in spec.radiation_trim]), [g for _, g in spec.radiation_trim]
-    for thick, density, moduli, is_top in spec.plates:
+    for plate, (thick, density, moduli, is_top) in enumerate(spec.plates):
         d1, d2, d3, d4 = (thick**3 * d for d in moduli)
         modal_mass = density * thick * a * b / 4
         for m in range(1, 60):
@@ -393,7 +459,8 @@ def _plate_modes(spec, max_freq):
                 km, kn = m * np.pi / a, n * np.pi / b
                 stiff = d1 * km**4 + (d2 + d4) * km**2 * kn**2 + d3 * kn**4
                 f = np.sqrt(stiff / (density * thick)) / (2 * np.pi)
-                if not spec.plate_from < f < max_freq:  # below: the entered modes
+                key = plate, m, n
+                if not _kept(spec.edits, key, spec.plate_from < f < spec.max_freq):  # below: the entered modes
                     continue
                 at_feet = [np.sin(km * x) * np.sin(kn * y) for x, y in feet]
                 bass = spec.bar * at_feet[0] if is_top else 0.0
@@ -405,9 +472,11 @@ def _plate_modes(spec, max_freq):
                 # sound keeps a phase. The back faces away: opposite sign, half the level.
                 weight *= 10 ** (np.interp(np.log(f), trim_at, trim) / 20)
                 weight *= 1.0 if is_top else -0.5
-                rows.append((f, 32.0 * (f / spec.damping_from) ** 0.4, modal_mass, bass, treble,
-                             weight.real, weight.imag))
-    return np.array(rows).T
+                keys.append(key)
+                rows.append(_changed(spec.edits, key, (
+                    f, 32.0 * (f / spec.damping_from) ** 0.4, modal_mass, bass, treble,
+                    weight.real, weight.imag)))
+    return keys, np.array(rows, dtype=float).reshape(-1, 7)
 
 
 def _coupled(spec, modes, bridge):
@@ -472,35 +541,45 @@ def rigid_body(string_count):
 # last mode of each, the sizes and all Q are assumed. Then the highest conductance along the
 # neck, s/kg: 0.03 is the highest one of the basses; guitars are published from 0.013 (nut, Fleischer) to
 # 0.1 (one fret, Pate et al.), and the same value is taken.
-SOLID = {"guitar": ((58.0, 195.0, 432.0, 700.0), 0.03, 0.81),
-         "bass": ((42.0, 140.0, 285.0, 440.0), 0.03, 1.08)}
 SOLID_Q = 35.0
-SOLID_BRIDGE = 0.06        # conductance of the bridge against that one: 1.8e-3 s/kg (Pate et al.)
-SOLID_SIDE = 0.4           # motion along the plate against across, assumed
 
 
-def solid_body(kind, lengths):
+@dataclass(frozen=True)
+class SolidBody:
+    modes: tuple               # (frequency, Q) of the bending modes, lowest first
+    conductance: float         # s/kg, highest one along the neck
+    length: float              # m, of the beam
+    bridge: float = 0.06       # conductance of the bridge against that one: 1.8e-3 s/kg (Pate et al.)
+    side: float = 0.4          # motion along the plate against across, assumed
+
+
+SOLID = {"guitar": SolidBody(tuple((f, SOLID_Q) for f in (58.0, 195.0, 432.0, 700.0)), 0.03, 0.81),
+         "bass": SolidBody(tuple((f, SOLID_Q) for f in (42.0, 140.0, 285.0, 440.0)), 0.03, 1.08)}
+
+
+def solid_body(spec, lengths):
     """Neck and body that take energy from the strings and radiate nothing.
 
-    lengths: sounding length of each string (m). The neck moves where the string is stopped, so
-    some notes die faster ("dead spots"). Both ends of the string are lumped at the bridge.
+    spec: `SolidBody`, or its name in SOLID. lengths: sounding length of each string (m). The neck
+    moves where the string is stopped, so some notes die faster ("dead spots"). Both ends of the string
+    are lumped at the bridge.
     """
-    freq, conductance, size = SOLID[kind]
-    freq = np.array(freq)
+    spec = SOLID[spec] if isinstance(spec, str) else spec
+    freq, q = np.array(spec.modes).T
     roots = (np.arange(1, len(freq) + 1) + 0.25) * np.pi       # tan = tanh: hinged, then free
 
     def shape(x):
-        k = roots * x / size
+        k = roots * x / spec.length
         return np.sin(k) + np.sin(roots) / np.sinh(roots) * np.sinh(k)
 
-    frets = 0.8 * size * 2.0 ** (-np.arange(0, 20, 0.25) / 12)
+    frets = 0.8 * spec.length * 2.0 ** (-np.arange(0, 20, 0.25) / 12)
     highest = np.max([shape(x) ** 2 for x in frets], axis=0)
     ports = np.zeros((len(freq), 2 * len(lengths)))
     for i, length in enumerate(lengths):
-        ports[:, 2 * i] = np.sqrt(shape(length) ** 2 / highest + SOLID_BRIDGE)
-        ports[:, 2 * i + 1] = SOLID_SIDE * ports[:, 2 * i]
-    mass = SOLID_Q / (2 * np.pi * freq * conductance)
-    return ModalBody(freq, np.full(len(freq), SOLID_Q), mass, ports, np.zeros(len(freq)))
+        ports[:, 2 * i] = np.sqrt(shape(length) ** 2 / highest + spec.bridge)
+        ports[:, 2 * i + 1] = spec.side * ports[:, 2 * i]
+    mass = q / (2 * np.pi * freq * spec.conductance)
+    return ModalBody(freq, q, mass, ports, np.zeros(len(freq)))
 
 
 # Piano soundboard. Published: number of modes per hertz and their loss (Ege, Boutillon and
@@ -526,6 +605,22 @@ RIB_CUTOFF = 1160.0          # Hz
 
 # Two microphones above the board, m, in the axes of the plate (across, along, up): assumed.
 PIANO_MICROPHONES = ((0.40, 0.45, 0.35), (0.95, 0.75, 0.35))
+PIANO_BOARD = (1.30, 1.50)   # m, plate with the area of the board
+
+
+@dataclass(frozen=True)
+class Soundboard:
+    """Piano soundboard. Curves are ((Hz, value), ...) points."""
+    width: float = PIANO_BOARD[0]      # m; the bridges keep their relative place on the board
+    length: float = PIANO_BOARD[1]
+    wave: float = 1.39 * 0.91 / (2 * 0.0513)     # m^2/s, sqrt(D / mass per area)
+    mobility: tuple = PIANO_MOBILITY   # Hz, s/kg
+    loss: tuple = tuple(zip(*PIANO_LOSS))        # Hz, loss factor
+    trim: tuple = PIANO_TRIM           # Hz, dB
+    microphones: tuple = PIANO_MICROPHONES
+    max_freq: float = 8000.0
+    # Keys: ("board", m, n) or ("ribs", space, n). Values: freq, Q, mass, radiation (m^2, middle signal)
+    edits: tuple = ()
 
 
 def _clamped(m, u):
@@ -543,33 +638,43 @@ def _heard(motion, distance, f):
 
 
 def piano_like_body(keys, mobility=PIANO_MOBILITY, max_freq=8000.0, trim=PIANO_TRIM):
-    """Soundboard under the strings of `keys` (1 to 88, one entry per string).
+    return piano_body(Soundboard(mobility=mobility, max_freq=max_freq, trim=trim), keys)
+
+
+def piano_body(spec, keys):
+    return _piano_body(spec, tuple(keys))[1]
+
+
+@lru_cache(maxsize=8)
+def _piano_body(spec, keys):
+    """(mode keys, body). Soundboard under the strings of `keys` (1 to 88, one entry per string).
 
     Below 1160 Hz, the modes of a clamped plate with the mean mobility (s/kg) wanted at the
     bridge. Above, each space between two ribs has its own modes, felt by the strings near it.
     Only the motion perpendicular to the board is coupled.
     """
-    a, b = 1.30, 1.50                           # m, plate with the area of the board
+    a, b = spec.width, spec.length
     keys = np.asarray(keys, dtype=float)
-    x = 0.05 + 0.85 * np.interp(keys, PIANO_BRIDGE[0], PIANO_BRIDGE[1])
-    y = 0.05 + 0.74 * np.interp(keys, PIANO_BRIDGE[0], PIANO_BRIDGE[2])
+    x = 0.05 + 0.85 * np.interp(keys, PIANO_BRIDGE[0], PIANO_BRIDGE[1]) * (a / PIANO_BOARD[0])
+    y = 0.05 + 0.74 * np.interp(keys, PIANO_BRIDGE[0], PIANO_BRIDGE[2]) * (b / PIANO_BOARD[1])
     edge = 1.0 - np.exp(-(y / 0.16) ** 2)       # a clamped edge holds the end of the treble bridge
-    speed = 1.39 * 0.91 / (2 * 0.0513)          # m^2/s, sqrt(D / mass per area)
     narrow = np.interp(keys, *PIANO_NARROW)
-    rows, shape = [], []
+    names, rows, shape = [], [], []
     grid = 48
     gx, gy = (np.arange(grid) + 0.5) * a / grid, (np.arange(grid) + 0.5) * b / grid
-    distance = [np.sqrt((gx[:, None] - mx) ** 2 + (gy[None, :] - my) ** 2 + mz**2) for mx, my, mz in PIANO_MICROPHONES]
+    distance = [np.sqrt((gx[:, None] - mx) ** 2 + (gy[None, :] - my) ** 2 + mz**2) for mx, my, mz in spec.microphones]
     for m in range(1, 40):
         for n in range(1, 40):
-            f = np.pi / 2 * speed * (((m + 0.45) / a) ** 2 + ((n + 0.45) / b) ** 2)
-            if f > RIB_CUTOFF:
+            f = np.pi / 2 * spec.wave * (((m + 0.45) / a) ** 2 + ((n + 0.45) / b) ** 2)
+            if not _kept(spec.edits, ("board", m, n), f <= RIB_CUTOFF):
                 continue
+            names.append(("board", m, n))
+            f = _changed(spec.edits, names[-1], (f,))[0]
             motion = np.outer(_clamped(m, gx / a), _clamped(n, gy / b)) * (a / grid) * (b / grid)
             rows.append((f, _heard(motion, distance, f)))
             shape.append(_clamped(m, x / a) * _clamped(n, y / b) / (1 + (narrow / f) ** 2))
     density = len(rows) / RIB_CUTOFF
-    wanted = np.log([p[0] for p in mobility]), np.log([p[1] for p in mobility])
+    wanted = np.log([p[0] for p in spec.mobility]), np.log([p[1] for p in spec.mobility])
 
     def mean_mobility(f):
         return np.exp(np.interp(np.log(f), *wanted))
@@ -588,14 +693,17 @@ def piano_like_body(keys, mobility=PIANO_MOBILITY, max_freq=8000.0, trim=PIANO_T
         treble = 10 ** (np.interp(c, *PIANO_TREBLE) / 20)    # level of recorded high notes
         middle = (0.05 + 0.85 * np.interp(c, PIANO_BRIDGE[0], PIANO_BRIDGE[1]),
                   0.05 + 0.74 * np.interp(c, PIANO_BRIDGE[0], PIANO_BRIDGE[2]))
+        middle = middle[0] * (a / PIANO_BOARD[0]), middle[1] * (b / PIANO_BOARD[1])
         reach = [np.sqrt((middle[0] + 0.7 * along - mx) ** 2 + (middle[1] + 0.7 * along - my) ** 2 + mz**2)
-                 for mx, my, mz in PIANO_MICROPHONES]
+                 for mx, my, mz in spec.microphones]
         cutoff = RIB_CUTOFF * rng.uniform(0.97, 1.12)       # ribs are not evenly spaced
         for n in range(1, 40):
             f = cutoff + 11.7 * (n - 0.5 + rng.uniform(-0.2, 0.2)) ** 2
-            if f > max_freq:
+            if f > spec.max_freq:
                 break
-            step = 2 * np.sqrt(11.7 * (f - cutoff) + 30.0**2)
+            names.append(("ribs", i, n))
+            f = _changed(spec.edits, names[-1], (f,))[0]
+            step = 2 * np.sqrt(11.7 * max(0.0, f - cutoff) + 30.0**2)
             overlap = 0.75 * np.sqrt(np.pi)                 # sum of near^2 over the spaces
             # Half waves along the space between the ribs, which crosses the bridge.
             motion = np.sin((n + 0.5) * np.pi * along / span + rng.uniform(0, np.pi)) * window
@@ -604,10 +712,21 @@ def piano_like_body(keys, mobility=PIANO_MOBILITY, max_freq=8000.0, trim=PIANO_T
             shape.append(near / (1 + (narrow / f) ** 2))
             mass.append(overlap / (4 * mean_mobility(f) * step))
     freq = np.array([f for f, _ in rows])
-    gain = 10 ** (np.interp(np.log(freq), np.log([p[0] for p in trim]), [p[1] for p in trim]) / 20)
+    gain = 10 ** (np.interp(np.log(freq), np.log([p[0] for p in spec.trim]), [p[1] for p in spec.trim]) / 20)
     left, right = np.array([w for _, w in rows]).T * gain
     ports = np.zeros((len(freq), 2 * len(keys)))
     ports[:, 0::2] = np.array(shape)
+    q, mass = 1 / np.interp(freq, *zip(*spec.loss)), np.array(mass)
+    for i, name in enumerate(names):
+        for key, (_, own_q, own_mass, radiation) in spec.edits:
+            if key == name:
+                scale = radiation / max(abs(left[i] + right[i]) / 2, 1e-30)
+                q[i], mass[i], left[i], right[i] = own_q, own_mass, left[i] * scale, right[i] * scale
     middle, side = 0.5 * (left + right), 0.5 * (left - right)
-    return ModalBody(freq, 1 / np.interp(freq, *PIANO_LOSS), np.array(mass), ports,
-                     middle.real, -middle.imag, np.array([side.real, -side.imag]))
+    return names, ModalBody(freq, q, mass, ports, middle.real, -middle.imag, np.array([side.real, -side.imag]))
+
+
+def piano_board_modes(spec):
+    """(keys, array [mode, (freq, Q, mass, radiation)]) of the board; no string is needed."""
+    names, body = _piano_body(spec, (40,))
+    return names, np.array([body.freq, body.q_factor, body.mass, np.hypot(body.radiation, body.quadrature)]).T

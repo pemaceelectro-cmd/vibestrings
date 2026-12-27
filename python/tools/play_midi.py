@@ -19,7 +19,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 import soundfile as sf
-from bow_player import FS_OUT, Player
+from bow_player import FS_OUT
 from midi_score import Sound, choose_strings, chosen_body, load, options
 from render_bowed_contrabass import PLAYER as CONTRABASS
 from render_quartet import CELLO, VIOLA, VIOLIN
@@ -29,15 +29,8 @@ from vibestrings.exciters.bow import BowStroke
 from vibestrings.exciters.finger import PitchCurve
 from vibestrings.exciters.pluck import Damp
 from vibestrings.performance import fingering, vibrato
-from vibestrings.performance.fingering import Hand, Neck
-
-
-@dataclass(frozen=True)
-class Style:
-    player: Player
-    hand: Hand
-    roll: float           # s, low strings of a broken chord before the others
-    stroke: float         # s, longest bow stroke
+from vibestrings.performance.bowed import Style
+from vibestrings.performance.fingering import Neck
 
 
 # Heavier than in the quartet on low violin strings: a light bow makes short notes speak at

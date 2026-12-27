@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "type": "body",
+  "id": "grand_piano",
+  "name": "Grand piano soundboard",
+  "description": "",
+  "provenance": "Mode density and loss: Ege, Boutillon and Rebillat. Bridge: Chabassier, Chaigne and Joly. Mobility and balance set on recorded notes of a Yamaha C5 (CC BY 3.0). Place of the microphones assumed",
+  "parameters": {
+    "kind": "soundboard",
+    "width_m": 1.3,
+    "length_m": 1.5,
+    "wave_m2_per_s": 12.328460038986353,
+    "mobility": [
+      [
+        60,
+        0.0012
+      ],
+      [
+        150,
+        0.001
+      ],
+      [
+        300,
+        0.0006
+      ],
+      [
+        600,
+        0.0003
+      ],
+      [
+        1160,
+        0.00012
+      ],
+      [
+        2000,
+        0.0001
+      ]
+    ],
+    "loss": [
+      [
+        0,
+        0.045
+      ],
+      [
+        60,
+        0.04
+      ],
+      [
+        200,
+        0.023
+      ],
+      [
+        1200,
+        0.021
+      ],
+      [
+        1500,
+        0.028
+      ],
+      [
+        2000,
+        0.02
+      ],
+      [
+        9000,
+        0.02
+      ]
+    ],
+    "radiation_trim": [
+      [
+        50,
+        -21
+      ],
+      [
+        65,
+        -13
+      ],
+      [
+        80,
+        -7
+      ],
+      [
+        100,
+        -4
+      ],
+      [
+        130,
+        -5
+      ],
+      [
+        165,
+        -8
+      ],
+      [
+        210,
+        -7
+      ],
+      [
+        270,
+        -6
+      ],
+      [
+        350,
+        -7
+      ],
+      [
+        450,
+        -4
+      ],
+      [
+        600,
+        0
+      ],
+      [
+        800,
+        3
+      ],
+      [
+        1000,
+        -2
+      ],
+      [
+        1250,
+        -18
+      ],
+      [
+        1600,
+        -14
+      ],
+      [
+        2000,
+        -13
+      ],
+      [
+        2500,
+        -16
+      ],
+      [
+        3200,
+        -22
+      ],
+      [
+        4200,
+        -28
+      ],
+      [
+        5500,
+        -34
+      ],
+      [
+        8000,
+        -40
+      ]
+    ],
+    "microphones_m": [
+      [
+        0.4,
+        0.45,
+        0.35
+      ],
+      [
+        0.95,
+        0.75,
+        0.35
+      ]
+    ],
+    "edited_modes": []
+  }
+}

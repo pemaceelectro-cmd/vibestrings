@@ -711,6 +711,8 @@ Expose charge (% of callback budget), sample rate, negotiated buffer, estimated/
 
 ## 13. Persistence, schemas and preparation
 
+The formats in use for strings, bodies and instruments, and what the first editors do, are in [PRESETS.md](PRESETS.md).
+
 ### 13.1 Definition graph
 
 ```mermaid

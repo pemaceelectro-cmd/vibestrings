@@ -29,6 +29,11 @@
 | Harmonics, sul ponticello, sul tasto, hammer-on, pull-off | Light finger, travelling bow and moving string end in the kernel | Tested, listening pending |
 | Vibrato | Irregular from cycle to cycle, each instrument as measured on recorded notes; behind a fret the pitch only rises | Tested; violin accepted by ear, the others pending |
 | Neck of solid instruments | Bending modes lumped at the bridge, participation from the stopped length | Tested, Q assumed |
+| Editors | Strings, bodies and instruments first; the ensemble, the microphones and the performance come with stages 8 to 10 | Chosen by Pierre, 2026-12-27 |
+| Listening in the editors | A note or a phrase computed on demand in a second process, then played; no live keyboard before stage 8 | Chosen by Pierre, 2026-12-27 |
+| Size of a body | Computed modes follow the size and the wood; modes changed by hand and measured low modes stay | Chosen by Pierre, 2026-12-27 |
+| Preset files | JSON, schema 1 for bodies and instruments, described in PRESETS.md; unknown keys are kept | Tested |
+| Presets of VibeStrings | Never written by the editors: a change is saved as a copy in the folder of the person | Tested |
 | License | GPL-3.0, "only" or "or later". `acoustics/` and `dsp/band_filter.py` derive from VibeReverb, which is under GPL v3 | Open |
 
 ## Patent review status

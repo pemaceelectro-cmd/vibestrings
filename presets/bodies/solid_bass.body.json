@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "type": "body",
+  "id": "solid_bass",
+  "name": "Solid bass",
+  "description": "",
+  "provenance": "Frequencies after Fleischer 1999, rounded; last mode, size and Q assumed. Bridge: Pate et al.",
+  "parameters": {
+    "kind": "solid",
+    "length_m": 1.08,
+    "conductance_s_per_kg": 0.03,
+    "bridge_share": 0.06,
+    "side_share": 0.4,
+    "modes": [
+      {
+        "frequency_hz": 42.0,
+        "q": 35.0
+      },
+      {
+        "frequency_hz": 140.0,
+        "q": 35.0
+      },
+      {
+        "frequency_hz": 285.0,
+        "q": 35.0
+      },
+      {
+        "frequency_hz": 440.0,
+        "q": 35.0
+      }
+    ]
+  }
+}

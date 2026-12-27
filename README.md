@@ -7,10 +7,12 @@ reverb reduced from VibeReverb. A first bow (stage 4) plays violin, viola,
 cello and double bass strings. A felt hammer (stage 5) plays a grand piano of 88 keys with
 its three pedals. MIDI files can be rendered offline. Two electric guitars and three basses give the raw signal
 of their pickups. An electromagnetic sustainer can drive their strings. Fingering is chosen automatically, and articulations (harmonics,
-spiccato, tremolo, hammer-ons, bends...) can be played. There is no live MIDI or GUI yet.
+spiccato, tremolo, hammer-ons, bends...) can be played. A window edits strings, bodies and
+instruments, saved as presets, and plays them on demand. There is no live MIDI yet.
 
     python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
-    pip install -e "python[dev]"
+    pip install -e "python[dev,gui]"
+    python -m vibestrings.gui                         # the editors
     python -m pytest tests
     python python/tools/render_samples.py samples
     python python/tools/render_room_demo.py room.wav   # dry, then in four rooms
@@ -29,15 +31,23 @@ spiccato, tremolo, hammer-ons, bends...) can be played. There is no live MIDI or
     python python/tools/piano_midi.py piece.mid piece.wav  # MIDI file, grand piano
     python python/tools/render_piano.py prelude piano.wav  # piano: Bach prelude (or: tour)
 
-Tested only on Linux, Python 3.13, NumPy/Numba 0.68, SciPy 1.18.
+The editors need Tkinter, which comes with Python on Windows (`apt install python3-tk` on Debian and Ubuntu). Without
+`sounddevice` they work, but silently. Presets you save go to `VibeStrings/presets` in your home folder, or in the folder named
+by the environment variable `VIBESTRINGS_HOME`. On a computer without a display, the tests of the window run under `xvfb-run`,
+and are skipped otherwise.
+
+Tested only on Linux, Python 3.12 and 3.13, NumPy/Numba 0.68, SciPy 1.18.
 
 - `docs/ALGORITHMS.md`: equations, sources, measured results and known limits.
 - `docs/DECISIONS.md`: choices made, and the ones still open.
 - `docs/VibeStrings_Cahier_des_charges_v0.0.1.md`: functional specification (French).
 - `docs/ARCHITECTURE.md`: proposed software and DSP architecture.
+- `docs/PRESETS.md`: the preset files and the editors.
 - `docs/PATENTS.md`: patent screening and review gates.
 - `samples/`: listening samples rendered by the current code.
 - `presets/strings/`: string definitions. `provenance` says which values are
   published and which are assumed.
+- `presets/bodies/`, `presets/instruments/`: the 9 bodies and 12 instruments of the engine, written by
+  `python python/tools/build_presets.py` from the definitions in the code.
 
 License: GPL-3.0 is planned; "only" or "or later" is not decided, so no LICENSE file yet.

@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "type": "instrument",
+  "id": "classical_guitar",
+  "name": "Classical guitar",
+  "description": "",
+  "provenance": "Gestures assumed",
+  "references": {
+    "body": "classical_guitar"
+  },
+  "parameters": {
+    "kind": "acoustic",
+    "strings": [
+      {
+        "string": "wound_nylon_e2",
+        "open_note": 40,
+        "detune_cents": 0.0,
+        "pluck_force_n": 3.0,
+        "pluck_with": "finger"
+      },
+      {
+        "string": "wound_nylon_a2",
+        "open_note": 45,
+        "detune_cents": 0.0,
+        "pluck_force_n": 2.8,
+        "pluck_with": "finger"
+      },
+      {
+        "string": "wound_nylon_d3",
+        "open_note": 50,
+        "detune_cents": 0.0,
+        "pluck_force_n": 2.6,
+        "pluck_with": "finger"
+      },
+      {
+        "string": "nylon_g3",
+        "open_note": 55,
+        "detune_cents": 0.0,
+        "pluck_force_n": 2.2,
+        "pluck_with": "nail"
+      },
+      {
+        "string": "nylon_b3",
+        "open_note": 59,
+        "detune_cents": 0.0,
+        "pluck_force_n": 2.2,
+        "pluck_with": "nail"
+      },
+      {
+        "string": "nylon_e4",
+        "open_note": 64,
+        "detune_cents": 0.0,
+        "pluck_force_n": 2.2,
+        "pluck_with": "nail"
+      }
+    ],
+    "left_hand": {
+      "stop": "fret",
+      "hand": "guitar"
+    },
+    "pluck": {
+      "from_bridge_m": 0.13,
+      "angle_rad": 0.5,
+      "damping_n_s_per_m": 5.0,
+      "chord_spread_s": 0.018,
+      "ring_s": 5.0,
+      "reach_semitones": 19,
+      "top_reach_semitones": 19
+    }
+  }
+}
