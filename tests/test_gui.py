@@ -300,6 +300,20 @@ def test_strings_of_an_instrument(app):
     assert len(e.strings) == 4 and "one coil per string" in app.status.cget("text")
 
 
+def test_slap_shows_the_frets_and_can_be_undone(app):
+    e = turn(app, 2, "two_coil_bass")
+    titles = lambda: [title for title, _ in e.form.groups]
+    assert "Fingerboard" not in titles()
+    technique = row(e.form, "pluck", "technique")
+    technique.entry.current(1)
+    technique._chosen(None)
+    assert e.doc["parameters"]["pluck"]["technique"] == "slap" and "Fingerboard" in titles()
+    assert type_in(e.form, ("fingerboard", "fret_height_m"), "1")
+    app.undo()
+    app.undo()
+    assert "Fingerboard" not in titles() and not e.history.dirty
+
+
 @pytest.mark.parametrize("zoom", [100, ZOOMS[-1]])
 def test_everything_can_be_reached_at_800_by_600(app, zoom):
     """Bars are inside the window without overlap, and the rest is inside scrolled frames."""

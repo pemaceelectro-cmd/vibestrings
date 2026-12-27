@@ -3,15 +3,16 @@ or electric guitar and bass, dry.
 
 Usage: python python/tools/pluck_midi.py INPUT.mid OUTPUT.wav [--instrument cello]
            [--transpose SEMITONES] [--bars N] [--voices N ...] [--let-ring]
-           [--pickup POSITION] [--volume 0-1] [--tone 0-1] [--sustainer] [--harmonic]
+           [--pickup POSITION] [--volume 0-1] [--tone 0-1] [--sustainer] [--harmonic] [--slap]
            [--skip-unplayable] [--bridge-mass FACTOR] [--bridge-stiffness FACTOR] [--mute GRAMS]
 Output: 48 kHz / 32-bit float WAV. All the tracks played are voices of the same instrument.
 A note is stopped at the end written in the file, or when its string is plucked again;
 with --let-ring, only when its string is plucked again. Every note is a run of the whole
 instrument, so the free strings ring in sympathy; the runs are computed in parallel and
-added up. Electric instruments (single-coils, humbuckers, split-bass, two-coil-bass, fretless-bass) give the
-raw signal of their pickups, without amplifier; it is computed at 96 kHz. With --sustainer, an
+added up. Electric instruments (single-coils, humbuckers, split-bass, two-coil-bass, slap-bass, fretless-bass) give
+the raw signal of their pickups, without amplifier; it is computed at 96 kHz. With --sustainer, an
 electromagnetic sustainer drives each note instead of a pick; --harmonic reverses its polarity.
+With --slap, a bass is slapped: thumb on the two low strings, finger that pulls the two high ones.
 """
 from __future__ import annotations
 
@@ -79,6 +80,7 @@ INSTRUMENTS = {
                          (28, 33, 38, 43), contrabass_like_body(4), (4.5, 4.5, 4.2, 4.0), 0.30, 6.0, fingering.BASS),
     **{k: electric(k, (2.0, 2.0, 1.8, 1.6, 1.5, 1.4)) for k in ("single-coils", "humbuckers")},
     **{k: electric(k, (5.0, 5.0, 4.5, 4.0)) for k in ("split-bass", "two-coil-bass", "fretless-bass")},
+    "slap-bass": electric("two-coil-bass", (5.0, 5.0, 4.5, 4.0), technique="slap"),
 }
 
 
@@ -109,11 +111,13 @@ def plan(groups, seconds, p, let_ring=False):
 
 def perform(path, instrument="guitar", transpose=0, bars=None, voices=None, let_ring=False,
             body=None, controls=None,
-            sustainer=None, harmonic=False, skip_unplayable=False):
+            sustainer=None, harmonic=False, skip_unplayable=False, slap=False):
     """(sound, notes). controls: of the circuit of an electric instrument, see `Circuit`."""
     p = INSTRUMENTS[instrument]
     if body is not None:
         p = replace(p, body=body)
+    if slap:
+        p = replace(p, technique="slap")
     if sustainer:
         p = replace(p, sustainer=sustainer, harmonic=harmonic)
         let_ring = False
@@ -142,6 +146,7 @@ def main():
     parser.add_argument("--tone", type=float, help="of an electric instrument, 0 to 1")
     parser.add_argument("--sustainer", action="store_true", help="drive an electric instrument with a sustainer")
     parser.add_argument("--harmonic", action="store_true", help="reverse the polarity of the sustainer")
+    parser.add_argument("--slap", action="store_true", help="slap an electric bass")
     args = parser.parse_args()
     controls = {k: v for k, v in (("volume", args.volume), ("tone", args.tone)) if v is not None}
     e = INSTRUMENTS[args.instrument].electric
@@ -149,6 +154,10 @@ def main():
         parser.error("this instrument has no pickup")
     if (args.sustainer or args.harmonic) and not e:
         parser.error("the sustainer needs steel strings: choose an electric instrument")
+    if args.slap and not (e and e.board):
+        parser.error("only an electric bass can be slapped")
+    if (args.sustainer or args.harmonic) and (args.slap or INSTRUMENTS[args.instrument].technique == "slap"):
+        parser.error("a string is slapped or driven by the sustainer, not both")
     if args.pickup:
         if args.pickup not in e.positions:
             parser.error(f"--pickup is one of: {', '.join(e.positions)}")
@@ -156,7 +165,7 @@ def main():
     out, notes = perform(args.midi, args.instrument, args.transpose, args.bars, args.voices,
                          args.let_ring, chosen_body(args), controls,
                          Sustainer() if args.sustainer or args.harmonic else None, args.harmonic,
-                         args.skip_unplayable)
+                         args.skip_unplayable, args.slap)
     if not np.all(np.isfinite(out)):
         raise RuntimeError("non-finite output")
     sf.write(args.wav, 0.89 * out / np.max(np.abs(out)), FS, subtype="FLOAT")

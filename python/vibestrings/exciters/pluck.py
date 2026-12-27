@@ -56,6 +56,7 @@ class Pluck:
     force: float          # N, contact force at which the string starts to slip
     angle: float = 0.6    # rad, 0 = perpendicular to the plate
     profile: PluckProfile = FINGER
+    place: float | None = None   # m from the bridge; only for strings over a fingerboard (`FingerboardStrings`)
 
     def __post_init__(self):
         if not self.force > 0:

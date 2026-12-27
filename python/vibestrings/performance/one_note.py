@@ -13,10 +13,11 @@ from ..exciters.sustainer import Sustain, Sustainer
 from ..instruments.fingerboard import FingerboardStrings
 from ..instruments.simulator import PreparedStrings, StringSimulator
 from ..resonators.modal_body import ModalBody, solid_body
-from . import fingering
+from . import fingering, slap
 from .fingering import Hand
 
 FS, FS_ELECTRIC = 48000, 96000
+TECHNIQUES = ("fingers", "slap")
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,7 @@ class Plucked:
     electric: ElectricInstrument | None = None       # then `body` is not used
     sustainer: Sustainer | None = None               # drives the notes instead of a pluck
     harmonic: bool = False   # polarity of the sustainer reversed
+    technique: str = "fingers"       # one of TECHNIQUES; "slap" needs an electric instrument with a fingerboard
 
 
 DRIVE = 0.006                # N, largest force of the sustainer per newton of the pick, assumed
@@ -67,7 +69,7 @@ def by_ear(strings, body, axis, partials=5, fs=FS):
 
 def over_board(p):
     """The strings can hit a fingerboard: each is then computed alone (`instruments/fingerboard.py`)."""
-    return bool(p.electric and p.electric.board and p.by == "finger" and not p.sustainer)
+    return bool(p.electric and p.electric.board and not p.sustainer and (p.by == "finger" or p.technique == "slap"))
 
 
 def render_note(job):
@@ -87,6 +89,8 @@ def render_note(job):
     # Short loops have no room for the filters at the lower rate.
     fs = FS_ELECTRIC if e or max(s.f0 for s in strings) * 2 ** (max([0.0] + [x for _, x in bends]) / 12) > 1300 else FS
     events = [Pluck(0.0, string, force, angle=p.angle, profile=p.profile[string])]
+    if p.technique == "slap" and over_board(p):
+        events = [slap.attack(slap.way(string, len(strings)), 0.0, string, force)]
     ring = p.ring
     if p.sustainer:
         ring = max(ring, stop + 1.2)
@@ -106,7 +110,7 @@ def render_note(job):
         highest = np.zeros(len(strings))
         highest[string] = 100.0 * max([0.0] + [x for _, x in bends])
         simulator = FingerboardStrings(strings, fs, e.neck, e.pickups, e.board, p.from_bridge, highest,
-                                       full=[s.length for s in p.strings])
+                                       full=[s.length for s in p.strings], fretted=p.by == "fret")
     else:
         body = solid_body(e.neck, [s.length for s in strings]) if e else p.body
         offsets = by_ear(strings, body, axis, fs=fs) if p.by == "fret" else None

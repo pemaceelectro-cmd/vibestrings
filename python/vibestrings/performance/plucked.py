@@ -11,10 +11,12 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from ..exciters.pluck import FINGER, Damp, Pluck, PluckProfile
+from . import slap
 from .fingering import Neck, Request, choose
 from .left_hand import LeftHand, node
 
-ATTACKS = ("pluck", "hammer", "pull", "slide", "bend")
+STRUCK = ("pluck", "slap", "pop")      # by the right hand; the last two need a fingerboard to hit
+ATTACKS = (*STRUCK, "hammer", "pull", "slide", "bend")
 MUTE = 0.35              # N s/m, side of the hand on the strings near the bridge, assumed
 
 
@@ -23,7 +25,7 @@ class Note:
     start: float             # beats
     beats: float
     pitch: float             # MIDI, as heard
-    attack: str = "pluck"    # one of ATTACKS; all but the first go on from the note before on the string
+    attack: str = "pluck"    # one of ATTACKS; those that are not in STRUCK go on from the note before on the string
     level: float = 1.0
     harmonic: int = 0        # partial left by a light finger, lifted once the string is plucked
     mute: bool = False       # palm mute
@@ -69,7 +71,7 @@ class Player:
         # A slur stays on the string of the note it goes on from, so that string must reach both.
         group = list(range(len(asked)))          # notes tied by slurs have the same number
         for i, (k, q) in enumerate(asked):
-            if notes[k].attack != "pluck":
+            if notes[k].attack not in STRUCK:
                 before = [j for j in range(i) if asked[j][1].off >= q.on - 1e-6 and asked[j][1].on < q.on]
                 if not before:
                     raise ValueError("a slurred note needs a note before it that still sounds")
@@ -98,6 +100,14 @@ class Player:
         a = min(self.from_bridge, 0.45 * length)
         return self.profile[string].pull_time(force, a * (length - a) / (length * s.tension))
 
+    def _lead(self, n):
+        """Time between the start of the gesture of the right hand and the sound."""
+        x = n.pitch - self.neck.tuning[n.string]
+        if n.attack == "pluck":
+            return self.pull_time(n.string, x, self.force[n.string] * n.level)
+        s = self.strings[n.string]
+        return slap.lead(n.attack, s, s.length * 2 ** (-x / 12), self.force[n.string] * n.level)
+
     def phrase(self, notes, beat, fretted=True, spread=0.012, lead=0.15):
         """(events, duration in s) for notes that have a string. The first one sounds at `lead` seconds."""
         hand, events, end = LeftHand(len(self.strings), fretted), [], 0.0
@@ -113,7 +123,10 @@ class Player:
                 x -= 12 * np.log2(n.harmonic)
                 x = 0.0 if abs(x) < 0.3 else x
             exact = x + (self.tune(s, x) / 100 if self.tune else 0.0)
-            if n.attack == "pluck":
+            if n.attack in ("slap", "pop"):
+                hand.stop(t - 0.006, s, exact)
+                events.append(slap.attack(n.attack, max(0.0, t - self._lead(n)), s, self.force[s] * n.level))
+            elif n.attack == "pluck":
                 hand.stop(t - 0.006, s, exact)
                 force = self.force[s] * n.level
                 events.append(Pluck(max(0.0, t - self.pull_time(s, x, force)), s, force, self.angle, self.profile[s]))
@@ -138,8 +151,8 @@ class Player:
             free = np.inf                    # when the string is taken again: a hand laid later would stop the next note
             if after is not None:
                 free = lead + after.start * beat - 0.02
-                if after.attack == "pluck" and not after.harmonic:
-                    free = min(free, lead + after.start * beat - self.pull_time(s, after.pitch - self.neck.tuning[s], self.force[s] * after.level))
+                if after.attack in STRUCK and not after.harmonic:
+                    free = min(free, lead + after.start * beat - self._lead(after))
             if stop < free:
                 events.append(Damp(stop, s, self.damping))
             end = max(end, stop)

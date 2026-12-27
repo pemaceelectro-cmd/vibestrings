@@ -51,7 +51,8 @@
       "chord_spread_s": 0.018,
       "ring_s": 8.0,
       "reach_semitones": 20,
-      "top_reach_semitones": 20
+      "top_reach_semitones": 20,
+      "technique": "fingers"
     },
     "fingerboard": {
       "action_m": 0.0016,

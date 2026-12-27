@@ -267,8 +267,8 @@ and three basses, `solid_body` their neck. The output is the raw voltage at the 
 - **Places of the coils.** Basses: from measured instruments (pickup position database). Guitars: 41, 98 and 162 mm, 45 and 150 mm, usual
   values quoted from memory, not checked against a source.
 - **Bass finger.** The usual fingertip would leave a bass string in 6 ms. A shorter slip is assumed (`BASS_FINGER`).
-- **Not modelled:** pull of the magnets on the strings (excluded by the specification), string touching the pole or the frets, slap,
-  hum and noise.
+- **Not modelled:** pull of the magnets on the strings (excluded by the specification), string touching the pole, frets that buzz under a
+  string played with the fingers (only slap has them, below), hum and noise.
 - **Limits.** Stiffness is lumped at the nut, so for a coil the place of high partials is slightly wrong: 1 % at partial 12 of the low E. On the
   highest frets, a neck pickup is read a few samples nearer the bridge than it is.
 - **Cost** at 96 kHz, one core: about 0.35 s per second of sound for a guitar, 0.2 for a bass.
@@ -292,10 +292,28 @@ partials while the note lasts, which players call "mwah" or growl.
 - **Result**, usual setting against no contact, strings E, A and D, note stopped at the 5th or 7th semitone: 5 dB more or better between 1.2 and 5 kHz at the attack, 2 dB or more
   half a second later, and 3 to 5 dB less in the lowest partials. The sequence of contacts is chaotic: with a finer grid (384 and 768 kHz) the levels move by a few dB, not the character.
 - **Limits.** Each string is alone: the others do not ring in sympathy. The finger is a rigid end with higher losses, and the board does not vibrate.
-  The sustainer still uses the waveguide, without contact. Fretted instruments are not concerned.
+  The sustainer still uses the waveguide, without contact. Fretted instruments use this calculation only when slapped.
 - **Cost**: about 1 s per second of sound for each string.
 - **Sources**: Issanchou et al. 2018 (string and frets of an electric bass, measured and simulated), Bilbao, Torin and Chatziioannou 2015 (collisions in
   finite differences), Chaigne and Askenfelt 1994 (stiff string in finite differences).
+
+## Slap bass: thumb, pop and frets
+
+Same calculation as the fretless bass, with the frets. `exciters/slap.py`, `performance/slap.py`. The electric basses slap when their technique says
+so; played with the fingers they keep the waveguide, and their sound is unchanged to the last bit.
+
+- **Frets.** 20 points of contact, at the places of the notes, read between the two nearest points of the grid. A string below a fret is pushed back by a spring of
+  1e7 N/m (metal on metal, assumed), at the end of the step, so that the contact cannot create energy. The wood is 1.2 mm lower. Setting: 2.0 mm at the 12th fret,
+  0.3 mm at the nut, hollow of 0.25 mm. The fret that stops the note is the rigid end of the string.
+- **Thumb.** A free mass of 30 g thrown at the string at 3 m/s at velocity 100, 255 mm from the bridge, over the last frets, with a compliant side (1.6e6 N/m^1.5, hysteresis
+  0.3 s/m). It drives the string to the frets and leaves when the string sends it back. All assumed.
+- **Pop.** A finger pulls the string straight away from the board, three times harder than a normal pluck (12 to 13 N), 215 mm from the bridge, and lets it go in 0.25 ms. The string falls back on the frets.
+- **Which gesture.** Thumb on the lower half of the strings, pop on the others. In a phrase, each note can choose (`attack="slap"` or `"pop"`), and hammer-ons follow either.
+- **Result**, against the same note played with the fingers: at least 10 dB more above 1200 Hz relative to the lows, of which 4 dB or more come from the frets alone. The pitch stays
+  within 15 cents. A harder thumb gives a stronger attack, but the frets limit what rings afterwards, as a compressor would.
+- **Limits.** Each string is alone. Right hand resting on the strings, dead notes and noise of the hand are not modelled. The places and values of the gestures are to be set by ear.
+- **Cost**: 1 to 2.5 s per second of sound for each string.
+- **Sources**: Rank and Kubin 1997 (slap bass on a waveguide: velocity impulse, triangular pull, reflection on the frets), Issanchou et al. 2018. The first gives no measured gesture.
 
 ## Electromagnetic sustainer
 

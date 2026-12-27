@@ -1,7 +1,7 @@
 """One stiff string above a fingerboard, on a grid of points along its length.
 
 The waveguide of `string_kernel` lumps the stiffness of the string near the nut, so it does not know
-where the string is close to the finger. Here every point has its place, and can hit the board.
+where the string is close to the finger. Here every point has its place, and can hit the board or a fret.
 
 Points are counted from the stop (0) to the bridge (n). Explicit centred differences in time:
 
@@ -15,6 +15,9 @@ import numpy as np
 from numba import njit
 
 from .string_kernel import IDLE, PULLING, RELEASING, SOLVER_STEPS, solve_contact
+
+STRIKING = 3              # a thumb thrown at the string
+AWAY = 1e-3               # m, distance at which it is forgotten
 
 
 @njit(cache=True, nogil=True, inline="always")
@@ -106,11 +109,14 @@ def render(
     length, stop_at,
     # board, see `clearances`; stiffness of the contact (N/m per metre) and friction; 0: no contact
     board, hard, rub,
+    # frets: places from the bridge (none: no fret) and stiffness of the contact, N/m; height of the wood below them
+    frets, metal, below,
     # body: per mode, and participations [mode, axis]
     cv, cq, cf, ports,
     # places from the bridge: plucking, light finger; places read
     pluck_place, touch_place, read_place, read_share,
-    # gesture as in `string_kernel`: normal x, y, speed, K, p, h, force, release steps
+    # gesture as in `string_kernel`: normal x, y, speed, K, p, h, force, release steps; for a thumb, its speed (state) and
+    # its mass take the places of the speed and the force
     gesture,
     # state
     u, old, lap_old, lag, q, v, f_old,
@@ -130,7 +136,7 @@ def render(
         if length[now] != seen:
             seen = length[now]
             h = seen / n
-            above = clearances(clear, n, seen, board) if hard > 0.0 else 0
+            above = clearances(clear, n, seen, board) if hard > 0.0 or len(frets) else 0
         # Stretch of the whole string, felt at once along it.
         stretch = 0.0
         for ax in range(2):
@@ -168,7 +174,18 @@ def render(
         for ax in range(2):
             free[ax] = speed(old[ax], u[ax], at, n, dt)
         gate, force = 0.0, 0.0
-        if stage[0] == PULLING:
+        if stage[0] == STRIKING:
+            gap = gesture[2] - eased * (gesture[0] * free[0] + gesture[1] * free[1])
+            force, used = solve_contact(hold[1] + 0.5 * dt * hold[2], gap, eased * m + dt / gesture[6], 0.5 * dt, gesture[3], gesture[4], gesture[5])
+            if used > SOLVER_STEPS:
+                counters[0] += 1
+            x = gap - (eased * m + dt / gesture[6]) * force
+            hold[1] += 0.5 * dt * (x + hold[2])
+            hold[2] = x
+            gesture[2] -= dt * force / gesture[6]
+            if gesture[2] < 0.0 and hold[1] < -AWAY:
+                stage[0] = IDLE
+        elif stage[0] == PULLING:
             gate = 1.0
         elif stage[0] == RELEASING:
             gate = 0.5 * (1.0 + np.cos(np.pi * hold[3]))
@@ -192,12 +209,26 @@ def render(
             if hold[3] >= 1.0:
                 stage[0] = IDLE
         # The board pushes back the points that are in it, and rubs them.
-        if above:
+        for j in range(len(frets)):
+            if frets[j] > seen - 4e-3 or metal == 0.0:     # behind or under the finger
+                continue
+            x = (seen - frets[j]) / h
+            k = min(int(x), n - 1)
+            a = x - k
+            foot = board[2] if seen > board[0] - 1e-6 else surface(seen, board[0], board[1], board[4])
+            room = max(0.0, foot + (board[3] - foot) * x / n - surface(frets[j], board[0], board[1], board[4]))
+            deep = -(room + (1.0 - a) * old[0, k] + a * old[0, k + 1])
+            if deep > 0.0:
+                give = metal * dt * point
+                force = deep / (1.0 + give * width(x, n))
+                push(old[0], x, n, give * force)
+                counters[1] += 1
+        if above and hard > 0.0:
             give = hard * dt * dt / rho
             give /= 1.0 + give
             touching = 0
             for k in range(1, above + 1):
-                deep = -(clear[k] + old[0, k])
+                deep = -(clear[k] + below + old[0, k])
                 if deep > 0.0:
                     touching += 1
                     x = give * deep
