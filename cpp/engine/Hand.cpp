@@ -161,12 +161,12 @@ int Hand::ways(const Note* chord, int n, Way* best) const {
   return found;
 }
 
-int Hand::place(int pitch, const bool* ringing, int near, int wanted) {
+int Hand::place(int pitch, const bool* ringing, int beside, int wanted) {
   const int count = neck_.strings();
   int chosen = -1, position = position_, spare = -1, spareCost = 0;
   double least = 0.0;
   for (int s = 0; s < count; ++s) {
-    if (held_[s] != kNone || (near >= 0 && std::abs(s - near) != 1) || !neck_.has(pitch, s)) continue;
+    if (held_[s] != kNone || (beside >= 0 && std::abs(s - beside) != 1) || !neck_.has(pitch, s)) continue;
     const bool rings = ringing && ringing[s];
     // If no hand can hold the chord: the lowest stop among the free strings.
     if (const int x = 1000 * rings + pitch - neck_.tuning[static_cast<std::size_t>(s)]; spare < 0 || x < spareCost) spare = s, spareCost = x;
@@ -202,13 +202,13 @@ int Hand::place(int pitch, const bool* ringing, int near, int wanted) {
   return chosen;
 }
 
-Hand::Move Hand::exchange(int pitch, const bool* fresh, bool near) const {
+Hand::Move Hand::exchange(int pitch, const bool* fresh, bool neighbour) const {
   Move best;
   for (int s = 0; s < neck_.strings(); ++s) {
     if (!fresh[s] || held_[s] == kNone || !neck_.has(pitch, s)) continue;
     for (int t = 0; t < neck_.strings(); ++t) {
       const int apart = std::abs(s - t);
-      if (held_[t] != kNone || !neck_.has(held_[s], t) || (near && apart != 1)) continue;
+      if (held_[t] != kNone || !neck_.has(held_[s], t) || (neighbour && apart != 1)) continue;
       if (best.from < 0 || apart < std::abs(best.from - best.to)) best = {s, t};
     }
   }

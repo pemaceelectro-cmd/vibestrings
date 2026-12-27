@@ -161,7 +161,7 @@ private:
   Buffer pull_, mobility_, limit_, groupForce_;
   std::vector<int> active_;
   struct Axial {
-    double *history, *mirror, *square, *near, *away;      // history: twice in a row; mirror: the same backwards
+    double *history, *mirror, *square, *toBridge, *toNut;   // history: twice in a row; mirror: the same backwards
     double slow = 0.0;
     int at = 0;
   };

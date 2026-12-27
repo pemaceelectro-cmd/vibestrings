@@ -36,14 +36,14 @@ public:
   static constexpr int kMost = 8, kNone = -1000;
   explicit Hand(Neck neck);
 
-  /// String for a note, or -1. ringing: strings to leave alone if possible. near: only a neighbour of this string will do, as under a
+  /// String for a note, or -1. ringing: strings to leave alone if possible. beside: only a neighbour of this string will do, as under a
   /// bow. wanted: string that is preferred, as in a slur.
-  int place(int pitch, const bool* ringing = nullptr, int near = -1, int wanted = -1);
+  int place(int pitch, const bool* ringing = nullptr, int beside = -1, int wanted = -1);
   /// The finger is there, chosen elsewhere: a slur or a harmonic.
   void take(int s, int pitch);
   /// No free string has this note, but one just played could make room: its string, and the one it goes to. from = -1 if there is none.
   struct Move { int from = -1, to = -1; };
-  Move exchange(int pitch, const bool* fresh, bool near = false) const;
+  Move exchange(int pitch, const bool* fresh, bool neighbour = false) const;
   void leave(int s);
   void clear();
   /// Pitch under the finger of a string, or kNone.

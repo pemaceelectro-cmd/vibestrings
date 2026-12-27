@@ -66,7 +66,7 @@ int main(int count, char** arguments) {
   const auto first = open(arguments[1]), second = open(arguments[2]);
   meanings(first);
   meanings(second);
-  const int note = first->lowest + 2;
+  const int note = first->lowest;
 
   vs::Player player;
   check(loudest(player, 4) == 0.0, "silence before anything");

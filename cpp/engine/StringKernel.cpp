@@ -126,8 +126,8 @@ void StringKernel::prepare(const StringLayout& given) {
     waves_[r].history = take(padded(4 * axial[r].half + 2));
     waves_[r].mirror = take(padded(4 * axial[r].half + 2));
     waves_[r].square = take(padded(axial[r].cells));
-    waves_[r].near = take(padded(axial[r].cells));
-    waves_[r].away = take(padded(axial[r].cells));
+    waves_[r].toBridge = take(padded(axial[r].cells));
+    waves_[r].toNut = take(padded(axial[r].cells));
   }
   along_.assign(static_cast<std::size_t>(cells), 0.0);
 
@@ -169,15 +169,15 @@ double StringKernel::axialStep(std::size_t row, double wave) {
   w.history[w.at] = w.history[w.at + span] = wave;
   w.mirror[span - 1 - w.at] = w.mirror[2 * span - 1 - w.at] = wave;
   stretchCells(w.history + w.at + 1 + r.half, w.mirror + span + r.half - 1 - w.at, r.half, r.cells, r.scale, along_.data());
-  const double atBridge = w.near[0], atNut = w.away[r.cells - 1];
-  std::copy(w.near + 1, w.near + r.cells, w.near);
-  std::copy_backward(w.away, w.away + r.cells - 1, w.away + r.cells);
-  w.near[r.cells - 1] = r.keep * atNut;
-  w.away[0] = r.keep * atBridge;
+  const double atBridge = w.toBridge[0], atNut = w.toNut[r.cells - 1];
+  std::copy(w.toBridge + 1, w.toBridge + r.cells, w.toBridge);
+  std::copy_backward(w.toNut, w.toNut + r.cells - 1, w.toNut + r.cells);
+  w.toBridge[r.cells - 1] = r.keep * atNut;
+  w.toNut[0] = r.keep * atBridge;
   for (int c = 0; c < r.cells; ++c) {
     const double x = 0.5 * (along_[static_cast<std::size_t>(c)] - w.square[c]);
-    w.near[c] += x;
-    w.away[c] += x;
+    w.toBridge[c] += x;
+    w.toNut[c] += x;
     w.square[c] = along_[static_cast<std::size_t>(c)];
   }
   w.at = wrap(w.at + 1, span);
