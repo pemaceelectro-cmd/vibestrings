@@ -329,22 +329,29 @@ vibration of their string.
 
 ## Vibrato
 
-`performance/vibrato.py`. No cycle has quite the rate or the depth of the one before. The spreads come from recorded notes
-(TinySOL, ordinary playing, 813 notes in which a vibrato of at least 4 cents was found): the pitch of the strongest of the first
-four partials, by demodulation, then each cycle between 3 and 9.5 Hz. Medians over the notes of each instrument:
+`performance/vibrato.py`. No cycle has quite the rate or the depth of the one before. Each instrument has its own habits, set on recorded
+notes: the pitch of the strongest of the first four partials, by demodulation, then each cycle between 3 and 9.5 Hz. Medians over the notes:
 
-| | Rate | Spread of the rate in a note | Depth each way | Spread of the depth in a note |
-|---|---|---|---|---|
-| Violin | 5.2 Hz | 4.2 % | 8 cents | 21 % |
-| Viola | 5.5 Hz | 3.4 % | 11 cents | 16 % |
-| Cello | 5.2 Hz | 4.7 % | 14 cents | 15 % |
-| First version of this program | 5.2 to 5.6 Hz | 0.3 % | 13 to 15 cents | 1 to 2 % |
+| | Notes with vibrato | Rate | Spread of the rate in a note | Depth each way | Spread of the depth in a note |
+|---|---|---|---|---|---|
+| Violin | 254 of 284 | 5.2 Hz | 4.2 % | 8 cents | 21 % |
+| Viola | 286 of 309 | 5.5 Hz | 3.4 % | 11 cents | 16 % |
+| Cello | 273 of 291 | 5.2 Hz | 4.7 % | 14 cents | 15 % |
+| Double bass | 119 of 309 | 5.5 Hz | 5.1 % | 8 cents | 25 % |
+| Electric guitar | 81 of 131 | 4.0 Hz | 3.5 % | 10 cents | 15 % |
 
-- The rate of a cycle hardly depends on that of the one before on the violin and viola; the depths of two cycles that follow each other are correlated (0.55 to 0.65).
-- The pitch also wanders by about 3 cents, and the movement has a second harmonic of about 10 % on the violin.
-- The model draws these five things with one set of values for all instruments, plus the start (delay and growth) and a mean rate and depth
-  for each note, which are assumed. `vibrato_life=0` gives back a perfect sine.
-- The mean depth was not changed: these isolated notes have less vibrato than the 13 cents used here on the violin.
+- Sources: TinySOL for the bowed instruments, ordinary playing; Guitar-TECHS, first guitarist, direct input. For the double bass, 85 more
+  notes were left out because their movement was too small or too uneven to be told from noise.
+- The pitch curves of the model, analysed in the same way, give the same spreads within a tenth.
+- The rate of a cycle hardly depends on that of the one before, except on the cello, which the model ignores; the depths of two cycles
+  that follow each other are correlated (0.55 to 0.65; about 0.2 on the guitar).
+- The pitch of bowed notes also wanders by about 3 cents, and the movement has a second harmonic, about 10 % on the violin and assumed the same on the others.
+- **Behind a fret** the finger pushes the string aside, so the pitch only rises: in the recordings each swing comes back to the pitch
+  of the attack and reaches about 25 cents above it. The model does the same for the electric guitar and the sustainer. On a bent string it moves
+  both ways, which is assumed. An open string has no vibrato.
+- The second guitarist of the same recordings moves much more slowly (about 1 Hz): the rate is a matter of taste, 4 Hz is only a default.
+- Not measured: a nylon guitar, the start of the vibrato (delay and growth) and the spread of the mean depth from note to note.
+- `vibrato_life=0` gives back a perfect sine. The mean depths are 13, 13, 14 and 10 cents from violin to double bass, deeper than these isolated notes on the violin and viola.
 - The bow does not yet move with the vibrato, and musical context (length, place in the phrase) only acts through the length of the note.
 
 ## Bridge and body
@@ -666,7 +673,8 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - A. Askenfelt, [Measurement of the bowing parameters in violin playing](https://scispace.com/pdf/measurement-of-the-bowing-parameters-in-violin-playing-57d39anzgo.pdf): force, speed and distance used by players.
 - K. Guettler, [paper on bowed attacks](https://viennatalk.mdw.ac.at/papers/Pap_01_20_Guettler.pdf): accepted durations of attack noise, 50 to 90 ms.
 - [Bimanual coordination of bowing and fingering in violinists](https://core.ac.uk/download/20649867.pdf): fingers land 26 to 41 ms before the bow turns, on average. Not used yet.
-- C. E. Cella et al., [TinySOL](https://zenodo.org/records/3685367), CC BY 4.0: recorded notes used to set the radiated balance.
+- C. E. Cella et al., [TinySOL](https://zenodo.org/records/3685367), CC BY 4.0: recorded notes used to set the radiated balance. They also set the irregularity of the vibrato.
+- H. E. Pedroza Villalobos et al., [Guitar-TECHS](https://zenodo.org/records/14963133), CC BY 4.0: recorded notes used to set the vibrato of the electric guitar.
 - Knut's Acoustics, [Typical string properties](https://knutsacoustics.com/files/Typical-string-properties.pdf), and Larsen, [Aurora viola strings](https://larsenstrings.com/wp-content/uploads/2025/09/larsen-aurora-viola-44-2025.pdf): viola string tensions.
 - H. Johannsson, [Acoustics](https://www.hansjohannsson.com/rapidweaver%20export/rapidweaver%20export/ac.html): main resonances of violas.
 - A. Askenfelt, [Eigenmodes and tone quality of the double bass](https://www.speech.kth.se/qpsr/1982/1982_23_4_149-174.pdf), STL-QPSR 23(4), 1982: air and top plate modes of double basses.

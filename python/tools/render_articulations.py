@@ -82,7 +82,8 @@ HARMONICS = [Pick(k * 0.5, 4 - k * 0.5, p, string=s, harmonic=h) for k, (p, s, h
 MUTED = [Pick(x + k * 0.5, 0.5, p, mute=m, level=1.0 if k % 4 == 0 else 0.75) for x, m in ((0, True), (4, False))
          for k, p in enumerate((40, 40, 47, 40, 43, 40, 45, 47))]
 BENDS = [Pick(0, 1, 62, string=3), Pick(1, 2, 64, "bend", string=3, move=0.18, vibrato=18),
-         Pick(3, 0.5, 67, string=4), Pick(3.5, 2.5, 69, "bend", string=4, move=0.25, vibrato=25)]
+         Pick(3, 0.5, 67, string=4), Pick(3.5, 2.5, 69, "bend", string=4, move=0.25, vibrato=25),
+         Pick(6, 0.5, 67, string=3), Pick(6.5, 3.5, 69, "slide", string=3, vibrato=12)]
 GUITAR_PARTS = {"hammer-ons and pull-offs": SLURS, "slides": SLIDES, "harmonics": HARMONICS, "palm mute, then open": MUTED}
 ELECTRIC_PARTS = {"hammer-ons and pull-offs": SLURS, "bends and vibrato": BENDS, "slides": SLIDES, "harmonics": HARMONICS}
 
@@ -103,7 +104,7 @@ def guitar(job):
     name, notes = job
     p = INSTRUMENTS[name]
     player = plucked.Player(p.strings, Neck(p.tuning, p.hand, p.reach, p.top_reach, skip=0.0), p.force, p.from_bridge, p.profile,
-                            p.angle, p.damping)
+                            p.angle, p.damping, pushes=p.electric is not None)
     e, fs = p.electric, FS_ELECTRIC
     body = solid_body(e.neck, [s.length for s in p.strings]) if e else p.body
 

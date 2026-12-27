@@ -316,21 +316,45 @@ def test_a_hammer_on_adds_brightness_that_a_mere_change_of_length_does_not():
 
 # --- vibrato --------------------------------------------------------------------------------
 
-def test_vibrato_is_as_irregular_as_measured_hands():
-    """Spread of rate and depth from cycle to cycle, against the quartiles of recorded notes, widened."""
+# Spread of the rate and of the depth inside a recorded note, medians, see docs/ALGORITHMS.md.
+MEASURED = {"VIOLIN": (0.042, 0.21), "VIOLA": (0.034, 0.158), "CELLO": (0.047, 0.148), "BASS": (0.051, 0.247),
+            "FRETTED": (0.035, 0.148)}
+
+
+@pytest.mark.parametrize("name", MEASURED)
+def test_vibrato_is_as_irregular_as_measured_hands(name):
+    habit = getattr(vibrato, name)
     rate, depth = [], []
     for seed in range(40):
         times = np.arange(0.0, 4.0, 0.002)
-        swing, drift = vibrato.wave(times, 5.5, np.random.default_rng(seed))
-        assert np.max(np.abs(swing)) < 2.5 and np.max(np.abs(drift)) < 10
+        swing, drift = vibrato.wave(times, 5.5, np.random.default_rng(seed), habit)
+        assert np.max(np.abs(swing)) < 2.4 and np.max(np.abs(drift)) < 10
         up = np.flatnonzero((swing[:-1] < 0) & (swing[1:] >= 0))
         cycles = np.diff(times[up])
         rate.append(np.std(1 / cycles) / np.mean(1 / cycles))
         size = [np.ptp(swing[a:b]) for a, b in zip(up, up[1:])]
         depth.append(np.std(size) / np.mean(size))
         assert np.mean(1 / cycles) == pytest.approx(5.5, rel=0.06)
-    assert 0.03 < np.median(rate) < 0.07
-    assert 0.12 < np.median(depth) < 0.29
+    # The recorded notes were smoothed by the measurement, these curves are not.
+    assert MEASURED[name][0] < np.median(rate) < 2.0 * MEASURED[name][0]
+    assert 0.9 * MEASURED[name][1] < np.median(depth) < 1.7 * MEASURED[name][1]
+
+
+def test_vibrato_behind_a_fret_only_rises_and_returns_to_the_note():
+    times = np.arange(0.0, 4.0, 0.002)
+    cents = vibrato.curve(times, 12.0, 4.0, np.random.default_rng(3), vibrato.FRETTED, upward=True)
+    assert cents.min() >= 0 and 15 < cents.max() < 60
+    late = cents[times > 1.0]
+    assert all(late[k:k + 180].min() < 1.0 for k in range(0, len(late) - 180, 90))       # once per swing
+
+
+def test_open_strings_have_no_vibrato():
+    player = plucked.Player((A4,), Neck((69,), fingering.GUITAR), (2.0,), 0.12, pushes=True)
+    for pitch, finger in ((69, 0), (74, 1)):
+        notes = [plucked.Note(0, 4, pitch, vibrato=12, string=0, finger=finger, position=5)]
+        heights = [c for e in player.phrase(notes, 0.5)[0] if isinstance(e, PitchCurve) for _, c in e.points]
+        assert (max(heights, default=0) > 100 * (pitch - 69) + 5) == (finger > 0)
+        assert min(heights, default=0) >= 0
 
 
 def test_a_vibrato_without_life_is_a_sine():
@@ -346,3 +370,12 @@ def test_vibrato_has_no_jump_and_two_notes_differ():
     curve = [e for e in FIDDLER.bow_phrase([Note(71, 2.0), Note(71, 2.0)], 0.5)[0] if isinstance(e, PitchCurve)]
     again = [e for e in FIDDLER.bow_phrase([Note(71, 2.0), Note(71, 2.0)], 0.5)[0] if isinstance(e, PitchCurve)]
     assert curve == again                                    # the same seed gives the same gestures
+
+
+def test_an_electric_string_follows_a_high_curve_past_its_far_pickup():
+    p = render_articulations.INSTRUMENTS["single-coils"]
+    s = p.strings[3].stopped(p.strings[3].f0 * 2 ** (7 / 12), by="fret")
+    body = render_articulations.solid_body(p.electric.neck, [s.length])
+    prepared = PreparedStrings([s], FS, body, [p.from_bridge / s.length], highest=[729.0], pickups=p.electric.pickups)
+    assert np.isfinite(prepared.bend_delay(0, np.array([0.0, 729.0]))).all()
+    assert np.max(np.abs(prepared.dispersion_cents[0][:12])) < 3        # the engine itself allows 30 on the highest

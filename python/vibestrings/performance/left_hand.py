@@ -86,12 +86,11 @@ class LeftHand:
         self._move_end(string, (time - drag, 0.0, 0.0), (time - 0.0005, -0.3 * side, side),
                        (time + 0.0005, 0.0, 0.0))
 
-    def vibrato(self, start, end, string, depth, rate, below=0.35, life=1.0, seed=0):
-        """Depth in cents each way, mostly below the note, as irregular as a real hand (life=1)."""
+    def vibrato(self, start, end, string, depth, rate, below=0.0, upward=False, habit=vibrato.FRETTED, seed=0):
+        """Depth in cents each way. upward: above the note only, see `vibrato.curve`."""
         base, rng = 100 * self.at(string), np.random.default_rng((seed, len(self.curve[string]), string))
         times = np.arange(LANDING, end - start - LANDING, vibrato.STEP)
-        swing, drift = vibrato.wave(times, rate, rng, life)
-        cents = base + vibrato.grow(times, rng, life=life) * (drift - depth * (below + swing))
+        cents = base + vibrato.curve(times, depth, rate, rng, habit, below=below, upward=upward)
         for t, c in zip(times.tolist(), cents.tolist()):
             self._go(string, start + t, c / 100)
 

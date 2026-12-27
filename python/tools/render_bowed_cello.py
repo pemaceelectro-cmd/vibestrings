@@ -14,6 +14,7 @@ from render_samples import STR
 
 from vibestrings.exciters.finger import PitchCurve
 from vibestrings.exciters.pluck import FINGER, Damp, Pluck
+from vibestrings.performance import vibrato
 from vibestrings.resonators.modal_body import cello_like_body
 
 # A finger is on the string for most notes: finger losses everywhere.
@@ -22,7 +23,8 @@ CELLO = tuple(replace(STR[k], eta_friction=3 * STR[k].eta_friction)
 PLAYER = Player(strings=CELLO, open=(36, 43, 50, 57), body=cello_like_body(4),
                 force=(0.90, 0.85, 0.65, 0.60), distance=(0.115, 0.115, 0.100, 0.085),
                 speed=0.19, attack=0.04,
-                vibrato_cents=14.0, vibrato_rate=5.2, ear_partial=0, rehearsals=4,
+                vibrato_cents=14.0, vibrato_rate=5.2, vibrato_habit=vibrato.CELLO,
+                ear_partial=0, rehearsals=4,
                 lift=0.0, damping=1.5, high_force=0.5)
 C, G, D, A = range(4)
 
