@@ -8,12 +8,14 @@ cello and double bass strings. A felt hammer (stage 5) plays a grand piano of 88
 its three pedals, and quills play a French harpsichord with three choirs of strings. MIDI files can be rendered offline. Two electric guitars and three basses give the raw signal
 of their pickups. An electromagnetic sustainer can drive their strings. Fingering is chosen automatically, and articulations (harmonics,
 spiccato, tremolo, hammer-ons, bends...) can be played. A window edits strings, bodies and
-instruments, saved as presets, and plays them on demand. There is no live MIDI yet.
+instruments, saved as presets, and plays them on demand, or live from a MIDI keyboard (stage 8).
+Live playing has not been tried yet on a real MIDI keyboard or audio device.
 
     python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
     pip install -e "python[dev,gui]"
     python -m vibestrings.gui                         # the editors
     python -m pytest tests
+    python python/tools/live_benchmark.py --device    # can this computer play live? load and latency
     python python/tools/render_samples.py samples
     python python/tools/render_room_demo.py room.wav   # dry, then in four rooms
     python python/tools/render_violin.py violin.wav   # violin pizzicato, dry
@@ -35,6 +37,10 @@ instruments, saved as presets, and plays them on demand. There is no live MIDI y
     python python/tools/render_piano.py prelude piano.wav  # piano: Bach prelude (or: tour)
     python python/tools/harpsichord_midi.py piece.mid piece.wav  # MIDI file, harpsichord
     python python/tools/render_harpsichord.py tour harpsichord.wav --room  # its registrations (or: prelude)
+
+To play live, choose an instrument in the "Play" tab, press Start, and play with a MIDI keyboard, the mouse or the keys of the computer. The first start of an
+instrument prepares it, for up to a minute; the result is kept in `VibeStrings/cache`. Windows needs nothing more for MIDI; on Linux and
+macOS, install python-rtmidi: `pip install -e "python[dev,gui,midi]"`.
 
 The editors need Tkinter, which comes with Python on Windows (`apt install python3-tk` on Debian and Ubuntu). Without
 `sounddevice` they work, but silently. Presets you save go to `VibeStrings/presets` in your home folder, or in the folder named

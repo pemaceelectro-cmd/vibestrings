@@ -356,12 +356,12 @@ def test_midi_file_with_pedal(tmp_path):
 def test_waves_along_a_string_carry_its_stretch():
     """Slow, uniform vibration: the tension at the bridge is EA times half the mean squared slope."""
     half, cells, stiffness, speed = 400, 40, 2.0e5, 150.0
-    history, state = np.zeros(4 * half + 2), [np.zeros(cells) for _ in range(4)]
+    history, state = np.zeros((1, 4 * half + 2)), [np.zeros((1, cells)), np.zeros(cells), np.zeros((1, cells)), np.zeros((1, cells))]
     out, n = [], 24 * half
     for i in range(n):
         wave = 0.5 * min(1.0, i / (8 * half)) * np.sin(np.pi * i / half)
-        out.append(axial_step(wave, history, i % (2 * half + 1), half, cells,
-                                            stiffness / (2 * speed**2), 1.0, *state))
+        out.append(axial_step(0, wave, history, i % (2 * half + 1), half, cells,
+                              stiffness / (2 * speed**2), 1.0, *state))
     # slope = 2 A sin(wt) cos(kx) / c, of mean square A^2 / c^2; then twice per period around it
     mean = np.mean(out[-4 * half:])
     assert mean == pytest.approx(stiffness / 2 * (0.5 / speed) ** 2, rel=0.03)

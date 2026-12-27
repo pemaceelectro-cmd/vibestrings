@@ -427,6 +427,23 @@ Use this table during technical design and code review.
   - US4418601A (string snubbing, 1983) is expired. JPH0363079 and US5003859 came up and were not read.
 - No claim on a simulated jack or plectrum was seen. A screening, not an exhaustive search, and not a legal opinion. VS-P01, VS-P02 and VS-P06 remain open for the engine.
 
+### 6.13 Live playing (2026-12-27)
+
+- **Origin:** the engine as it is, computed block by block. Filters of each stop are prepared before the sound starts, as the offline renders already did for a known score;
+  no sound, partial or impulse response is computed in advance and stored. Published basis: MIDI 1.0 controllers, digital waveguides with a changing delay (Smith), modal damping by perturbation.
+- **Searched** (web, queries on keyswitches, live string models, sympathetic strings, software synthesizers under load):
+  - US6867359 (Yamaha, priority 2003-02-28): keys outside the played range choose a style of playing, which is what the silent keys do. Indexed as expired for unpaid fees; its
+    ordinary term would have ended in 2024.
+  - EP0775996B1 (Yamaha, 1990s): software tone generation in small time slices. Indexed as expired. The rest of this family (EP0752697, EP1011090, EP1011091, US6040516,
+    US5596159, US5808221) dates from the same years and came up in the results only: not read.
+  - US5468906 (priority 1993): sympathetic strings added after a synthesis model. Indexed as expired in 2013. Not used: here the strings share a soundboard.
+  - US8937237 (priority 2012-03-06): touch zones on a screen, tied to chords, that start recorded sounds. Not used: the keyboard on the screen is an ordinary piano keyboard and nothing is
+    recorded. US9224378 and US8940992, on the same subject, were not read. **To be read** before any touch interface with chords or strings.
+- Not used: MPE, touch strips, chords made from one key, pitch correction, change of the sound quality through stored partials.
+- **VS-P01 stays open** and matters more here than offline: US7915515 is about a real-time piano or harpsichord whose partials are computed beforehand. Here the strings are waveguides computed as they
+  sound, and only filter coefficients are prepared; the claims still have to be compared by a professional. VS-P02 and VS-P06 remain open for the engine.
+- A screening, not an exhaustive search, and not a legal opinion. Claims were read in summary; "expired" is the estimate of Google Patents.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

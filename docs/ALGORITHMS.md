@@ -699,6 +699,51 @@ These checks compare the reverb with its own room model, not with recordings of 
 Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E4 at
 2.5 N, 0.8; wound steel E2 at 2.5 N, 12 and at 6 N, 74; bass E1 at 6 N, 11.
 
+## Live playing
+
+`vibestrings/live/` plays one instrument block by block. It calls the kernels of the offline renders. What differs is that
+the score is not known.
+
+- **Filters.** Each string is prepared open and then at one stop out of four semitones. The moving delay does the semitones in between, the
+  vibrato and the pitch wheel. A change of set changes the filters at the nut and keeps the waves, as when a finger lands. The prepared
+  sets are written to disk and depend on the code and on the preset: a second start takes a fraction of a second.
+- **Plucks.** Offline, the finger pulls the string for 20 to 80 ms before it lets go. A key cannot announce its note, so the string starts from the static
+  shape of that slow pull: two straight lines, plus the stretch. Piano hammers and harpsichord jacks keep their own travel.
+- **Bow.** Speed and force follow the controls during the stroke. Overlapping keys are slurred, detached keys change the direction, keys pressed within 35 ms make a
+  double stop. A third key is refused. The flattening due to the bow is measured during the preparation, and the finger makes up for it.
+- **Hand.** Same costs as "Fingering and articulations", one note at a time. A note with no free string is refused and reported; no
+  sounding note is taken away. An earlier note of the same chord may move to another string during its first 35 ms.
+- **Piano and harpsichord.** Only the strings that move are solved with the soundboard. Those at rest load it as damping, spread over its modes, instead of being solved place by place.
+  With the pedal, the strings that share partials with a new note start ringing too, one per key. When the
+  computation takes too long, the weakest strings are damped.
+- **Time.** Audio and MIDI are in their own process. A message is placed in the block at its own time plus one block, so
+  the delay is constant and there is no jitter of one block. Strings run at their own rate; a windowed-sinc converter goes to the rate of the device.
+
+Measured in a container (one core of a Xeon at 2.1 GHz, Linux, other programs running: the same run varies by a factor of two):
+
+- Fretless bass: within 1 to 2 dB per partial of the offline grid at the same rate. Piano: about 1 dB. Harpsichord: each string within 0.6 dB alone; the balance
+  of two choirs that sound together depends on their exact timing, and differs more.
+- Violin: within 7 cents, except for a moment after a loud double stop (35 cents once).
+- Preparation: 20 to 36 s for the violin, 18 s for the classical guitar, 10 s for the harpsichord, 32 to 39 s for the piano, under 1 s for the fretless and slap basses.
+- Load of the callback, blocks of 256 samples, chords of four notes (two under the bow) all over the range, four per second, pedal down on the
+  keyboards (`python/tools/live_benchmark.py`). Above 1 the sound is interrupted:
+
+| Instrument | Mean | 99 % of the blocks | Blocks too late, of 937 | Strings |
+|---|---|---|---|---|
+| Classical guitar | 0.24 | 0.54 | 0 | 6 |
+| Violin | 0.49 | 1.04 | 12 | 4 |
+| Electric guitar, single coils | 0.53 | 0.86 | 1 | 6 |
+| Harpsichord | 0.70 | 1.30 | 45 | 46 |
+| Grand piano | 0.72 | 1.38 | 127 | 64 |
+| Fretless bass | 0.89 | 1.40 | 236 | 4 |
+| Double bass | 0.97 | 1.79 | 286 | 4 |
+
+  This is far denser than most music, but on that machine the double bass, the fretless bass and the two keyboards cannot take it without interruptions.
+
+Limits of live playing: no latency was measured on a real audio device or MIDI keyboard. On the low strings of the basses, harmonics 2 and 3 are refused, because the
+loop has no room for the light finger. The slow pull before a pluck, and its small noise, are missing. The hand does not know the next notes, so its choice can be worse than that of the
+offline fingering. One instrument at a time; no MPE, no aftertouch.
+
 ## Known limits
 
 - Longitudinal waves (except on the piano) and fret contact are not implemented. A `PitchCurve` keeps the

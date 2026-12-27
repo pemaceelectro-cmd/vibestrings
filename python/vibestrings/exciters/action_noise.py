@@ -38,6 +38,7 @@ class ActionNoise:
         freq = np.concatenate([lo * (hi / lo) ** ((np.arange(n) + rng.uniform(0.1, 0.9, n)) / n)
                                for lo, hi, n in zip(action.edges, action.edges[1:], action.per_band)])
         rate = np.pi * freq * np.interp(freq, *action.loss) * np.exp(rng.uniform(np.log(0.35), np.log(1.8), len(freq)))
+        self.freq, self.rate = freq, rate
         t = np.arange(int(LAST * fs)) / fs
         fade = 0.5 * (1 + np.cos(np.pi * np.clip((t - 0.6 * LAST) / (0.4 * LAST), 0, 1)))
         self.modes = fade * np.exp(-rate[:, None] * t) * np.sin(2 * np.pi * freq[:, None] * t)
@@ -46,13 +47,16 @@ class ActionNoise:
         self.size = {name: np.sqrt(10 ** (np.repeat(level, action.per_band) / 10) / np.repeat(action.per_band, action.per_band) / energy)
                      for name, level in (("bottom", action.bottom), ("return", action.release))}
 
-    def blow(self, kind, key, turn=0):
-        """[sample, microphone] of one blow. turn: number of the blow, no two are quite alike."""
-        same = np.random.default_rng((key, kind == "return")).standard_normal((3, len(self.modes)))
-        other = np.random.default_rng((key, kind == "return", turn)).standard_normal((3, len(self.modes)))
+    def shares(self, kind, key, turn=0):
+        """[microphone, mode] sizes of the modes set in motion by one blow. turn: number of the blow, no two are quite alike."""
+        same = np.random.default_rng((key, kind == "return")).standard_normal((3, len(self.freq)))
+        other = np.random.default_rng((key, kind == "return", turn)).standard_normal((3, len(self.freq)))
         one, left, right = np.sqrt(0.85) * same + np.sqrt(0.15) * other
-        pair = np.sqrt(SHARED) * one + np.sqrt(1 - SHARED) * np.stack([left, right])
-        return (pair * self.size[kind] @ self.modes).T
+        return (np.sqrt(SHARED) * one + np.sqrt(1 - SHARED) * np.stack([left, right])) * self.size[kind]
+
+    def blow(self, kind, key, turn=0):
+        """[sample, microphone] of one blow."""
+        return (self.shares(kind, key, turn) @ self.modes).T
 
     @staticmethod
     def bottom_delay(speed):

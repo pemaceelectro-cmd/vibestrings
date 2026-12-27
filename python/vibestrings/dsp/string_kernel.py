@@ -51,6 +51,18 @@ def lagrange5(d, h):
     h[5] = a0 * a1 * a2 * a3 * a4 / 120.0
 
 
+@njit(cache=True, nogil=True, fastmath=True)
+def filtered(coef, history, n, x):
+    """One sample of a filter of n coefficients. A function of its own: only here can the sum be reordered."""
+    acc = 0.0
+    for m in range(1, n):
+        acc += coef[m] * history[m - 1]
+    for m in range(n - 1, 0, -1):
+        history[m] = history[m - 1]
+    history[0] = x
+    return acc + coef[0] * x
+
+
 @njit(cache=True, nogil=True)
 def contact_law(d, u, k, p, h):
     if d <= 0.0:
@@ -182,10 +194,10 @@ def wrap(i, size):
 
 
 @njit(cache=True, nogil=True, fastmath=True)
-def stretch_cells(history, middle, half, cells, scale, square):
+def stretch_cells(history, r, middle, half, cells, scale, square):
     """Fill square[c] with scale * (slope of the string)^2, mean over cell c from the bridge.
 
-    history: waves that reached the bridge, middle: the one whose slope is centred. The
+    history [r]: waves that reached the bridge, middle: the one whose slope is centred. The
     string at a distance of d samples holds the wave that arrives in d samples and the
     one that left d samples ago, so the picture is half a period late.
     """
@@ -193,35 +205,35 @@ def stretch_cells(history, middle, half, cells, scale, square):
     for c in range(cells):
         stop = (c + 1) * half // cells
         acc = 0.0
-        for d in range(start, stop):
-            x = history[middle + d] + history[middle - d]
+        for d in range(start, stop):         # unsigned: no negative index to look for, so whole vectors are read
+            x = history[r, np.uint64(middle + d)] + history[r, np.uint64(middle - d)]
             acc += x * x
         square[c] = scale * acc / (stop - start)
         start = stop
 
 
 @njit(cache=True, nogil=True)
-def axial_step(wave, history, write, half, cells, scale, keep, old, square, near, away):
-    """One sample of the waves along a string; returns the change of tension at the bridge, N.
+def axial_step(r, wave, history, write, half, cells, scale, keep, old, square, near, away):
+    """One sample of the waves along the string of row r; returns the change of tension at the bridge, N.
 
     Tension: T = EA (du/dx + slope^2 / 2). Each cell of one sample of travel adds the change of
     EA slope^2 / 2 to the waves going both ways, half each. Both ends are fixed
     and send the waves back with the gain `keep`.
     """
     span = 2 * half + 1
-    history[write] = history[write + span] = wave
-    stretch_cells(history, write + 1 + half, half, cells, scale, square)
-    at_bridge, at_nut = near[0], away[cells - 1]
+    history[r, write] = history[r, write + span] = wave
+    stretch_cells(history, r, write + 1 + half, half, cells, scale, square)
+    at_bridge, at_nut = near[r, 0], away[r, cells - 1]
     for c in range(cells - 1):
-        near[c] = near[c + 1]
+        near[r, c] = near[r, c + 1]
     for c in range(cells - 1, 0, -1):
-        away[c] = away[c - 1]
-    near[cells - 1], away[0] = keep * at_nut, keep * at_bridge
+        away[r, c] = away[r, c - 1]
+    near[r, cells - 1], away[r, 0] = keep * at_nut, keep * at_bridge
     for c in range(cells):
-        x = 0.5 * (square[c] - old[c])
-        near[c] += x
-        away[c] += x
-        old[c] = square[c]
+        x = 0.5 * (square[c] - old[r, c])
+        near[r, c] += x
+        away[r, c] += x
+        old[r, c] = square[c]
     return at_bridge + keep * at_bridge
 
 
@@ -353,7 +365,21 @@ def render(
     active = np.empty(groups, np.int64)
     dt = 1.0 / fs
     a_in = np.zeros(ports_n)
-    vb = np.empty(ports_n)
+    vb = np.zeros(ports_n)
+    # Strings that are computed in this call: with a whole keyboard, most of them rest.
+    awake, awake_slow = np.empty(ns, np.int64), 0
+    count = 0
+    for s in range(ns):
+        if not resting[s]:
+            awake[count] = s
+            count += 1
+            awake_slow += s < fast
+    awake_all = count
+    strikes, strikes_n = np.empty(hammer_on.shape[0], np.int64), 0
+    for g in range(hammer_on.shape[0]):
+        if hammer_on[g]:
+            strikes[strikes_n] = g
+            strikes_n += 1
     hist = np.empty(ports_n)
     force_b = np.empty(ports_n)
     f_mode = np.empty(modes)
@@ -380,13 +406,14 @@ def render(
         for part in range(0 if fast < ns else 1, 3):
             if part == 1:
                 # --- bridge: joint solution of all ports and body modes -------------
-                for j in range(0, ports_n, 3 - axes):
-                    s = j >> 1
-                    if s < fast:
-                        a_in[j] = r1[j, wrap(slow_at - dist[s], size)]
-                    else:                   # mean of the two samples, see FAST strings above
-                        a_in[j] = 0.5 * (r1[j, wrap(fast_at - dist[s], size)]
-                                         + r1[j, wrap(wrap(fast_at + 1, size) - dist[s], size)])
+                for one in range(awake_all):
+                    s = awake[one]
+                    for j in range(2 * s, 2 * s + axes):
+                        if s < fast:
+                            a_in[j] = r1[j, wrap(slow_at - dist[s], size)]
+                        else:               # mean of the two samples, see FAST strings above
+                            a_in[j] = 0.5 * (r1[j, wrap(fast_at - dist[s], size)]
+                                             + r1[j, wrap(wrap(fast_at + 1, size) - dist[s], size)])
                 for k in range(modes):
                     v_hist[k] = cv[k] * v[k] - cq[k] * q[k] + cf[k] * f_old[k]
                 if many:                    # vb = 2a + solve (hist - 2a), as drive = 2 (1 - solve)
@@ -406,9 +433,9 @@ def render(
                             push = True
                             pushed[:] = 0.0
                         x = axial_step(
-                            a_in[2 * s], axial_history[r], axial_at[r], axial[r, 1], axial[r, 2],
-                            axial_law[r, 0], axial_law[r, 1], axial_square[r], along,
-                            axial_near[r], axial_away[r])
+                            r, a_in[2 * s], axial_history, axial_at[r], axial[r, 1], axial[r, 2],
+                            axial_law[r, 0], axial_law[r, 1], axial_square, along,
+                            axial_near, axial_away)
                         axial_slow[r] += axial_law[r, 3] * (x - axial_slow[r])
                         pushed[axial[r, 3]] += axial_law[r, 2] * (x - axial_slow[r])
                         axial_at[r] = wrap(axial_at[r] + 1, 2 * axial[r, 1] + 1)
@@ -420,9 +447,7 @@ def render(
                     for j in range(places):
                         f_move[j] = -place_z[j] * v_move[j]
                         v_move[j] += twice[j]
-                    for j in range(ports_n):
-                        vb[j] = 0.0
-                    for j in range(many):
+                    for j in range(many):   # the places that cannot move keep their speed of 0
                         vb[moving[j]] = v_move[place[j]]
                     if push:
                         for j in range(places):
@@ -442,15 +467,17 @@ def render(
                 tot = 0.0
                 for j in range(ports_n):
                     force_b[j] = z0[j >> 1] * (2.0 * a_in[j] - vb[j])
-                    s = j >> 1
-                    if resting[s] or (j & 1) >= axes:
+                for one in range(awake_all):
+                    s = awake[one]
+                    if resting[s]:
                         continue            # at rest: what leaves is lost, as in the damper
-                    if s < fast:
-                        l1[j, slow_at] = vb[j] - a_in[j]
-                    else:
-                        k = wrap(fast_at + 1, size)
-                        l1[j, fast_at] = vb[j] - r1[j, wrap(fast_at - dist[s], size)]
-                        l1[j, k] = vb[j] - r1[j, wrap(k - dist[s], size)]
+                    for j in range(2 * s, 2 * s + axes):
+                        if s < fast:
+                            l1[j, slow_at] = vb[j] - a_in[j]
+                        else:
+                            k = wrap(fast_at + 1, size)
+                            l1[j, fast_at] = vb[j] - r1[j, wrap(fast_at - dist[s], size)]
+                            l1[j, k] = vb[j] - r1[j, wrap(k - dist[s], size)]
                 for j in range(0, ports_n, 2):
                     tot += force_b[j]
                 out_bridge[i] = tot
@@ -475,15 +502,16 @@ def render(
                 if stereo:
                     out_side[i] = across
             if part == 2:
-                first, last, p, t = 0, fast, now_at, dt
+                first, last, p, t = 0, awake_slow, now_at, dt
             else:
-                first, last, p, t = fast, ns, 2 * now_at + part, 0.5 * dt
+                first, last, p, t = awake_slow, awake_all, 2 * now_at + part, 0.5 * dt
             if first == last:
                 continue
             at = p % size
             damp_c = 1.0 - np.exp(-t / 0.004)
             # --- strings: nut filters and waves reaching the contact point --------
-            for s in range(first, last):
+            for one in range(first, last):
+                s = awake[one]
                 if resting[s]:
                     continue
                 damper[s] += damp_c * (damper_target[s] - damper[s])
@@ -536,8 +564,9 @@ def render(
                     arriving[s, ax, 1] = l1[j, wrap(at - dist[s], size)]
                 far[s] = delay
             # --- hammers ----------------------------------------------------------
-            for g in range(hammer_on.shape[0]):
-                if not hammer_on[g] or not first <= hammer_strings[g, 0] < last:
+            for one in range(strikes_n):
+                g = strikes[one]
+                if not hammer_on[g] or (hammer_strings[g, 0] < fast) != (part == 2):
                     continue
                 count = 0
                 while count < 3 and hammer_strings[g, count] >= 0:
@@ -568,7 +597,8 @@ def render(
                 if gone:                                  # caught by the action
                     hammer_on[g] = 0
             # --- finger, pick and bow, then waves leaving the contact point -------
-            for s in range(first, last):
+            for one in range(first, last):
+                s = awake[one]
                 if resting[s]:
                     continue
                 gate = 0.0
@@ -579,12 +609,11 @@ def render(
                 zz = 2.0 * z0[s]
                 qd = open_[s]
                 delay = far[s]
-                incoming = arriving[s]
                 force, struck[s] = struck[s], 0.0
                 nx, ny = gesture[s, 0], gesture[s, 1]
                 if gate > 0.0:
-                    vin = (nx * (incoming[0, 0] + incoming[0, 1])
-                           + ny * (incoming[1, 0] + incoming[1, 1]))
+                    vin = (nx * (arriving[s, 0, 0] + arriving[s, 0, 1])
+                           + ny * (arriving[s, 1, 0] + arriving[s, 1, 1]))
                     vp = gesture[s, 2] if stage[s] == PULLING else 0.0
                     free = vp - qd * vin
                     force, steps = solve_contact(
@@ -632,7 +661,7 @@ def render(
                             for ax in range(axes):
                                 j = 2 * s + ax
                                 if o == 0:
-                                    a = qd * (incoming[ax, 0] + incoming[ax, 1])
+                                    a = qd * (arriving[s, ax, 0] + arriving[s, ax, 1])
                                 elif o > 0:
                                     a = r1[j, wrap(at - o, size)] + l1[j, wrap(at - dist[s] + o, size)]
                                 else:
@@ -696,9 +725,9 @@ def render(
                 for ax in range(axes):
                     j = 2 * s + ax
                     fa = force * (nx if ax == 0 else ny) + fb * bow_dir[s, ax]
-                    vs = qd * (incoming[ax, 0] + incoming[ax, 1] + fa / zz)
-                    r1[j, at] = vs - incoming[ax, 1]
-                    n2[j, at] = vs - incoming[ax, 0]
+                    vs = qd * (arriving[s, ax, 0] + arriving[s, ax, 1] + fa / zz)
+                    r1[j, at] = vs - arriving[s, ax, 1]
+                    n2[j, at] = vs - arriving[s, ax, 0]
                 touch[s] += damp_c * (touch_target[s] - touch[s])
                 if touch[s] > 1e-6:
                     rub(touch_at[s], touch[s] / zz, s, axes, at, size, dist[s], nut_gap[s], r1, l1, n2, n3)

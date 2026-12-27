@@ -41,9 +41,10 @@ class PreparedStrings:
     plate, for a body that does not feel it. axial: `AxialWaves`, or None.
     bow_range: (nearest, farthest) places of the middle of the bow, m from the bridge, for
     strokes that say where they are; one pair, or one per string. touch_range: farthest place of a
-    `Touch`, as a share of the string from the bridge; it takes room from the highest notes.
+    `Touch`, as a share of the string from the bridge, one value or one per string; it takes room from the highest notes.
     highest: cents above f0 that a `PitchCurve` has to reach, one value or one per string. The
     stiffness filter then leaves more room in the loop, and its partials are less exact.
+    partials: how many the stiffness filter puts in place, one value or one per string; fewer take less room.
     sustainer: a `Sustainer` that `Sustain` events bring over a string, or None.
     pickups: `MagneticPickup`s; their voltages are in `StringSimulator.emf` after a render. Counts and delays of a string are at its rate.
     """
@@ -54,7 +55,7 @@ class PreparedStrings:
                  loss_half_order=None, tuning_cents=None,
                  tension_variation=True, tuning_axis=0, bow=None, matrix=None, fast=0,
                  planar=False, pickups=(), axial=None,
-                 sustainer: Sustainer | None = None, bow_range=None, touch_range=0.0, highest=0.0):
+                 sustainer: Sustainer | None = None, bow_range=None, touch_range=0.0, highest=0.0, partials=60):
         self.strings = list(strings)
         self.fs = float(fs)
         self.tuning_axis = tuning_axis
@@ -68,9 +69,10 @@ class PreparedStrings:
         self.pickups, self.sustainer = tuple(pickups), sustainer
         if (self.pickups or sustainer) and fast:
             raise ValueError("no pickup or sustainer on strings at twice the rate")
-        if not 0.0 <= touch_range <= 1.0:
+        self.touch_range = np.broadcast_to(np.asarray(touch_range, float), (ns,))
+        if not np.all((0.0 <= self.touch_range) & (self.touch_range <= 1.0)):
             raise ValueError("touch_range is a share of the string, 0 to 1")
-        self.touch_range = touch_range
+        self.partials = np.broadcast_to(partials, (ns,))
         self.highest = np.broadcast_to(np.asarray(highest, float), (ns,))
         self.bow_range = None if bow_range is None else np.broadcast_to(np.asarray(bow_range, float), (ns, 2))
         if bow_range is not None and not np.all((0 < self.bow_range[:, 0]) & (self.bow_range[:, 0] <= self.bow_range[:, 1])):
@@ -158,7 +160,7 @@ class PreparedStrings:
             beyond = max(0.0, farthest - position * s.length)
             minimum += fs / f_target * (1 - 2 ** (-self.highest[i] / 1200) + position)
             minimum += 2 * (self._half_width(i, self.bow.width) + beyond / self._spacing(i, f_target) + 1)
-        sections, errors = dispersion.design(s, fs, minimum)
+        sections, errors = dispersion.design(s, fs, minimum, max_partials=int(self.partials[i]))
         worst = np.max(np.abs(errors))
         # Loop phase lag at the fundamental must be exactly 2 pi.
         bridge_lag = self._bridge_lag(i, np.array([f_target]))[0]
@@ -188,7 +190,7 @@ class PreparedStrings:
         if self.bow_range is not None:
             near, far = (x / self._spacing(i, f_target) for x in self.bow_range[i])
             far = max(int(np.ceil(far)), int(self.dist[i]))
-        coils.append(self.touch_range * s.length)
+        coils.append(self.touch_range[i] * s.length)
         nut_reach = max([reach + far - int(self.dist[i])]
                         + [int(np.ceil(x / self._spacing(i, f_target))) - int(self.dist[i]) for x in coils])
         self.nut_gap[i] = max(0, min(nut_reach, int(self.far_delay[i] - 8) // 2))

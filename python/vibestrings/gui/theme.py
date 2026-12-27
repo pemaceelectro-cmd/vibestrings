@@ -58,6 +58,8 @@ class Theme:
             s.map(kind, background=[("active", BACK)], indicatorbackground=[("selected", FIELD)])
         s.configure("Panel.TCheckbutton", background=PANEL)
         s.map("Panel.TCheckbutton", background=[("active", PANEL)])
+        s.configure("Panel.TRadiobutton", background=PANEL)
+        s.map("Panel.TRadiobutton", background=[("active", PANEL)])
         s.configure("Horizontal.TScale", background=ACCENT, sliderlength=px(12), sliderthickness=px(12), gripcount=0)
         for side in ("Vertical", "Horizontal"):
             s.configure(f"{side}.TScrollbar", background=EDGE, arrowsize=px(11), gripcount=0)

@@ -11,6 +11,7 @@ dependencies = ["numpy", "numba", "scipy"]
 
 [project.optional-dependencies]
 gui = ["sounddevice"]
+midi = ["python-rtmidi; sys_platform != 'win32'"]
 dev = ["pytest", "soundfile", "matplotlib"]
 
 [project.gui-scripts]
