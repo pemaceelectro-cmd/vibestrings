@@ -60,6 +60,71 @@ static void meanings(const std::shared_ptr<const vs::Instrument>& x) {
   }
 }
 
+/// Controllers chosen by the player instead of the usual ones.
+static void assignments(vs::Player& player, const vs::Instrument& x) {
+  using vs::Setting;
+  auto& chosen = player.assignments();
+  const auto bit = [](Setting s) { return 1u << static_cast<int>(s); };
+  const auto send = [&](int controller, int value) {
+    player.midi(0, 0xB0, controller, value);
+    loudest(player, 1);
+    return player.movedByMidi();
+  };
+  loudest(player, 1);
+  player.movedByMidi();
+  const double volume = player.volume();
+  chosen.learn(Setting::Volume);
+  player.midi(0, 0x90, 1, 100);
+  player.midi(0, 0xB0, 123, 0);
+  player.midi(0, 0xB0, 0, 5);
+  loudest(player, 1);
+  check(chosen.learning() == static_cast<int>(Setting::Volume), "notes, channel messages and banks are not learnt");
+  check(send(20, 127) == bit(Setting::Volume) && chosen.learning() == vs::Assignments::kNobody && chosen.of(Setting::Volume) == 20 &&
+            player.volume() == vs::Player::kHighest, "learnt, and moved at once");
+  check(player.movedByMidi() == 0, "told once");
+  check(send(20, 0) == bit(Setting::Volume) && player.volume() == vs::Player::kLowest, "the whole way");
+  loudest(player, 2);
+  player.midi(0, 0x90, x.lowest, 100);
+  check(loudest(player, 20) == 0.0, "the lowest volume is silence");
+  chosen.learn(Setting::Volume);
+  chosen.cancel();
+  check(send(21, 50) == 0 && chosen.of(Setting::Volume) == 20, "learning cancelled");
+  chosen.assign(Setting::Volume, 120);
+  check(chosen.of(Setting::Volume) == vs::Assignments::kUsual && send(20, 50) == 0, "120 is no controller; back to the usual one");
+  player.setVolume(volume);
+
+  const vs::MidiMap map(x);
+  for (int k = 0; k < vs::kSettings; ++k) {
+    const auto s = static_cast<Setting>(k);
+    const int usual = vs::usualController(map, s);
+    if (s == Setting::Volume) continue;
+    chosen.assign(s, 21);
+    if (!vs::has(x, s)) {
+      check(send(21, 127) == 0, "a setting that the instrument does not have");
+    } else {
+      send(21, 0);
+      check(send(21, 127) == bit(s), "a setting moves");
+      if (usual >= 0) check(send(usual, 64) == 0, "the usual controller is replaced");
+    }
+    chosen.assign(s, vs::Assignments::kUsual);
+    if (usual >= 0 && vs::has(x, s)) check(send(usual, 64) == bit(s), "the usual controller is back");
+  }
+  if (vs::has(x, Setting::Articulation)) {
+    chosen.assign(Setting::Articulation, 21);
+    for (std::size_t k = 0; k < x.articulations.size(); ++k) {
+      send(21, static_cast<int>((k + 0.5) / static_cast<double>(x.articulations.size()) * 127.0));
+      check(player.articulation() == x.articulations[k], "every articulation has its share of the way");
+    }
+    player.setArticulation(x.articulations.front());
+  }
+  if (vs::has(x, Setting::Vibrato)) {                  // where vibrato does not exist, its controller keeps its usual meaning
+    chosen.assign(Setting::Vibrato, 7);
+    check(send(7, 127) == bit(Setting::Vibrato) && player.control(vs::Control::Vibrato) == 1.0, "a controller that has another usual meaning");
+  }
+  chosen.clear();
+  player.setVolume(volume);
+}
+
 int main(int count, char** arguments) {
   if (count < 3) return 2;
   const double seconds = count > 3 ? std::atof(arguments[3]) : 5.0;
@@ -76,19 +141,17 @@ int main(int count, char** arguments) {
   check(player.latency() >= 0 && player.instrument() == first, "instrument");
   player.midi(0, 0x90, note, 100);
   check(loudest(player, 100) > 1e-3, "a note sounds");
-  player.midi(0, 0xB0, first->keyboard() ? 64 : 1, 127);
-  loudest(player, 1);
-  check(player.movedByMidi() && !player.movedByMidi(), "a control moved by MIDI is told once");
+  assignments(player, *first);
   player.stop();
   check(loudest(player, 1500) > 0.0 && loudest(player, 4) < 1e-2, "stop");
   check(player.control(vs::Control::Sustain) == 0.0, "stop raises the pedals");
   player.prepare(44100.0, 64);                         // a block longer than the host said is still played
   player.midi(0, 0x90, note, 100);
   check(loudest(player, 10, 1000) > 1e-3, "another rate, and long blocks");
-  player.setGain(0.0);
+  player.setVolume(vs::Player::kLowest);
   loudest(player, 2);
   check(loudest(player, 10) == 0.0, "volume");
-  player.setGain(1.0);
+  player.setVolume(0.0);
   player.use(nullptr);
   loudest(player, 1);
   check(loudest(player, 4) == 0.0 && player.sounding() == 0, "taken away");
@@ -134,6 +197,9 @@ int main(int count, char** arguments) {
       player.setTone(random.uniform());
       player.setPosition(static_cast<int>(random.uniform() * 5) - 1);
       player.setLevel(0, random.uniform());
+      const auto setting = static_cast<vs::Setting>(static_cast<int>(random.uniform() * vs::kSettings));
+      if (random.uniform() < 0.5) player.assignments().learn(setting);
+      else player.assignments().assign(setting, static_cast<int>(random.uniform() * 100) - 1);
       if (random.uniform() < 0.05) player.stop();
       player.movedByMidi();
       player.tidy();

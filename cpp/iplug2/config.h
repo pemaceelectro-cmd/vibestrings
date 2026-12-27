@@ -30,6 +30,8 @@
 #define PLUG_FPS 60
 #define PLUG_SHARED_RESOURCES 0
 #define PLUG_HOST_RESIZE 0
+// The controls open their menu themselves (Controls.cpp): that of IGraphics stays closed in the VST3 hosts that have none of their own.
+#define IGRAPHICS_NO_CONTEXT_MENU
 
 #define AUV2_ENTRY VibeStrings_Entry
 #define AUV2_ENTRY_STR "VibeStrings_Entry"

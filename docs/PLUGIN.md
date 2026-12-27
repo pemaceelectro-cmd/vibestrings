@@ -26,6 +26,20 @@ The session of the host holds the whole instrument (0.3 to 1 MB): it opens on an
 A click on the value of a knob types it; a double click gives back the default. Every control but the pedals is a parameter of the host.
 The line at the bottom shows the load, the strings that sound, and the notes that no hand could play: a bow does not play three strings at once.
 
+### Another MIDI controller
+
+A right click on a control, except those of the top line, opens its MIDI menu. In a VST3 host that has a menu for parameters, its entries are there too.
+
+- **MIDI learn**: the next controller that moves is taken. The control shows "Move a CC" meanwhile; the same menu cancels.
+- **Assign CC…**: type the number, 0 to 119. From 120 on, the numbers are messages for the whole channel.
+- **Back to CC …**, or **Remove the controller** for a control that has none in the table.
+
+The number chosen is shown on the control. It replaces the usual controller of the table, and moves the control over its whole way: the volume from silence to
++12 dB, the articulations and the pickup switch in equal parts. A controller can move several controls; it then loses its usual meaning, unless the instrument
+does not have the control: the mod wheel given to the tone of a guitar still plays the dynamics of a violin. MIDI learn passes over the numbers that keyboards
+send by themselves (banks 0 and 32, data 6, 38 and 96 to 101), which can still be typed. The choices are saved in the session of the host, for each
+plug-in; a session made before them opens with the usual controllers. In a VST3 host, only the controllers of MIDI channel 1 arrive.
+
 Not in the plug-in: the room (use the reverb of the host, or VibeReverb), the sustainer, MPE, aftertouch, and several outputs.
 
 ## Build
@@ -48,7 +62,7 @@ The engine is built for AVX2, which processors have had since about 2013; `-DVIB
 | Folder | Content |
 |---|---|
 | `cpp/engine` | The instrument that plays: messages in, blocks out. Standard C++17, no library |
-| `cpp/adapters` | `InstrumentFile.h` reads the file; `Midi.h` gives the meaning of the messages; `Player` holds the threads apart |
+| `cpp/adapters` | `InstrumentFile.h` reads the file; `Midi.h` gives the meaning of the messages; `Assignments.h` holds the controllers that the player chose; `Player` holds the threads apart |
 | `cpp/iplug2` | Parameters, saved state, window |
 | `cpp/tests`, `cpp/tools` | Programs that `tests/test_cpp_engine.py` compiles and runs |
 
