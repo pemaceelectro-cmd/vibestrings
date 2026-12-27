@@ -1,0 +1,161 @@
+"""The C++ engine of the plug-in: the sound of the Python one from the same file, and what must hold on the thread of the sound."""
+import shutil
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+import pytest
+
+from test_plugin_file import CPP, KINDS, small
+from vibestrings.live.engine import Engine
+from vibestrings.plugin import container
+from vibestrings.plugin.export import entries
+from vibestrings.plugin.restore import load
+
+BLOCK = 256
+
+
+@pytest.fixture(scope="session")
+def built(tmp_path_factory):
+    """{name: program}, compiled with the usual options, and "checked" ones that stop at a wrong access or an undefined result."""
+    if not shutil.which("cmake") or not (shutil.which("c++") or shutil.which("g++") or shutil.which("clang++")):
+        pytest.skip("no CMake or no C++ compiler")
+    out = tmp_path_factory.mktemp("cpp")
+
+    def build(folder, *options):
+        subprocess.run(["cmake", "-S", CPP, "-B", out / folder, *options], check=True, capture_output=True)
+        done = subprocess.run(["cmake", "--build", out / folder, "--config", "Release", "-j2"], capture_output=True, text=True)
+        assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-3000:]
+
+    checked = ("-DCMAKE_BUILD_TYPE=RelWithDebInfo", "-DCMAKE_CXX_FLAGS=-Werror -fsanitize=address,undefined -fno-sanitize-recover=undefined")
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(lambda a: build(*a), (("fast", "-DCMAKE_BUILD_TYPE=Release"), ("checked", *checked))))
+    return lambda name, *a, kind="fast": subprocess.run([out / kind / name, *map(str, a)], capture_output=True, text=True)
+
+
+@pytest.fixture(scope="module")
+def files(tmp_path_factory):
+    """Path of the file of a small instrument of each kind, without the noises that chance makes."""
+    folder, made = tmp_path_factory.mktemp("files"), {}
+
+    def get(kind):
+        if kind not in made:
+            kit, presets = small(kind)
+            data = entries(kit, *presets)
+            if "noise/level" in data:
+                data["noise/level"] = 0.0
+            made[kind] = folder / f"{kind}.vsinst"
+            made[kind].write_bytes(container.pack(data))
+        return made[kind]
+    return get
+
+
+def script(kit):
+    """[(sample, message)]: every articulation and control, chords, the wheel, the tone, a panic, and notes after it."""
+    middle = kit.lowest + 12 if kit.stereo else (kit.lowest + kit.highest) // 2
+    out, t = [(0, ("control", "vibrato", 0.0))] if "vibrato" in kit.controls else [], 0
+    for name in kit.articulations or ("",):
+        out += [(t, ("articulation", name))] * bool(name)
+        for note in (kit.lowest + 1, middle, kit.highest - 1):
+            out.append((t, ("on", note, 95)))
+            t += 8 * BLOCK
+        out += [(t, ("off", note)) for note in (kit.lowest + 1, middle, kit.highest - 1)]
+        t += 6 * BLOCK
+    for name in kit.controls:
+        if not name.startswith("vibrato"):
+            out += [(t, ("control", name, 0.8)), (t, ("on", middle, 80)), (t + 8 * BLOCK, ("off", middle))]
+            t += 12 * BLOCK
+            out.append((t, ("control", name, 0.0)))
+    out += [(t, ("on", middle, 100)), (t + 6 * BLOCK, ("bend", 0.7)), (t + 12 * BLOCK, ("circuit", {"tone": 0.4})), (t + 18 * BLOCK, ("panic",)),
+            (t + 24 * BLOCK, ("on", middle + 1, 100))]
+    return out, t + 36 * BLOCK
+
+
+def in_python(path, events, end):
+    engine, block, out, events = Engine(load(path), 48000), np.zeros((BLOCK, 2)), [], list(events)
+    for at in range(0, end, BLOCK):
+        while events and events[0][0] <= at:
+            engine.tell(events.pop(0)[1])
+        engine.process(block)
+        out.append(block.copy())
+    assert not engine.faults, engine.failure
+    return np.concatenate(out)
+
+
+def in_cpp(built, path, events, end, folder, rate=48000, block=BLOCK, kind="fast"):
+    lines = [f"{at} tone {m[1]['tone']}" if m[0] == "circuit" else " ".join(map(str, (at, *m))) for at, m in events]
+    (folder / "messages.txt").write_text("\n".join([*lines, f"{end} end"]) + "\n")
+    run = built("play_instrument", path, folder / "messages.txt", folder / "sound.f64", rate, block, kind=kind)
+    assert run.returncode == 0, run.stdout + run.stderr
+    return np.fromfile(folder / "sound.f64").reshape(-1, 2)
+
+
+# The loss filter of the C++ strings keeps all its past when the finger moves; that of Python keeps what the new coefficients use. Coils hear it.
+CLOSE = {"plucked": 1e-9, "electric": 1e-7, "board": 1e-6, "piano": 1e-9, "harpsichord": 1e-9}
+
+
+@pytest.mark.parametrize("kind", CLOSE)
+def test_same_sound_as_python(kind, built, files, tmp_path):
+    path = files(kind)
+    events, end = script(load(path))
+    wanted, got = in_python(path, events, end), in_cpp(built, path, events, end, tmp_path)
+    assert got.shape == wanted.shape and np.max(np.abs(wanted)) > 1e-3
+    assert np.max(np.abs(got - wanted)) < CLOSE[kind] * np.max(np.abs(wanted))
+
+
+def test_bow_starts_as_in_python_then_sounds_the_same(built, files, tmp_path):
+    """The bow slips and sticks: a difference in the last bit grows until the waves are apart, in Python too. The note stays the same one."""
+    path, note = files("bowed"), 64
+    events, end = [(0, ("control", "vibrato", 0.0)), (0, ("on", note, 90))], 48000 // BLOCK * BLOCK
+    wanted, got = in_python(path, events, end)[:, 0], in_cpp(built, path, events, end, tmp_path)[:, 0]
+    start = 2400                                       # 50 ms
+    assert np.max(np.abs(got - wanted)[:start]) < 1e-6 * np.max(np.abs(wanted))
+    spectra = [np.abs(np.fft.rfft(x[24000:] * np.hanning(len(x) - 24000))) for x in (wanted, got)]
+    level = [np.sqrt(np.mean(x[24000:] ** 2)) for x in (wanted, got)]
+    assert level[1] == pytest.approx(level[0], rel=0.03)
+    f0 = 440 * 2 ** ((note - 69) / 12) * (len(wanted) - 24000) / 48000
+    for k in range(1, 9):                              # partials, within 1 dB
+        band = slice(int(f0 * k) - 4, int(f0 * k) + 6)
+        assert abs(20 * np.log10(np.linalg.norm(spectra[1][band]) / np.linalg.norm(spectra[0][band]))) < 1, k
+
+
+def test_blocks_and_rates_do_not_change_the_sound(built, files, tmp_path):
+    """Blocks of any size give the same samples, and another rate the same note. A finger or the wheel is left out: it glides over one block."""
+    path = files("electric")
+    events = [(0, ("on", 45, 100)), (2048, ("on", 52, 90)), (4096, ("articulation", "palm mute")), (4096, ("on", 57, 90)), (12032, ("off", 45)),
+              (16128, ("panic",)), (18176, ("on", 40, 90))]
+    end = 24064
+    x = in_cpp(built, path, events, end, tmp_path)
+    for block in (32, 100, 1024):
+        np.testing.assert_allclose(in_cpp(built, path, events, end, tmp_path, block=block)[:end], x[:end], rtol=0, atol=1e-9)
+    note = [(0, ("on", 45, 100))]
+    level = {rate: np.sqrt(np.mean(in_cpp(built, path, note, rate, tmp_path, rate=rate) ** 2)) for rate in (44100, 48000, 50000, 192000)}
+    assert max(level.values()) < 1.01 * min(level.values())
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_nothing_wrong_whatever_is_played(kind, built, files):
+    """At random: no memory taken on the thread of the sound, nothing above full scale, no restart, silence after a panic."""
+    runs = [("fast", 8, 1, 48000), ("fast", 4, 2, 44100), ("checked", 0.5, 3, 96000)]
+    path = files(kind)
+    with ThreadPoolExecutor(3) as pool:
+        for run in pool.map(lambda a: built("stress", path, *a[1:], kind=a[0]), runs):
+            assert run.returncode == 0, run.stdout + run.stderr[-3000:]
+
+
+def test_instruments_change_while_the_host_plays(built, files):
+    paths = [files(kind) for kind in ("bowed", "electric", "piano")]
+    with ThreadPoolExecutor(2) as pool:
+        for run in pool.map(lambda a: built("player", *a[:2], 2, kind=a[2]), ((paths[0], paths[1], "fast"), (paths[2], paths[1], "checked"))):
+            assert run.returncode == 0, run.stdout + run.stderr[-3000:]
+
+
+def test_cpp_says_why_a_file_cannot_be_played(built, files, tmp_path):
+    (tmp_path / "messages.txt").write_text("0 on 60 90\n256 end\n")
+    data = container.read(files("plucked"))
+    data["kind"] = "theremin"
+    (tmp_path / "other.vsinst").write_bytes(container.pack(data))
+    (tmp_path / "cut.vsinst").write_bytes(files("plucked").read_bytes()[:-1])
+    for name, why in (("other", "newer version"), ("cut", "")):
+        run = built("play_instrument", tmp_path / f"{name}.vsinst", tmp_path / "messages.txt", tmp_path / "sound.f64")
+        assert run.returncode == 1 and why in run.stderr and run.stderr.strip()

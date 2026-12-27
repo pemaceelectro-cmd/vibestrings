@@ -838,6 +838,8 @@ Scenarios: soloist, quartet, section of 16 violins, full 46-musician ensemble, p
 
 Reference design keeps definitions, algorithm equations, port conventions, event meaning and tests independent of Python. Native port should implement identical semantics using types appropriate to double precision, explicit state structures, contiguous vectors/pools preallocated during prepare, RAII/owned resources and a suitable native worker scheduler. No Python runtime dependency and no explicit SIMD requirement in initial native version. Preserve reproducible seed algorithm and event ordering; numerical comparison tolerance for compiler differences documented rather than demanding unsupported bitwise equality.
 
+As built (2026-12-27): `docs/PLUGIN.md`. It differs from the proposal below in that instruments come from files prepared by Python, with their coefficients, and in that AVX2 is used by default.
+
 Proposed layout:
 - cpp/engine: physical DSP, topology/state, calibration support and renderer.
 - cpp/adapters: JSON and VibeReverb integration, device/host bridge.

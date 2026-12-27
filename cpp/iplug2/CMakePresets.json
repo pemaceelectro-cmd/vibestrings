@@ -1,0 +1,29 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "vs2026",
+      "displayName": "Visual Studio 2026 (x64)",
+      "generator": "Visual Studio 18 2026",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/../../build/plugin",
+      "cacheVariables": {
+        "IGRAPHICS_BACKEND": "NANOVG",
+        "IPLUG_DEPLOY_PLUGINS": "OFF"
+      }
+    },
+    {
+      "name": "vs2026-deploy",
+      "displayName": "Visual Studio 2026 (x64), copy the plug-ins to the user plug-in folders",
+      "inherits": "vs2026",
+      "binaryDir": "${sourceDir}/../../build/plugin-deploy",
+      "cacheVariables": { "IPLUG_DEPLOY_PLUGINS": "ON" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "release", "configurePreset": "vs2026", "configuration": "Release" },
+    { "name": "debug", "configurePreset": "vs2026", "configuration": "Debug" },
+    { "name": "deploy", "configurePreset": "vs2026-deploy", "configuration": "Release" }
+  ]
+}

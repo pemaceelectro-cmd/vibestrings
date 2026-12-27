@@ -1,7 +1,7 @@
 # The instrument file of the plug-in
 
 `*.vsinst`: one instrument, with everything that takes time to compute already computed. The plug-in only has to read it.
-The plug-in itself is not written yet (stage 12): this file, and its reader in C++, are the first piece of it.
+The plug-in is described in `docs/PLUGIN.md`.
 
 | | |
 |---|---|
