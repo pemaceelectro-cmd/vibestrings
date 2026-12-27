@@ -147,7 +147,8 @@ def test_the_open_g_of_the_violin_speaks_at_once(built, files, tmp_path, velocit
     assert unlike(x, 55, 0.2, 0.55) == 0
 
 
-def test_a_note_played_again_on_a_ringing_string_speaks_at_once(built, files, tmp_path):
+@pytest.mark.parametrize("silence", [0.02, 0.1])
+def test_a_note_played_again_on_a_ringing_string_speaks_at_once(built, files, tmp_path, silence):
     """Low strings of the violin, eight notes in a row: a bow that starts at rest on a string that rings scratches for up to 0.3 s."""
     def one(job):
         note, velocity = job
@@ -155,7 +156,7 @@ def test_a_note_played_again_on_a_ringing_string_speaks_at_once(built, files, tm
         place.mkdir()
         events = [(0, ("control", "vibrato", 0.0))]
         for k in range(8):
-            events += [(k * 14400, ("on", note, velocity)), (k * 14400 + 13440, ("off", note))]
+            events += [(k * 14400, ("on", note, velocity)), (k * 14400 + 14400 - int(48000 * silence), ("off", note))]
         x = in_cpp(built, files("bowed"), events, 8 * 14400, place)[:, 0]
         return np.mean([unlike(x, note, 0.3 * k + 0.06, 0.16) for k in range(1, 8)])
 
