@@ -19,7 +19,7 @@ from ..instruments.simulator import PreparedStrings, StringSimulator
 from ..resonators.modal_body import ModalBody
 from . import vibrato
 from .fingering import Hand, Neck, Request, choose
-from .left_hand import highest_stops, node, touch_range
+from .left_hand import beside_open, highest_stops, node, touch_range
 
 FS_OUT, FS = 48000, 96000
 # Stick of the bow thrown on the string: part of its mass, and hard wood on a thin contact. Assumed.
@@ -267,6 +267,19 @@ class Player:
                 c.extend(zip((t + steps).tolist(), (base + sway).tolist()))
             else:
                 c.extend(((t + x), base) for x in steps.tolist())
+            if semitones == 0 and n.bowed and not n.harmonic and n.vibrato > 0 and length > 0.3:
+                # An open string: the finger vibrates beside it, see `beside_open`.
+                other, stop = beside_open(self.open, s)
+                if not touched.get(other):
+                    c, base, own = curves[other], 100.0 * stop, np.random.default_rng((seed, k))
+                    while c and c[-1][0] >= t + 0.076:
+                        c.pop()
+                    c += [(t + 0.076, c[-1][1]), (t + 0.084, base)] if c else [(0.0, base)]
+                    events.append(Damp(t + 0.08, other, 0.0))            # a hand that stopped this string leaves it
+                    steps = np.arange(0.092, length - 0.012, 0.008)
+                    sway = vibrato.curve(steps, self.vibrato_cents * n.vibrato * min(1.0, length / 0.5), rate, own,
+                                         self.vibrato_habit, self.vibrato_life, delay=0.12)
+                    c.extend(zip((t + steps).tolist(), (base + sway).tolist()))
             last, t = s if n.bowed else None, t + length
         close(0.8)                                   # the last note is left to ring
         events += [PitchCurve(s, tuple(c)) for s, c in curves.items() if c]

@@ -394,7 +394,7 @@ void VibeStrings::Layout(IGraphics* graphics) {
     knobs_.emplace_back(graphics->AttachControl(new Knob(anywhere, param, label, help, *this)), param);
   };
   knob(kDynamics, "Dynamics", "Bow force and speed together (mod wheel). At the far left the level follows the velocity; else the velocity only sets the attack.");
-  knob(kVibrato, "Vibrato", "Depth. Half way is the usual vibrato of a bowed instrument. An open string has none.");
+  knob(kVibrato, "Vibrato", "Depth. Half way is the usual vibrato of a bowed instrument. On an open string of a bowed instrument, the finger vibrates on the string beside it.");
   knob(kVibratoRate, "Vib. rate", "Half way: the usual rate of the instrument.");
   knob(kBowPlace, "Bow place", "Left: near the bridge. Half way: the usual place. Right: over the fingerboard.");
   knob(kLevel1, "Pickup 1", "Volume of the first pickup");

@@ -268,6 +268,41 @@ def test_bow_is_in_tune_and_vibrates(violin):
         assert np.ptp(clock.voice.strings.swayed) > 0
 
 
+def test_an_open_string_vibrates_through_the_string_beside_it(violin):
+    clock = rig.Clock(violin)
+    voice = clock.voice
+    voice.note_on(55, 90)                            # G: the octave is on the D string
+    clock.run(0.05)
+    assert voice.strings.stop_at[1] == 0             # a short note is left alone
+    clock.run(0.55)
+    assert list(voice.under) == [0] and voice.strings.stop_at[1] == 5 and voice.strings.sway[1] != 0 and voice.strings.sway[0] == 0
+    voice.note_on(57, 90)                            # slurred: the finger is on the G string now
+    clock.run(0.2)
+    assert voice.beside == [None] * 4 and voice.strings.sway[1] == 0
+    voice.panic()
+    voice.note_on(76, 90)                            # E: no higher string, the same pitch on the A string
+    clock.run(0.2)
+    if voice.strings.reach[2] >= 7:
+        assert voice.strings.stop_at[2] == 7
+    voice.panic()
+    clock.run(0.2)
+    voice.note_on(55, 90)                            # both strings are taken
+    voice.note_on(62, 90)
+    clock.run(0.3)
+    assert sorted(voice.under) == [0, 1] and voice.strings.stop_at[1] == 0
+
+
+def test_without_vibrato_no_finger_comes_beside_an_open_string(violin):
+    clock = rig.Clock(violin)
+    clock.voice.control("vibrato", 0.0)
+    clock.voice.note_on(55, 90)
+    clock.run(0.3)
+    assert not clock.voice.strings.stop_at.any()
+    clock.voice.control("vibrato", 0.5)              # the finger comes during the note
+    clock.run(0.05)
+    assert clock.voice.strings.stop_at[1] == 5
+
+
 def test_detached_notes_turn_the_bow_and_overlapping_ones_do_not(violin):
     clock = rig.Clock(violin)
     voice = clock.voice

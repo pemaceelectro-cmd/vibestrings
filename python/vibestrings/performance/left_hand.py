@@ -133,6 +133,17 @@ def highest_stops(events, strings, above=1200.0, by="finger"):
     return strings, out, highest
 
 
+def beside_open(tuning, string):
+    """(string, stop): where a finger vibrates while an open string is bowed. tuning: MIDI notes, low to high.
+
+    The octave on the next string rings with the second partial of the open one. The highest string has no such
+    neighbour: the finger goes to its own pitch on the string below.
+    """
+    if string + 1 < len(tuning):
+        return string + 1, 12 - (tuning[string + 1] - tuning[string])
+    return string - 1, tuning[string] - tuning[string - 1]
+
+
 def node(length, partial, nearest=0.0):
     """Place (m from the bridge) of a node of `partial` on a string stopped at `length`, on the
     bridge side of its middle, as far as possible but beyond `nearest`.

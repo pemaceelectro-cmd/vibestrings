@@ -22,7 +22,7 @@ SWITCHED = ("sustain", "sostenuto", "soft")          # pedals: on or off
 START = {"dynamics": 0.6, "vibrato rate": 0.5, "bow place": 0.5}
 HELP = {
     "dynamics": "Bow force and speed together. Until it moves, the level follows the velocity; then the velocity only sets the attack.",
-    "vibrato": "Depth. Half way is the usual vibrato of a bowed instrument. An open string has none.",
+    "vibrato": "Depth. Half way is the usual vibrato of a bowed instrument. On an open string of a bowed instrument, the finger vibrates on the string beside it.",
     "vibrato rate": "Half way: the usual rate of the instrument.",
     "bow place": "Left: near the bridge. Half way: the usual place. Right: over the fingerboard.",
     "sustain": "Piano: the dampers rise. Other instruments: notes last after their key is released.",

@@ -119,6 +119,16 @@ def test_bow_starts_as_in_python_then_sounds_the_same(built, files, tmp_path):
         assert abs(20 * np.log10(np.linalg.norm(spectra[1][band]) / np.linalg.norm(spectra[0][band]))) < 1, k
 
 
+def test_an_open_string_vibrates_through_the_string_beside_it(built, files, tmp_path):
+    """The second partial of the open G rings with the finger at the octave, on the D string. Without vibrato no finger comes."""
+    def moved(vibrato):
+        x = in_cpp(built, files("bowed"), [(0, ("control", "vibrato", vibrato)), (0, ("on", 55, 90))], 3 * 48000, tmp_path)[:3 * 48000, 0]
+        turned = x * np.exp(-2j * np.pi * 2 * 440 * 2 ** ((55 - 69) / 12) * np.arange(len(x)) / 48000)
+        return np.std(20 * np.log10(np.abs(np.convolve(turned, np.hanning(2400), "same")[24000:-4800])))
+
+    assert moved(0.5) > max(2.5, 2 * moved(0.0))
+
+
 def test_blocks_and_rates_do_not_change_the_sound(built, files, tmp_path):
     """Blocks of any size give the same samples, and another rate the same note. A finger or the wheel is left out: it glides over one block."""
     path = files("electric")

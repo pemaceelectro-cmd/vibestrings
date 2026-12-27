@@ -21,7 +21,7 @@ from vibestrings.model.definitions import load_string  # noqa: E402
 from vibestrings.performance import fingering, plucked, vibrato  # noqa: E402
 from vibestrings.performance.bowed import Note  # noqa: E402
 from vibestrings.performance.fingering import Neck, Request, choose  # noqa: E402
-from vibestrings.performance.left_hand import LeftHand, node  # noqa: E402
+from vibestrings.performance.left_hand import LeftHand, beside_open, node  # noqa: E402
 
 FS = 96000
 VIOLIN = Neck((55, 62, 69, 76), fingering.VIOLIN)
@@ -228,6 +228,25 @@ def test_nodes():
 def sound(notes, beat=0.5):
     events, end = FIDDLER.bow_phrase(notes, beat, corrections=np.zeros(len(notes)))
     return FIDDLER.play(events, end + 0.2)
+
+
+def moved(x, f):
+    """dB, standard deviation of the level of a partial after the start of the note."""
+    t = np.arange(len(x)) / 48000
+    z = np.convolve(x * np.exp(-2j * np.pi * f * t), np.hanning(2400) / 1200, "same")[24000:-14400]
+    return np.std(20 * np.log10(np.abs(z)))
+
+
+def test_open_strings_vibrate_through_a_finger_at_the_octave():
+    """The second partial of the open string rings with it, and follows it."""
+    g = 440 * 2 ** ((55 - 69) / 12)
+    still, alive = (moved(sound([Note(55, 5.0, vibrato=v)]), 2 * g) for v in (0.0, 1.0))
+    assert alive > 2.5 and alive > 2 * still
+
+
+def test_the_finger_beside_an_open_string():
+    assert [beside_open((55, 62, 69, 76), s) for s in range(4)] == [(1, 5), (2, 5), (3, 5), (2, 7)]
+    assert [beside_open((28, 33, 38, 43), s) for s in range(4)] == [(1, 7), (2, 7), (3, 7), (2, 5)]
 
 
 def test_legato_keeps_the_string_sounding_without_a_click():
