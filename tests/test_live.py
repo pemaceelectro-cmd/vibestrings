@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from vibestrings.calibration.pitch import partial_frequency, period_cents
+from vibestrings.dsp import string_kernel
 from vibestrings.exciters.pluck import Pluck
 from vibestrings.instruments.grand_piano import Piano, Press, hammer_speed
 from vibestrings.instruments.harpsichord import Harpsichord
@@ -221,6 +222,12 @@ def test_plucked_articulations(guitar):
     assert abs(period_cents(x, FS, hertz(65))[0]) < 15 and voice.hand.held[string].pitch == 65
 
 
+def test_a_harmonic_without_a_node_in_reach_is_refused(guitar):
+    clock = rig.Clock(guitar)
+    strings = clock.voice.strings
+    assert strings.can_touch(2, 0, 2) and not strings.can_touch(2, 0, 4, nearest=strings.length(2, 0))
+
+
 def test_plucked_refuses_what_no_string_can_play_and_pedal_holds(guitar):
     clock = rig.Clock(guitar)
     voice = clock.voice
@@ -291,6 +298,15 @@ def test_double_stops_are_neighbours_and_a_third_note_is_refused(violin):
     clock.run(0.3)
     voice.note_off(62)
     assert list(voice.under) == [2]
+
+
+def test_bow_that_starts_beyond_the_room_of_a_high_note():
+    """The bow comes from its usual place to that of the highest stops: until then no hair is within reach of these short loops."""
+    share = np.zeros(21)
+    first, last = string_kernel.spread_hair(share, -9.0, 1.5, 4, 6, 0, 21)
+    assert (first, last) == (6, 7) and share[6] == 1.0 and share.sum() == 1.0
+    first, last = string_kernel.spread_hair(share, 9.0, 1.5, 4, 6, first, last)
+    assert (first, last) == (16, 17) and share[16] == 1.0 and share.sum() == 1.0
 
 
 def test_dynamics_go_through_the_bow_not_through_a_gain(violin):

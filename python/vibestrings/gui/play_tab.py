@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import json
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, ttk
 
 from ..audition import note_name, note_number
 from ..live.midi import Mapping
 from ..live.server import RATES, SIZES, Remote
+from ..plugin.container import SUFFIX
 from ..presets.fields import PresetError
 from .theme import ACCENT, BACK, DARK, EDGE, TEXT
 from .widgets import Flow, Scrolled, Tip
@@ -119,6 +120,7 @@ class PlayTab(ttk.Frame):
         self.mapping = Mapping.from_dict(saved.get("mapping"))
         self.loaded, self.wanted, self.kit, self.table = None, None, None, None      # text of the preset that plays; answers of the server
         self.asked, self.timer, self.quiet, self.octave = False, None, False, 4
+        self.exporting = False
         self.typed, self.releasing = {}, {}          # keys of the computer: note; key: timer
         self.rows, self.faults = {}, 0
         self._build()
@@ -147,6 +149,9 @@ class PlayTab(ttk.Frame):
         self.input = self._combo(first, "MIDI input", ["None"], 24, self._input)
         self.channel = self._combo(first, "Channel", ["All", *map(str, range(1, 17))], 4, self._mapping)
         self.wheel = self._combo(first, "Pitch bend", ["0", "1", "2"], 3, self._mapping, "Semitones at the end of the wheel.")
+        self.export = ttk.Button(first, text="Export to plug-in…", command=self.export_file)
+        Tip(self.export, "One file for the VibeStrings plug-in, with everything already computed. An instrument that is not ready yet is prepared "
+            "first, for up to a minute or two.", self.theme)
         first.ready()
         second = Flow(self, self.theme)
         second.pack(fill="x", padx=px(6), pady=px(2))
@@ -276,11 +281,14 @@ class PlayTab(ttk.Frame):
         return json.dumps([doc, *self.app.library.parts(doc)], sort_keys=True)
 
     def _buttons(self):
+        busy = self.wanted is not None or self.exporting
+        self.export.configure(text="Exporting…" if self.exporting else "Export to plug-in…")
+        self.export.state(["disabled" if busy else "!disabled"])
         if self.wanted is not None:
             self.start.configure(text="Preparing…")
             self.start.state(["disabled"])
             return
-        self.start.state(["!disabled"])
+        self.start.state(["disabled" if busy else "!disabled"])
         try:
             same = self.loaded is not None and self.loaded == self._text()
         except PresetError:
@@ -373,6 +381,28 @@ class PlayTab(ttk.Frame):
         self.meter.configure(text="Not playing")
         self._buttons()
         self.app.say("")
+
+    def export_file(self):
+        """The instrument as it is shown, saved or not, in a file for the plug-in."""
+        editor = self.app.editors[2]
+        if self.exporting or self.wanted is not None or not editor.flush():
+            return
+        try:
+            self.app.library.build(editor.doc)
+            text, parts = self._text(), self.app.library.parts(editor.doc)
+        except PresetError as error:
+            self.app.error(f"Not exported: {error}")
+            return
+        path = filedialog.asksaveasfilename(parent=self, title="Export to plug-in", initialfile=editor.doc["id"] + SUFFIX, defaultextension=SUFFIX,
+                                            filetypes=[("VibeStrings instrument", "*" + SUFFIX)])
+        if not path:
+            return
+        if self.loaded is not None and self.loaded != text:      # preparing another one would make the sound stutter
+            self.stop()
+        self.exporting = True
+        self._buttons()
+        self.app.say("Preparing the instrument for the plug-in…")
+        self.ask("export", path, editor.doc, *parts)
 
     def silence(self):
         self._all_up()
@@ -500,7 +530,7 @@ class PlayTab(ttk.Frame):
         self.timer = None
         for answer in self.remote.answers():
             getattr(self, f"_on_{answer['what']}")(answer)
-        if self.loaded is not None or self.wanted is not None or self.app.current is self:
+        if self.loaded is not None or self.wanted is not None or self.exporting or self.app.current is self:
             if self.timer:
                 self.after_cancel(self.timer)
             self.timer = self.after(POLL, self._poll)
@@ -545,6 +575,14 @@ class PlayTab(ttk.Frame):
             self._hint()
             self.focus_set()
         self._buttons()
+
+    def _on_exported(self, a):
+        self.exporting = False
+        self._buttons()
+        if a["error"]:
+            self.app.error(f"Not exported: {a['error']}")
+        else:
+            self.app.say(f"Exported to {a['path']} ({a['size'] / 1e6:.1f} MB)")
 
     def _on_audio(self, a):
         if a["error"]:
@@ -593,7 +631,7 @@ class PlayTab(ttk.Frame):
 
     def _gone(self):
         self.loaded = self.wanted = None
-        self.asked = False
+        self.asked = self.exporting = False
         self.meter.configure(text="Not playing")
         self._buttons()
         self.app.error("The live instrument stopped unexpectedly: start it again")

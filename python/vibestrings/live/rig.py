@@ -209,6 +209,11 @@ def _code():
     return digest.hexdigest()
 
 
+def engine_version():
+    """Short name of the code that computes the kits."""
+    return _code()[:16]
+
+
 def key_of(instrument, strings, body):
     text = json.dumps([instrument, strings, body], sort_keys=True, default=str)
     return hashlib.sha256((_code() + text).encode()).hexdigest()[:24]
@@ -244,4 +249,4 @@ def load(instrument, strings, body, work=map, told=lambda text: None):
     return kit
 
 
-__all__ = ["Clock", "Kit", "key_of", "load", "prepare", "sound"]
+__all__ = ["Clock", "Kit", "engine_version", "key_of", "load", "prepare", "sound"]

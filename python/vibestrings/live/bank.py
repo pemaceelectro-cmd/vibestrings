@@ -267,7 +267,10 @@ class LiveStrings:
     def can_touch(self, i, semitones, partial, nearest=0.0):
         """There is room for the light finger of a harmonic."""
         p = self.bank.sets[self.bank.set_of(i, semitones)]
-        at = p.offset(i, node(self.length(i, semitones), partial, nearest))
+        try:
+            at = p.offset(i, node(self.length(i, semitones), partial, nearest))
+        except ValueError:                           # no node of this partial beyond `nearest`
+            return False
         return -p.nut_gap[i] <= at <= p.dist[i] - 2
 
     # --- left hand

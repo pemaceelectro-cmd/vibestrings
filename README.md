@@ -9,7 +9,8 @@ its three pedals, and quills play a French harpsichord with three choirs of stri
 of their pickups. An electromagnetic sustainer can drive their strings. Fingering is chosen automatically, and articulations (harmonics,
 spiccato, tremolo, hammer-ons, bends...) can be played. A window edits strings, bodies and
 instruments, saved as presets, and plays them on demand, or live from a MIDI keyboard (stage 8).
-Live playing has not been tried yet with a real MIDI keyboard.
+Live playing has not been tried yet with a real MIDI keyboard. An instrument can be exported, with all that was computed for it, to one file for
+the C++ plug-in to come (`docs/PLUGIN_FILE.md`).
 
     python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
     pip install -e "python[dev,gui]"
@@ -38,6 +39,8 @@ Live playing has not been tried yet with a real MIDI keyboard.
     python python/tools/harpsichord_midi.py piece.mid piece.wav  # MIDI file, harpsichord
     python python/tools/render_harpsichord.py tour harpsichord.wav --room  # its registrations (or: prelude)
 
+    python python/tools/export_plugin.py violin -o exported   # one file for the plug-in (or: --all)
+
 To play live, choose an instrument in the "Play" tab, press Start, and play with a MIDI keyboard, the mouse or the keys of the computer. The first start of an
 instrument prepares it, for up to a minute and a half; the result is kept in `VibeStrings/cache`. Windows needs nothing more for MIDI; on Linux and
 macOS, install python-rtmidi: `pip install -e "python[dev,gui,midi]"`.
@@ -54,6 +57,7 @@ Tested only on Linux, Python 3.12 and 3.13, NumPy/Numba 0.68, SciPy 1.18.
 - `docs/VibeStrings_Cahier_des_charges_v0.0.1.md`: functional specification (French).
 - `docs/ARCHITECTURE.md`: proposed software and DSP architecture.
 - `docs/PRESETS.md`: the preset files and the editors.
+- `docs/PLUGIN_FILE.md`: the instrument file of the plug-in, and its C++ reader in `cpp/`.
 - `docs/PATENTS.md`: patent screening and review gates.
 - `samples/`: listening samples rendered by the current code.
 - `presets/strings/`: string definitions. `provenance` says which values are

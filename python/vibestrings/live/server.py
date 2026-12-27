@@ -103,6 +103,7 @@ class Server:
             self.problem = 'no audio output: install it with  pip install -e "python[gui]"'
         self.sd = sd
         self.kit = self.translator = None
+        self.made_from = None                # presets of the kit
         self.mapping, self.room = Mapping(), Room(7.0, 9.0, 3.5)
         self.settings = dict(device=None, rate=48000, block=256)
         self.volume, self.wet = 1.0, 0.0
@@ -191,6 +192,7 @@ class Server:
         told = lambda text: self.send({"what": "progress", "text": text})
         try:
             self.kit = rig.load(instrument, strings, body, self._work, told)
+            self.made_from = instrument, strings, body
             told("last checks")
             warm(self.kit, self.settings["rate"], self.room)
         except Exception as error:           # noqa: BLE001  shown to the person
@@ -206,6 +208,19 @@ class Server:
                    "articulations": kit.articulations, "controls": kit.controls, "electric": kit.electronics() is not None,
                    "tone": kit.electronics().circuit.tone if kit.electronics() else 1.0})
         return self._start()
+
+    def do_export(self, path, instrument, strings, body):
+        """Write an instrument for the plug-in. The one that plays is ready; another one is prepared first."""
+        from ..plugin.export import export
+        ready = self.kit if self.kit and self.made_from == (instrument, strings, body) else None
+        try:
+            size = export(path, instrument, strings, body, self._work, lambda text: self.send({"what": "progress", "text": text}), ready)
+        except Exception as error:           # noqa: BLE001  shown to the person
+            traceback.print_exc()
+            return {"what": "exported", "path": str(path), "error": str(error) or type(error).__name__}
+        finally:
+            self._rest()
+        return {"what": "exported", "path": str(path), "error": "", "size": size}
 
     def _work(self, job, jobs):
         """`map` on several processes, made when they are needed: most instruments are found on the disk."""
