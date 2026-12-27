@@ -9,6 +9,7 @@ tk = pytest.importorskip("tkinter")
 
 from vibestrings import audition  # noqa: E402
 from vibestrings.gui import editor as editor_module  # noqa: E402
+from vibestrings.gui import play_tab as play_tab_module  # noqa: E402
 from vibestrings.gui import widgets  # noqa: E402
 from vibestrings.gui.app import App  # noqa: E402
 from vibestrings.gui.history import History  # noqa: E402
@@ -575,6 +576,30 @@ def test_live_settings_are_kept(app, live, tmp_path):
     again = App(tk.Tk(), app.library, FakeWorker(), FakeOutput(), remote=FakeRemote())
     assert again.live.block.get() == "128" and again.live.mapping.channel == 3
     again.close()
+
+
+def test_export_to_the_plugin(app, live, monkeypatch, tmp_path):
+    asked, path = [], str(tmp_path / "mine.vsinst")
+    monkeypatch.setattr(play_tab_module.filedialog, "asksaveasfilename", lambda **kw: asked.append(kw) or path)
+    remote, doc = live.remote, app.editors[2].doc
+    live.export.invoke()
+    assert asked[0]["initialfile"] == doc["id"] + ".vsinst"
+    assert remote.last("export") == ("export", path, doc, *app.library.parts(doc)) and live.loaded is not None      # it goes on playing
+    assert live.export.instate(["disabled"]) and live.start.instate(["disabled"])
+    remote.pending.append({"what": "exported", "path": path, "error": "", "size": 560000})
+    settle(app)
+    assert live.export.instate(["!disabled"]) and live.start.instate(["!disabled"]) and "0.6 MB" in app.status.cget("text")
+    app.editors[2].edit("name", lambda doc: doc.update(name="Changed"))
+    settle(app)
+    live.export.invoke()                             # not the one that plays: it is prepared in silence
+    assert remote.asked[-2:-1] == [("unload",)] and remote.last("export")[2]["name"] == "Changed" and live.loaded is None
+    remote.pending.append({"what": "exported", "path": path, "error": "no room on the disk"})
+    settle(app)
+    assert "no room on the disk" in app.status.cget("text") and not live.exporting
+    monkeypatch.setattr(play_tab_module.filedialog, "asksaveasfilename", lambda **kw: "")
+    count = len(remote.asked)
+    live.export.invoke()
+    assert not any(r[0] == "export" for r in remote.asked[count:]) and not live.exporting
 
 
 def test_play_tab_says_what_went_wrong(app, live):

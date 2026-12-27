@@ -303,6 +303,10 @@ def spread_hair(share, place, half, nut_gap, bridge_gap, first, last):
         if -nut_gap <= x <= bridge_gap:
             share[g] = max(0.0, min(x + 0.5, place + half) - max(x - 0.5, place - half))
             total += share[g]
+    if total == 0.0:                         # all the hair is beyond an end: the nearest group takes it
+        first = centre + (-nut_gap if place < 0 else bridge_gap)
+        share[first] = 1.0
+        return first, first + 1
     for g in range(first, last):
         share[g] /= total
     return first, last

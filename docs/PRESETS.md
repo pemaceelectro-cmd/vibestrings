@@ -69,6 +69,8 @@ The "Play" tab plays the instrument live, one MIDI input at a time:
 - "Start" plays the instrument as it is on the screen, saved or not. After a change, the button becomes "Play the changes".
 - "Learn" waits for the next controller moved, or key pressed, and gives it to that control or articulation. A number or a note can
   also be typed; an empty box removes it. The settings are kept for each family of instruments.
+- "Export to plug-in…" writes the instrument as it is on the screen, with everything already computed, to one file for the plug-in
+  (PLUGIN_FILE.md). It is ready at once when that instrument is playing; otherwise it is prepared first.
 - Silent keys, in green, choose the articulation and make no sound. By default they start from a C below the lowest note.
 - Escape, or "All notes off", stops every note.
 - The bottom line gives the delay announced by the audio device plus that of the engine, the load, the strings that sound, the dropouts, and the
