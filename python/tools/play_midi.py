@@ -28,7 +28,7 @@ from vibestrings.calibration.pitch import cents, partial_frequency, period_cents
 from vibestrings.exciters.bow import BowStroke
 from vibestrings.exciters.finger import PitchCurve
 from vibestrings.exciters.pluck import Damp
-from vibestrings.performance import fingering
+from vibestrings.performance import fingering, vibrato
 from vibestrings.performance.fingering import Hand, Neck
 
 
@@ -181,10 +181,13 @@ def gestures(style, notes, fixes, seed=0):
                         curve += [(t - 0.004, level), (t + 0.004, base + 100.0 * up)]
                         level = base + 100.0 * up
             elif length > 0.45 and n.pitch > player.open[s]:
-                steps = np.arange(0.012, length - 0.012, 0.008)
-                grow = np.clip((steps - 0.12) / 0.3, 0, 1) * player.vibrato_cents
-                wave = np.sin(2 * np.pi * rng.normal(player.vibrato_rate, 0.15) * steps)
-                curve += zip((n.start + steps).tolist(), (base - grow * (0.35 + wave)).tolist())
+                steps = np.arange(0.012, length - 0.012, vibrato.STEP)
+                own = np.random.default_rng((seed, n.on, n.pitch))
+                life = player.vibrato_life
+                swing, drift = vibrato.wave(steps, own.normal(player.vibrato_rate, 0.2), own, life)
+                depth = player.vibrato_cents * np.exp(life * 0.15 * own.standard_normal())
+                share = vibrato.grow(steps, own, 0.12, 0.3, life)
+                curve += zip((n.start + steps).tolist(), (base + share * (drift - depth * (0.35 + swing))).tolist())
         if curve:
             events.append(PitchCurve(s, tuple((max(0.0, t), c) for t, c in curve)))
     return events
