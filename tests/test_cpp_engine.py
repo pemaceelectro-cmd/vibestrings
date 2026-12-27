@@ -38,15 +38,15 @@ def files(tmp_path_factory):
     """Path of the file of a small instrument of each kind, without the noises that chance makes."""
     folder, made = tmp_path_factory.mktemp("files"), {}
 
-    def get(kind):
-        if kind not in made:
-            kit, presets = small(kind)
+    def get(kind, name=None):
+        if (kind, name) not in made:
+            kit, presets = small(kind, name)
             data = entries(kit, *presets)
             if "noise/level" in data:
                 data["noise/level"] = 0.0
-            made[kind] = folder / f"{kind}.vsinst"
-            made[kind].write_bytes(container.pack(data))
-        return made[kind]
+            made[kind, name] = folder / f"{name or kind}.vsinst"
+            made[kind, name].write_bytes(container.pack(data))
+        return made[kind, name]
     return get
 
 
@@ -163,6 +163,22 @@ def test_a_note_played_again_on_a_ringing_string_speaks_at_once(built, files, tm
     files("bowed")
     with ThreadPoolExecutor() as pool:
         assert np.mean(list(pool.map(one, [(n, v) for n in (55, 57, 62, 64) for v in (60, 90, 120)]))) < most
+
+
+@pytest.mark.parametrize("name, note, most", [("viola", 48, 0.08), ("cello", 36, 0.08), ("contrabass", 28, 0.08)])
+def test_the_lowest_string_speaks_soon(built, files, tmp_path, name, note, most):
+    """Lowest string of the other bowed instruments, three notes after 0.13 s: with the first settings it scratched for much longer."""
+    path = files("bowed", name)
+
+    def one(job):
+        step, velocity = job
+        place = tmp_path / f"{step}-{velocity}"
+        place.mkdir()
+        x = in_cpp(built, path, [(0, ("control", "vibrato", 0.0)), (0, ("on", note + step, velocity))], 38400, place)[:, 0]
+        return unlike(x, note + step, 0.13, 0.3)
+
+    with ThreadPoolExecutor() as pool:
+        assert np.mean(list(pool.map(one, [(k, v) for k in (0, 2, 4) for v in (60, 90, 120)]))) < most
 
 
 def test_blocks_and_rates_do_not_change_the_sound(built, files, tmp_path):

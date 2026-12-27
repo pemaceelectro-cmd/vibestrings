@@ -174,13 +174,22 @@ the last stroke when the silence is under 0.2 s, since the string still moves wi
 period there, and the note jumps to the octave. These values were set on the model, by the periodicity of the sound and the slips under the hair, not measured on players.
 Irregular share of the time between 60 and 220 ms, eight detached notes on the G and D strings, 20 / 35 / 50 / 75 / 100 ms of silence: 20 / 10 / 11 / 14 / 17 % with
 one attack for all strings, 12 / 8 / 8 / 7 / 8 % with slower low strings, 0.4 / 5 / 4 / 3 / 6 % with both. The rest is mostly in loud notes. The A and E strings were clean before and stay so.
-The viola and the cello use it too; the double bass keeps its own `landing`.
+The viola, the cello and the double bass use it too, unless `landing` is given.
 
-**Shortest attack, live and MIDI files.** A louder note has a faster bow, and the attack was also made shorter, so the string was started much faster: at velocity 127 one attack in four on G and D took
-more than 0.1 s to settle. `least_attack_s`, per string, is a time under which the bow never reaches its speed: 120 ms on the G string of the violin and 85 ms on the D string,
-within the 50 to 90 ms of attack noise that listeners accept (Guettler) for the time to settle. The force on the G string goes from 0.75 to 0.56 N. Attacks over 0.1 s, eight detached notes, 20 to 200 ms of
-silence, velocities 60 to 127: 11 % before, 2 % after, none on first notes; most of the rest is the open G. Held notes keep their level and balance within 1 to 3 dB; notes of 0.1 s are 1 to 1.5 dB softer.
-A and E are unchanged. The velocity therefore no longer sharpens the attack on G and D, only its force. The lowest strings of the viola and the cello still have slow attacks and no such limit yet.
+**Shortest attack, live and MIDI files.** A louder note has a faster bow, and the attack was also made shorter, so the string was started much faster, and scratched. `least_attack_s`,
+per string, is a time under which the bow never reaches its speed. A thick string also needs less force than was given at first: too much makes the first periods irregular. Both were set on the model by
+counting the attacks that take more than 0.1 s (or seven periods) to become periodic, then checked on other notes and velocities, eight detached notes, 20 to 150 ms of silence:
+
+| Lowest string | Shortest attack | Force, before and after | Slow attacks, before and after |
+|---|---|---|---|
+| Violin | 160 ms (D string 85) | 0.75, 0.38 N | 8 %, 0 % |
+| Viola | 180 ms (then 110, 80) | 1.30, 0.65 N | 23 %, 3 % |
+| Cello | 160 ms (then 130, 100, 80) | 1.00, 0.55 N | 35 %, 2 % |
+| Double bass | 250 ms (then 190, 140, 100) | 3.0, 1.5 N | 36 %, 0 % |
+
+On the other strings of the double bass, 48 to 54 % become 2 to 8 %; its bow no longer lands moving on a silent string. The bow often slips twice per period on the lowest string of the cello and the double bass,
+before as after. Held notes keep their level; notes of 0.12 s on the lowest string are up to 4 dB softer (cello). The velocity no longer sharpens the attack on these strings, only its force.
+The times are gestures of this model, not measured on players.
 
 ## Hammer
 

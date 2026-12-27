@@ -34,13 +34,13 @@ from vibestrings.performance.fingering import Neck
 from vibestrings.performance.left_hand import beside_open
 
 
-# Heavier than in the quartet on low violin strings: a light bow makes short notes speak at
-# the octave. Likewise for the cello.
+# Forces and shortest attacks of the bow per string, low ones first: a thick string started fast, or pressed hard, scratches for
+# 0.1 to 0.4 s before its waves settle. A bow that is too light makes loud or short notes speak at the octave.
 STYLES = {
-    "violin": Style(replace(VIOLIN, force=(0.56, 0.60, 0.41, 0.23), least_attack=(0.12, 0.085, 0.0, 0.0)), fingering.VIOLIN, 0.20, 3.3),
-    "viola": Style(VIOLA, fingering.VIOLIN, 0.20, 3.0),
-    "cello": Style(replace(CELLO, force=(1.00, 0.95, 0.90, 0.85)), fingering.CELLO, 0.22, 3.0),
-    "bass": Style(CONTRABASS, fingering.BASS, 0.25, 2.5),
+    "violin": Style(replace(VIOLIN, force=(0.38, 0.60, 0.41, 0.23), least_attack=(0.16, 0.085, 0.0, 0.0)), fingering.VIOLIN, 0.20, 3.3),
+    "viola": Style(replace(VIOLA, force=(0.65, 0.54, 0.43, 0.54), least_attack=(0.18, 0.11, 0.08, 0.0)), fingering.VIOLIN, 0.20, 3.0),
+    "cello": Style(replace(CELLO, force=(0.55, 0.68, 0.72, 0.75), least_attack=(0.16, 0.13, 0.10, 0.08)), fingering.CELLO, 0.22, 3.0),
+    "bass": Style(replace(CONTRABASS, force=(1.50, 1.80, 1.60, 1.14), least_attack=(0.25, 0.19, 0.14, 0.10), landing=None), fingering.BASS, 0.25, 2.5),
 }
 RING = 1.5                # s, kept after each part
 TAKES = 4
