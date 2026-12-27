@@ -106,52 +106,60 @@ int BoardKernel::clearances(double length) {
 /// One step of all the inner points of one axis, without the point forces: `old` becomes the new position.
 void BoardKernel::advance(int axis, const double* share, double c1, double c2, double air, double inner) {
   const int n = grid().cells;
-  const double *w = u[axis].data(), scale = 1.0 / (1.0 + air);
+  const double* w = u[axis].data();
   double *y = old[axis].data(), *lap = lap_.data(), *last = lapOld[axis].data(), *followed = followed_.data();
-  // Part of the strain that the material has already followed: each relaxation keeps its own, and only their sum pulls the points.
+  // Part of the strain that the material has already followed: each relaxation keeps its own, and only their sum pulls the points. What is
+  // kept is the sum of the strains without the factor (1 - keep) / 2, which saves a third of the work.
   double gain[kRelaxations], total = 0.0, *row[kRelaxations];
-  Pack a[kRelaxations], b[kRelaxations], g[kRelaxations];
+  Pack a[kRelaxations], g[kRelaxations];
   for (int r = 0; r < kRelaxations; ++r) {
-    gain[r] = c1 * share[r];
-    total += gain[r];
+    total += c1 * share[r];
+    gain[r] = c1 * share[r] * 0.5 * (1.0 - string_->keep[r]);
     row[r] = lag[axis][r].data();
     a[r] = Pack::all(string_->keep[r]);
-    b[r] = Pack::all(0.5 * (1.0 - string_->keep[r]));
     g[r] = Pack::all(gain[r]);
   }
   int i = 0;
   for (; i + 4 <= n; i += 4) {
-    const Pack slope = Pack::load(w + i + 1) - Pack::load(w + i), strain = slope + Pack::load(y + i + 1) - Pack::load(y + i);
+    const Pack strain = Pack::load(w + i + 1) - Pack::load(w + i) + Pack::load(y + i + 1) - Pack::load(y + i);
     // Written out, because not every compiler unrolls it.
-    const auto follow = [&](int r, Pack sum) {
-      const Pack x = Pack::fma(a[r], Pack::load(row[r] + i), b[r] * strain);
-      x.store(row[r] + i);
-      return Pack::fma(g[r], x, sum);
-    };
-    static_assert(kRelaxations == 6, "one line for each");
-    (follow(4, follow(2, follow(0, Pack::all(0.0)))) + follow(5, follow(3, follow(1, Pack::all(0.0))))).store(followed + i);
+    const Pack x0 = Pack::fma(a[0], Pack::load(row[0] + i), strain), x1 = Pack::fma(a[1], Pack::load(row[1] + i), strain);
+    const Pack x2 = Pack::fma(a[2], Pack::load(row[2] + i), strain), x3 = Pack::fma(a[3], Pack::load(row[3] + i), strain);
+    const Pack x4 = Pack::fma(a[4], Pack::load(row[4] + i), strain), x5 = Pack::fma(a[5], Pack::load(row[5] + i), strain);
+    static_assert(kRelaxations == 6, "one for each");
+    x0.store(row[0] + i);
+    x1.store(row[1] + i);
+    x2.store(row[2] + i);
+    x3.store(row[3] + i);
+    x4.store(row[4] + i);
+    x5.store(row[5] + i);
+    const Pack even = Pack::fma(g[4], x4, Pack::fma(g[2], x2, g[0] * x0)), odd = Pack::fma(g[5], x5, Pack::fma(g[3], x3, g[1] * x1));
+    (even + odd).store(followed + i);
   }
   for (; i < n; ++i) {
     const double strain = w[i + 1] - w[i] + y[i + 1] - y[i];
     followed[i] = 0.0;
-    for (int r = 0; r < kRelaxations; ++r) followed[i] += gain[r] * (row[r][i] = string_->keep[r] * row[r][i] + 0.5 * (1.0 - string_->keep[r]) * strain);
+    for (int r = 0; r < kRelaxations; ++r) followed[i] += gain[r] * (row[r][i] = string_->keep[r] * row[r][i] + strain);
   }
   lap[0] = lap[n] = 0.0;
   const Pack two = Pack::all(2.0);
-  for (i = 1; i + 4 <= n; i += 4) (Pack::load(w + i + 1) - two * Pack::load(w + i) + Pack::load(w + i - 1)).store(lap + i);
+  for (i = 1; i + 4 <= n; i += 4) Pack::less(two, Pack::load(w + i), Pack::load(w + i + 1) + Pack::load(w + i - 1)).store(lap + i);
   for (; i < n; ++i) lap[i] = w[i + 1] - 2.0 * w[i] + w[i - 1];
-  const Pack keep = Pack::all(1.0 - air), pull = Pack::all(c1 + total), bend = Pack::all(c2), loss = Pack::all(inner), whole = Pack::all(scale);
+  // y = (2 w - (1 - air) y + (c1 + total) lap - c2 (difference of lap) + inner (lap - last) - difference of what is followed) / (1 + air)
+  const double scale = 1.0 / (1.0 + air), twice = 2.0 * scale, before = (1.0 - air) * scale, own = (c1 + total + 2.0 * c2 + inner) * scale;
+  const double beside = c2 * scale, past = inner * scale;
+  const Pack kTwice = Pack::all(twice), kBefore = Pack::all(before), kOwn = Pack::all(own), kBeside = Pack::all(beside), kPast = Pack::all(past);
+  const Pack kScale = Pack::all(scale);
   for (i = 1; i + 4 <= n; i += 4) {
     const Pack l = Pack::load(lap + i);
-    Pack x = two * Pack::load(w + i) - keep * Pack::load(y + i);
-    x = Pack::fma(pull, l, x) - bend * (Pack::load(lap + i + 1) - two * l + Pack::load(lap + i - 1));
-    x = Pack::fma(loss, l - Pack::load(last + i), x) - Pack::load(followed + i) + Pack::load(followed + i - 1);
-    (x * whole).store(y + i);
+    const Pack x = Pack::less(kBefore, Pack::load(y + i), Pack::fma(kOwn, l, kTwice * Pack::load(w + i)));
+    const Pack z = Pack::fma(kPast, Pack::load(last + i), Pack::fma(kScale, Pack::load(followed + i) - Pack::load(followed + i - 1),
+                                                                   kBeside * (Pack::load(lap + i + 1) + Pack::load(lap + i - 1))));
+    (x - z).store(y + i);
     l.store(last + i);
   }
   for (; i < n; ++i) {
-    y[i] = scale * (2.0 * w[i] - (1.0 - air) * y[i] + (c1 + total) * lap[i] - c2 * (lap[i + 1] - 2.0 * lap[i] + lap[i - 1]) +
-                    inner * (lap[i] - last[i]) - followed[i] + followed[i - 1]);
+    y[i] = twice * w[i] - before * y[i] + own * lap[i] - beside * (lap[i + 1] + lap[i - 1]) - past * last[i] - scale * (followed[i] - followed[i - 1]);
     last[i] = lap[i];
   }
 }
@@ -161,13 +169,24 @@ void BoardKernel::run(int steps, const double* length, const bool* stopped, cons
   const Grid& g = grid();
   const int n = g.cells;
   const double dt = 1.0 / fs_, lands = 1.0 - std::exp(-dt / kLanding), *b = s.board, inverseMass = dt / std::max(gesture.force, 1e-9);
-  double seen = -1.0, h = 1.0;
+  double seen = -1.0, h = 1.0, c2 = 0.0, inner = 0.0, unit = 0.0, point = 0.0, stretched = 0.0, most = 0.0;
+  const double* share = nullptr;
   int above = 0;
   for (int i = 0; i < steps; ++i) {
-    if (length[i] != seen) {
+    if (const double* own = g.share + (stopped[i] ? kRelaxations : 0); length[i] != seen || own != share) {
       seen = length[i];
+      share = own;
       h = seen / n;
       above = s.hardness > 0.0 || s.fretCount ? clearances(seen) : 0;
+      unit = dt * dt / (s.density * h * h);
+      c2 = g.stiffness * unit / (h * h);
+      inner = 2.0 * g.inner * dt / (h * h);
+      point = dt / (s.density * h);                    // speed given by 1 N on one point in one step
+      stretched = s.axial / (2.0 * h * seen);
+      // A string struck again and again can be stretched more than the grid can follow: it is then held at the edge of its stability.
+      double held = 1.0;
+      for (int r = 0; r < kRelaxations; ++r) held += share[r];
+      most = 0.99 * (1.0 - 4.0 * c2 - 2.0 * inner) / (held * unit);
     }
     // Stretch of the whole string, felt at once along it.
     double stretch = 0.0;
@@ -182,19 +201,12 @@ void BoardKernel::run(int steps, const double* length, const bool* stopped, cons
       stretch += sum.sum();
       for (; k < n; ++k) stretch += (w[k + 1] - w[k]) * (w[k + 1] - w[k]);
     }
-    const double c2 = g.stiffness * dt * dt / (s.density * h * h * h * h), inner = 2.0 * g.inner * dt / (h * h), unit = dt * dt / (s.density * h * h);
-    // A string struck again and again can be stretched more than the grid can follow: it is then held at the edge of its stability.
-    const double* share = g.share + (stopped[i] ? kRelaxations : 0);
-    double held = 1.0;
-    for (int r = 0; r < kRelaxations; ++r) held += share[r];
-    const double most = 0.99 * (1.0 - 4.0 * c2 - 2.0 * inner) / (held * unit);
-    double tension = g.tension + s.axial * stretch / (2.0 * h * seen);
+    double tension = g.tension + stretched * stretch;
     if (tension > most) {
       tension = most;
       ++diagnostics.limited;
     }
     const double c1 = tension * unit;
-    const double point = dt / (s.density * h);         // speed given by 1 N on one point in one step
     hand += lands * (handTarget - hand);
     touch += lands * (touchTarget - touch);
     const Between at((seen - place) / h, n), touched((seen - touchPlace) / h, n);

@@ -27,6 +27,8 @@ struct Pack {
   friend Pack operator*(Pack a, Pack b) { return {_mm256_mul_pd(a.x, b.x)}; }
   /// a * b + c
   static Pack fma(Pack a, Pack b, Pack c) { return {_mm256_fmadd_pd(a.x, b.x, c.x)}; }
+  /// c - a * b
+  static Pack less(Pack a, Pack b, Pack c) { return {_mm256_fnmadd_pd(a.x, b.x, c.x)}; }
   bool positive() const { return _mm256_movemask_pd(_mm256_cmp_pd(x, _mm256_setzero_pd(), _CMP_LE_OQ)) == 0; }      // all of them
   double sum() const {
     const __m128d half = _mm_add_pd(_mm256_castpd256_pd128(x), _mm256_extractf128_pd(x, 1));
@@ -41,6 +43,7 @@ struct Pack {
   friend Pack operator-(Pack a, Pack b) { for (int i = 0; i < 4; ++i) a.x[i] -= b.x[i]; return a; }
   friend Pack operator*(Pack a, Pack b) { for (int i = 0; i < 4; ++i) a.x[i] *= b.x[i]; return a; }
   static Pack fma(Pack a, Pack b, Pack c) { return a * b + c; }
+  static Pack less(Pack a, Pack b, Pack c) { return c - a * b; }
   bool positive() const { return x[0] > 0.0 && x[1] > 0.0 && x[2] > 0.0 && x[3] > 0.0; }
   double sum() const { return (x[0] + x[2]) + (x[1] + x[3]); }
 #endif

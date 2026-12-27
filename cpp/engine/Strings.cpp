@@ -564,8 +564,8 @@ void BoardStrings::pull(int s, double force, double angle, const PluckProfile& p
       old[i] = 0.3 * old[i] + shape;
     }
     for (int i = 1; i < n; ++i) lap[i] = old[i + 1] - 2.0 * old[i] + old[i - 1];
-    for (Buffer& row : k.lag[a])                       // the material has followed
-      for (int i = 0; i < n; ++i) row[static_cast<std::size_t>(i)] = old[i + 1] - old[i];
+    for (int r = 0; r < kRelaxations; ++r)             // the material has followed
+      for (int i = 0; i < n; ++i) k.lag[a][r][static_cast<std::size_t>(i)] = 2.0 / (1.0 - k.string().keep[r]) * (old[i + 1] - old[i]);
     k.gesture.normal[a] = way;
   }
   k.gesture.speed = profile.speed * force / kPluckReference;

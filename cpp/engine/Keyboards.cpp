@@ -241,7 +241,8 @@ void KeyboardStrings::refresh() {
     double* row = weighted_[j];
     const double* port = m.ports[j];
     for (int k = 0; k < modes; ++k) row[k] = port[k] * cf_[static_cast<std::size_t>(k)];
-    for (int i = 0; i <= j; ++i) m.mobility[j][i] = m.mobility[i][j] = dot(row, m.ports[i], modes);
+    project(m.ports, j + 1, row, modes, m.mobility[j]);
+    for (int i = 0; i < j; ++i) m.mobility[i][j] = m.mobility[j][i];
   }
   invert(m.places);
 }
@@ -260,8 +261,7 @@ void KeyboardStrings::invert(int n) {
   for (int c = 0; c < n; ++c) {
     const double own = 1.0 / l[c][c];
     for (int r = c + 1; r < n; ++r) {
-      double x = l[r][c] * own;
-      for (int k = c + 1; k < r; ++k) x += l[r][k] * l[c][k];
+      const double x = l[r][c] * own + dot(l[r] + c + 1, l[c] + c + 1, r - c - 1);
       l[c][r] = -x / l[r][r];
     }
   }

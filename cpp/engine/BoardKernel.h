@@ -58,6 +58,7 @@ public:
   const Grid& grid() const { return string_->grids[static_cast<std::size_t>(set_)]; }
 
   // State, written by the gestures between two blocks
+  // lag: strains followed by each relaxation, over (1 - keep) / 2
   Buffer u[2], old[2], lapOld[2], lag[2][kRelaxations];
   Stage stage = Stage::Idle;
   double pressed = 0.0, pressedSpeed = 0.0, fade = 0.0;

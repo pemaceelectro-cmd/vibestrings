@@ -63,12 +63,49 @@ struct Struck {
   double extension, speed, back, mobility, force;      // back: speed of the string without force
 };
 
+/// All the forces of a hammer at once, by Newton from the ones of the sample before. Four times faster than one string within the other, but
+/// nothing holds it: false if it has not arrived after a few steps. There is only one solution, so that it does not matter who finds it.
+inline bool solveTogether(double hi, double a, double pushed, Struck* on, int n, double halfT, const ContactLaw& law, Solved& out) {
+  for (int i = 0; i < n; ++i) on[i].force = pushed / n;
+  for (int step = 1; step <= 12; ++step) {
+    double total = 0.0;
+    for (int i = 0; i < n; ++i) total += on[i].force;
+    const double vp = hi - a * total;
+    double left[3], give[3], sum = 0.0, slope = 1.0;
+    bool good = true;
+    for (int i = 0; i < n; ++i) {
+      const Struck& s = on[i];
+      const double u = vp - s.back - s.mobility * s.force, d = s.extension + halfT * (s.speed + u), rate = 1.0 + law.damping * u;
+      double force = 0.0, g = 0.0;
+      if (d > 0.0 && rate > 0.0) {
+        const double k = law.stiffness * std::pow(d, law.exponent - 1.0);
+        force = k * d * rate;
+        g = k * (law.exponent * halfT * rate + d * law.damping);
+      }
+      left[i] = force - s.force;
+      give[i] = g / (1.0 + s.mobility * g);
+      good = good && std::abs(left[i]) <= 1e-11 * (1.0 + s.force);
+      left[i] /= 1.0 + s.mobility * g;
+      sum += left[i];
+      slope += a * give[i];
+    }
+    if (good) {
+      out = {vp, step};
+      return true;
+    }
+    sum /= slope;
+    for (int i = 0; i < n; ++i) on[i].force = std::max(0.0, on[i].force + left[i] - a * give[i] * sum);
+  }
+  return false;
+}
+
 /// Speed of a hammer at the end of the sample; the forces are left in `on`.
 ///
 /// Trapezoidal rule: vp = speed - halfT / mass (pushed + sum of the forces), with `pushed` the sum of the sample before. The forces grow
 /// with vp, so there is one solution, between the two values taken as bracket.
 inline Solved solveHammer(double speed, double pushed, Struck* on, int n, double halfT, double inverseMass, const ContactLaw& law) {
   const double a = halfT * inverseMass, hi = speed - a * pushed;
+  if (Solved quick{}; n <= 3 && solveTogether(hi, a, pushed, on, n, halfT, law, quick)) return quick;
   double lo = hi, vp = hi, top = hi;
   int worst = 0;
   for (int step = 1; step <= kSolverSteps; ++step) {
