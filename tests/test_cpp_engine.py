@@ -181,6 +181,19 @@ def test_the_lowest_string_speaks_soon(built, files, tmp_path, name, note, most)
         assert np.mean(list(pool.map(one, [(k, v) for k in (0, 2, 4) for v in (60, 90, 120)]))) < most
 
 
+def test_a_held_note_of_the_double_bass_stays_at_its_octave(built, files, tmp_path):
+    """Low G sharp: with a light bow at 14 cm from the bridge, the string slips twice per period and its odd partials fall to -25 dB."""
+    def odd(velocity):
+        place = tmp_path / str(velocity)
+        place.mkdir()
+        x = in_cpp(built, files("bowed", "contrabass"), [(0, ("control", "vibrato", 0.0)), (0, ("on", 32, velocity))], 86400, place)[28800:86400, 0]
+        f0, spectrum = 440 * 2 ** ((32 - 69) / 12) * len(x) / 48000, np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2
+        power = [spectrum[round(k * f0) - 4:round(k * f0) + 5].max() for k in range(1, 13)]
+        return 10 * np.log10(sum(power[0::2]) / sum(power[1::2]))
+
+    assert min(odd(75), odd(105)) > -18
+
+
 def test_blocks_and_rates_do_not_change_the_sound(built, files, tmp_path):
     """Blocks of any size give the same samples, and another rate the same note. A finger or the wheel is left out: it glides over one block."""
     path = files("electric")

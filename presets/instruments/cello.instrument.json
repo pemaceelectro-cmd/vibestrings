@@ -17,9 +17,9 @@
         "detune_cents": 0.0,
         "pluck_force_n": 2.2,
         "pluck_with": "finger",
-        "bow_force_n": 0.55,
+        "bow_force_n": 0.6,
         "bow_to_bridge_m": 0.115,
-        "least_attack_s": 0.16
+        "least_attack_s": 0.2
       },
       {
         "string": "cello_g2",
