@@ -47,5 +47,8 @@ iplug_add_plugin(VibeStrings
 foreach(format app vst3 clap)
   if(TARGET VibeStrings-${format})
     set_target_properties(VibeStrings-${format} PROPERTIES ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib/${format}")
+    # The controls open their right-click menu themselves (Controls.cpp): that of IGraphics stays closed in the VST3 hosts that have none of
+    # their own. IGraphics.cpp must see it too, and does not read config.h.
+    target_compile_definitions(VibeStrings-${format} PRIVATE IGRAPHICS_NO_CONTEXT_MENU)
   endif()
 endforeach()
