@@ -17,8 +17,9 @@
         "detune_cents": 0.0,
         "pluck_force_n": 1.8,
         "pluck_with": "finger",
-        "bow_force_n": 0.75,
-        "bow_to_bridge_m": 0.038
+        "bow_force_n": 0.38,
+        "bow_to_bridge_m": 0.038,
+        "least_attack_s": 0.16
       },
       {
         "string": "violin_d4",
@@ -27,7 +28,8 @@
         "pluck_force_n": 1.6,
         "pluck_with": "finger",
         "bow_force_n": 0.6,
-        "bow_to_bridge_m": 0.03
+        "bow_to_bridge_m": 0.03,
+        "least_attack_s": 0.085
       },
       {
         "string": "violin_a4",

@@ -382,11 +382,11 @@ def test_velocity_sets_the_attack_once_the_dynamics_control_moves(violin):
     for velocity in (20, 120):
         clock = rig.Clock(violin)
         clock.voice.control("dynamics", 0.5)
-        clock.voice.note_on(64, velocity)
+        clock.voice.note_on(71, velocity)
         clock.run(0.03)
-        early = clock.voice.strings.speed[1, -1]
+        early = clock.voice.strings.speed[2, -1]
         clock.run(0.5)
-        speeds.append((abs(early), abs(clock.voice.strings.speed[1, -1])))
+        speeds.append((abs(early), abs(clock.voice.strings.speed[2, -1])))
     assert speeds[1][0] > 1.1 * speeds[0][0] and abs(speeds[1][1] / speeds[0][1] - 1) < 0.02
 
 

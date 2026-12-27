@@ -127,7 +127,7 @@ The same names without sets, [string, …]. Strings from `first_fast` on are com
 | Name | Meaning |
 |---|---|
 | `pluck/…` | `tuning`, `force`, `place` (m from the bridge), `profile` [string: stiffness, exponent, damping, slip length, slip ratio, speed], `angle`, `damping`, `fretted`, `slapped`, `reach`, `top_reach` |
-| `stroke/…` | The bow: `force`, `place`, `speed`, `attack` (s, highest string), `attack_growth` (0 when missing: the attack of a string is `attack` × (pitch of the highest string / pitch of the string)^`attack_growth`), `longest` (s), and the other values of `performance.bowed.Player`; `vibrato_habit`: spread of the rate and of the depth, drift, memory, second harmonic |
+| `stroke/…` | The bow: `force`, `place`, `speed`, `attack` (s, highest string), `attack_growth` (0 when missing: the attack of a string is `attack` × (pitch of the highest string / pitch of the string)^`attack_growth`), `least_attack` (s, per string, shortest time to reach the speed; empty or missing: no limit), `longest` (s), and the other values of `performance.bowed.Player`; `vibrato_habit`: spread of the rate and of the depth, drift, memory, second harmonic |
 | `pluck/hand/`, `stroke/hand/` | Stops that each finger reaches; -128 where there is none |
 | `circuit/…` | Pickups and electronics: the values, the positions of the switch, and `state`, `input_before`, `input_now`, solved for the controls as they are. When a knob moves, solve again from the values, as `electric/circuit.py` does |
 

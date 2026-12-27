@@ -94,6 +94,7 @@ class Player:
     reach: int = 19                # semitones above the open string, within the fingerboard
     top_reach: int = 27            # the same on the highest string
     attack_growth: float = 0.0     # the attack grows as (pitch of the highest string over that of the string)^this
+    least_attack: tuple = ()       # s, per string: however loud, the bow does not reach its speed sooner; empty: no limit
     tremolo_rate: float = 13.0     # strokes per second, assumed
     harmonic_force: float = 0.4    # share of the usual force when a light finger is on the string
 
@@ -133,9 +134,11 @@ class Player:
             return len(self.open) - 1
         raise ValueError(f"note {note.pitch} is out of the range of this instrument")
 
-    def attack_on(self, string):
-        """s, to reach the bow speed on a string: a low one that is started too fast scratches before its waves settle."""
-        return self.attack * 2 ** (self.attack_growth * (self.open[-1] - self.open[string]) / 12)
+    def attack_on(self, string, haste=1.0):
+        """s, to reach the bow speed on a string: a low one that is started too fast scratches before its waves settle.
+        haste: factor on the usual time, under 1 for a sharper attack. It does not go under `least_attack`."""
+        usual = self.attack * 2 ** (self.attack_growth * (self.open[-1] - self.open[string]) / 12)
+        return max(haste * usual, self.least_attack[string] if self.least_attack else 0.0)
 
     def closer(self, semitones):
         """The bow follows the shorter string above the octave: factor on its distance to the bridge."""

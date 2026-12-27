@@ -174,7 +174,26 @@ the last stroke when the silence is under 0.2 s, since the string still moves wi
 period there, and the note jumps to the octave. These values were set on the model, by the periodicity of the sound and the slips under the hair, not measured on players.
 Irregular share of the time between 60 and 220 ms, eight detached notes on the G and D strings, 20 / 35 / 50 / 75 / 100 ms of silence: 20 / 10 / 11 / 14 / 17 % with
 one attack for all strings, 12 / 8 / 8 / 7 / 8 % with slower low strings, 0.4 / 5 / 4 / 3 / 6 % with both. The rest is mostly in loud notes. The A and E strings were clean before and stay so.
-The viola and the cello use it too; the double bass keeps its own `landing`.
+The viola, the cello and the double bass use it too, unless `landing` is given.
+
+**Shortest attack, live and MIDI files.** A louder note has a faster bow, and the attack was also made shorter, so the string was started much faster, and scratched. `least_attack_s`,
+per string, is a time under which the bow never reaches its speed. A thick string also needs less force than was given at first: too much makes the first periods irregular. Both were set on the model by
+counting the attacks that take more than 0.1 s (or seven periods) to become periodic, then checked on other notes and velocities, eight detached notes, 20 to 150 ms of silence:
+
+| Lowest string | Shortest attack | Force, before and after | Slow attacks of repeated notes | First notes | Time at the octave, held notes |
+|---|---|---|---|---|---|
+| Violin | 160 ms (D string 85) | 0.75, 0.38 N | 20 %, 1 % | 25 %, 8 % | 0, 0 |
+| Viola | 180 ms (then 110, 80) | 1.30, 0.65 N | 56 %, 3 % | 75 %, 0 % | 0, 0 |
+| Cello | 200 ms (then 130, 100, 80) | 1.00, 0.60 N | 51 %, 10 % | 79 %, 67 % | 4 %, 1 % |
+| Double bass | 300 ms (then 190, 140, 100) | 3.0, 1.7 N | 35 %, 4 % | 42 %, 58 % | 15 %, 1 % |
+
+Three notes, velocities 50 to 127, silences of 30 and 150 ms; the last column is on six notes. A light bow slips more easily twice per period, and the note then sounds an octave higher: with 1.5 N at 14 cm from the bridge
+a held low G sharp of the double bass did so at nearly every velocity. A periodic note is not enough as a check: the slips under the hair must not repeat at half the period. The bow on that string is now at 19 cm, where a light one holds the
+fundamental. The D and G strings of the double bass go from about 50 % of slow attacks to 12 and 4 %, the A string from 36 to 15; its bow no longer lands moving on a silent string.
+The first note on the lowest string of the double bass is not better (42 and 58 %). On the lowest strings of the cello and the
+double bass a second, smaller slip per period stays frequent, before as after. Held notes on the lowest string keep
+their level within 2 dB on average, but notes of 0.12 s are softer, since the bow has no time to reach its speed: by 4 dB on average, 8 on the cello. The velocity no longer sharpens the attack on these strings, only its force.
+The times are gestures of this model, not measured on players.
 
 ## Hammer
 

@@ -28,10 +28,10 @@ KINDS = {"plucked": "classical_guitar", "electric": "two_coil_bass", "board": "f
          "harpsichord": "harpsichord"}
 
 
-def small(kind):
+def small(kind, name=None):
     """(kit, presets) of an instrument reduced to a few stops or keys, so that it is soon ready."""
     library = Library()
-    doc = library.load("instrument", KINDS[kind])
+    doc = library.load("instrument", name or KINDS[kind])
     parts = library.parts(doc)
     made, ready = instruments.build(doc, *parts), lambda text: None
     if kind == "piano":

@@ -114,6 +114,9 @@ def instrument_parameters(p, names, style):
         distance = q.distance if isinstance(q.distance, tuple) else (q.distance,) * len(rows)
         for row, force, x in zip(rows, q.force, distance):
             row.update(bow_force_n=force, bow_to_bridge_m=x)
+        for row, least in zip(rows, q.least_attack):
+            if least:
+                row["least_attack_s"] = least
         out["bow"] = dict(
             speed_m_per_s=q.speed, attack_s=q.attack, bite=q.bite, lift=q.lift, force_relief=q.high_relief, high_force=q.high_force,
             finger_loss=3.0, damping_n_s_per_m=q.damping, landing=list(q.landing) if q.landing else None, reach_semitones=q.reach,

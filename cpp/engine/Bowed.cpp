@@ -1,5 +1,6 @@
 #include "Bowed.h"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -52,6 +53,9 @@ BowStyle::BowStyle(const InstrumentFile& file) : neck(file, "stroke", 4.0) {
     throw std::runtime_error("the file has a bow that this engine does not play");
   for (const int open : neck.tuning)                 // slower on the low strings, which else scratch before their waves settle
     attack.push_back(number("attack") * std::pow(2.0, file.number("stroke/attack_growth") * (neck.tuning.back() - open) / 12.0));
+  leastAttack.assign(attack.size(), 0.0);
+  if (const auto least = file.numbers("stroke/least_attack"); least.size() == attack.size())
+    std::copy(least.begin(), least.end(), leastAttack.begin());
   habit = {x[0], x[1], x[2], x[3], x[4]};
 }
 
@@ -116,6 +120,12 @@ double Bowed::spot(int s, Articulation kind) const {
   return std::min(kFarthest, std::max(kNearest, x));
 }
 
+/// Seconds to reach the speed of the bow. haste: factor on the usual time, under 1 for a sharper attack.
+double Bowed::rise(int s, double haste) const {
+  const auto k = static_cast<std::size_t>(s);
+  return std::max(haste * style_.attack[k], style_.leastAttack[k]);
+}
+
 double Bowed::pace(Articulation kind) const { return std::pow(std::min(1.0, usualPlace(kind) * place_), 0.75); }
 
 Bowed::Point Bowed::Track::at(double time) const {
@@ -153,7 +163,7 @@ void Bowed::leave(int s) {
 /// The bow takes a string, or turns on it.
 void Bowed::attack(int s, int stop, int velocity, Articulation kind, bool slurred) {
   const double t = now(), w = weight(s, stop, kind), v = direction_ * pace(kind);
-  const double fast = style_.attack[static_cast<std::size_t>(s)] * (1.5 - 0.7 * velocity / 127.0), bite = slurred ? 1.0 : style_.bite * (0.85 + 0.25 * velocity / 127.0);
+  const double fast = rise(s, 1.5 - 0.7 * velocity / 127.0), bite = slurred ? 1.0 : style_.bite * (0.85 + 0.25 * velocity / 127.0);
   const bool fresh = !under_[s];
   strings_.damp(s, 0.0);                               // the hand that stopped the string leaves it
   under_[s] = true;
@@ -204,7 +214,7 @@ void Bowed::turn() {
   since_ = t;
   for (int s = 0; s < kStrings; ++s) {
     if (!under_[s] || kind_[s] == Articulation::Spiccato || kind_[s] == Articulation::Tremolo) continue;
-    const double fast = 1.5 * style_.attack[static_cast<std::size_t>(s)], v = direction_ * pace(kind_[s]), w = weight(s, strings_.stopAt[s], kind_[s]);
+    const double fast = rise(s, 1.5), v = direction_ * pace(kind_[s]), w = weight(s, strings_.stopAt[s], kind_[s]);
     set(s, {{t + 0.35 * fast, 0.0, 0.7 * w}, {t + fast, 0.9 * v, w}, {t + fast + 0.1, v, 1.05 * w}});
   }
 }

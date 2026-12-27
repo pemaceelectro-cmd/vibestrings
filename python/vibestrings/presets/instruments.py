@@ -38,6 +38,8 @@ STRING = (
 BOWED_STRING = (
     Field(("bow_force_n",), "Bow force", "N", 0.02, 20.0, log=True),
     Field(("bow_to_bridge_m",), "Bow to bridge", "mm", 5e-3, 0.5, 1e3, log=True),
+    Field(("least_attack_s",), "Shortest attack", "ms", 0.0, 0.5, 1e3, optional=True,
+          help="However loud the note, the bow takes this time to reach its speed. A thick string that is started faster scratches."),
 )
 LEFT = ("Left hand", (
     Field(("left_hand", "stop"), "Notes stopped by", kind="choice", choices=("finger", "fret")),
@@ -292,7 +294,9 @@ def _with_strings(doc, kind, p, string_docs, body_doc):
     player = Player(
         strings=tuple(replace(s, eta_friction=bow["finger_loss"] * s.eta_friction) for s in found), open=tuning, body=built,
         force=tuple(row["bow_force_n"] for row in rows), distance=tuple(row["bow_to_bridge_m"] for row in rows),
-        speed=bow["speed_m_per_s"], attack=bow["attack_s"], attack_growth=bow.get("attack_growth", 0.0), vibrato_cents=bow["vibrato_cents"], vibrato_rate=bow["vibrato_rate_hz"],
+        speed=bow["speed_m_per_s"], attack=bow["attack_s"], attack_growth=bow.get("attack_growth", 0.0),
+        least_attack=tuple(row.get("least_attack_s", 0.0) for row in rows) if any("least_attack_s" in row for row in rows) else (),
+        vibrato_cents=bow["vibrato_cents"], vibrato_rate=bow["vibrato_rate_hz"],
         ear_partial=0, high_relief=bow["force_relief"], lift=bow["lift"], rehearsals=bow["rehearsals"],
         damping=bow["damping_n_s_per_m"], landing=tuple(landing) if landing else None, bite=bow["bite"],
         pluck_place=pluck["from_bridge_m"], pluck_force=plucked.force, pluck_damping=pluck["damping_n_s_per_m"],
