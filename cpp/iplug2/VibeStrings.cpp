@@ -8,7 +8,6 @@
 #include "IPlug_include_in_plug_src.h"
 
 #if IPLUG_EDITOR
-#include "Controls.h"
 #include "IControls.h"
 #include "Theme.h"
 #endif
@@ -18,7 +17,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
-constexpr int kStateVersion = 1;
+constexpr int kStateVersion = 2;                       // 2: the MIDI controllers
 constexpr const char* kSuffix = "vsinst";
 constexpr double kVelocity = -1.0;                     // value of the dynamics knob, in %, where the level follows the velocity
 
@@ -36,7 +35,7 @@ std::string capital(std::string x) {
 }  // namespace
 
 VibeStrings::VibeStrings(const InstanceInfo& info) : iplug::Plugin(info, MakeConfig(kNumParams, kNumPresets)) {
-  GetParam(kVolume)->InitDouble("Volume", 0.0, -60.0, 12.0, 0.1, "dB");
+  GetParam(kVolume)->InitDouble("Volume", 0.0, vs::Player::kLowest, vs::Player::kHighest, 0.1, "dB");
   GetParam(kArticulation)
       ->InitEnum("Articulation", 0, {"Normal", "Palm mute", "Harmonic", "Legato", "Arco", "Pizzicato", "Spiccato", "Tremolo", "Sul ponticello", "Sul tasto"});
   GetParam(kDynamics)->InitDouble("Dynamics", kVelocity, kVelocity, 100.0, 1.0, "%");
@@ -49,7 +48,7 @@ VibeStrings::VibeStrings(const InstanceInfo& info) : iplug::Plugin(info, MakeCon
   GetParam(kPickups)->InitInt("Pickup switch", 1, 1, vs::Player::kMostSwitch);
   for (int k = 0; k < vs::kMostPickups; ++k)
     GetParam(kLevel1 + k)->InitDouble(("Pickup " + std::to_string(k + 1)).c_str(), 100.0, 0.0, 100.0, 1.0, "%");
-  GetParam(kBendRange)->InitDouble("Bend range", 2.0, 0.0, 2.0, 0.1, "st");
+  GetParam(kBendRange)->InitDouble("Bend range", vs::Player::kMostBend, 0.0, vs::Player::kMostBend, 0.1, "st");
   for (int k = 0; k < kNumParams; ++k) OnParamChange(k);
 
 #if IPLUG_EDITOR
@@ -64,7 +63,7 @@ void VibeStrings::OnParamChange(int index) {
   for (const auto& [param, control] : kMoved)
     if (param == index) player_.setControl(control, fraction(x));
   switch (index) {
-    case kVolume: player_.setGain(x <= -60.0 ? 0.0 : std::pow(10.0, x / 20.0)); break;
+    case kVolume: player_.setVolume(x); break;
     case kArticulation: player_.setArticulation(static_cast<vs::Articulation>(GetParam(index)->Int())); break;
     case kTone: player_.setTone(0.01 * x); break;
     case kKnob: player_.setKnob(0.01 * x); break;
@@ -72,6 +71,24 @@ void VibeStrings::OnParamChange(int index) {
     case kBendRange: player_.setBendRange(x); break;
     default:
       if (index >= kLevel1 && index <= kLevel4) player_.setLevel(index - kLevel1, 0.01 * x);
+  }
+}
+
+/// The value of a parameter as the player has it.
+double VibeStrings::Heard(int index) const {
+  for (const auto& [param, control] : kMoved)
+    if (param == index) {
+      const double x = player_.control(control);
+      return x < 0.0 ? kVelocity : 100.0 * x;
+    }
+  switch (index) {
+    case kVolume: return player_.volume();
+    case kArticulation: return static_cast<int>(player_.articulation());
+    case kTone: return 100.0 * player_.tone();
+    case kKnob: return 100.0 * player_.knob();
+    case kPickups: return player_.position() + 1;
+    case kBendRange: return player_.bendRange();
+    default: return 100.0 * player_.level(index - kLevel1);
   }
 }
 
@@ -89,14 +106,11 @@ void VibeStrings::Set(int index, double value) {
 
 void VibeStrings::OnIdle() {
   player_.tidy();
-  if (player_.movedByMidi()) {                         // the knobs follow, and the session will hold what is heard
-    for (const auto& [param, control] : kMoved) {
-      const double x = player_.control(control);
-      GetParam(param)->Set(x < 0.0 ? kVelocity : 100.0 * x);
-      SendParameterValueFromDelegate(param, GetParam(param)->GetNormalized(), true);
-    }
-    GetParam(kArticulation)->Set(static_cast<int>(player_.articulation()));
-    SendParameterValueFromDelegate(kArticulation, GetParam(kArticulation)->GetNormalized(), true);
+  const unsigned moved = player_.movedByMidi();        // the knobs follow, and the session will hold what is heard
+  for (int k = 0; k < kNumParams; ++k) {
+    if (!(moved >> k & 1u)) continue;
+    GetParam(k)->Set(Heard(k));
+    SendParameterValueFromDelegate(k, GetParam(k)->GetNormalized(), true);
   }
 #if IPLUG_EDITOR
   if (GetUI() && player_.instrument() != arranged_) Arrange();
@@ -147,7 +161,7 @@ void VibeStrings::Settle(const vs::Instrument& now, bool sameFamily) {
     }
 }
 
-// --- state: version, window, parameters, path of the file, then the file itself
+// --- state: version, window, parameters, their MIDI controllers, path of the file, then the file itself
 
 bool VibeStrings::SerializeState(IByteChunk& chunk) const {
   chunk.Put(&kStateVersion);
@@ -163,6 +177,10 @@ bool VibeStrings::SerializeState(IByteChunk& chunk) const {
   const int count = NParams();
   chunk.Put(&count);
   if (!SerializeParams(chunk)) return false;
+  for (int k = 0; k < count; ++k) {
+    const int controller = player_.assignments().of(static_cast<vs::Setting>(k));
+    chunk.Put(&controller);
+  }
   {
     const std::lock_guard<std::mutex> turn(state_);
     chunk.PutStr(path_.c_str());
@@ -196,6 +214,13 @@ int VibeStrings::UnserializeState(const IByteChunk& chunk, int start) {
   }
   for (int k = count; k < NParams(); ++k) GetParam(k)->SetToDefault();
   OnParamReset(kPresetRecall);
+  player_.assignments().clear();
+  for (int k = 0; version >= 2 && k < count; ++k) {
+    int controller = 0;
+    at = chunk.Get(&controller, at);
+    if (at < 0) return -1;
+    if (k < kNumParams) player_.assignments().assign(static_cast<vs::Setting>(k), controller);
+  }
   WDL_String path;
   at = chunk.GetStr(path, at);
   if (at >= 0) at = chunk.Get(&size, at);
@@ -349,7 +374,8 @@ void VibeStrings::Layout(IGraphics* graphics) {
       [this](int k) {
         const auto now = player_.instrument();
         if (now && k < static_cast<int>(now->articulations.size())) Set(kArticulation, static_cast<int>(now->articulations[static_cast<std::size_t>(k)]));
-      }));
+      },
+      this, kArticulation));
   pickups_ = graphics->AttachControl(new Menu(anywhere, "Pickups", "Switch of the electric instrument",
       [this] {
         const auto now = player_.instrument();
@@ -362,10 +388,10 @@ void VibeStrings::Layout(IGraphics* graphics) {
           for (const auto& x : now->positions) names.push_back(capital(x));
         return names;
       },
-      [this](int k) { Set(kPickups, k + 1); }));
+      [this](int k) { Set(kPickups, k + 1); }, this, kPickups));
   knobs_.clear();
   const auto knob = [&](int param, const char* label, const char* help) {
-    knobs_.emplace_back(graphics->AttachControl(new Knob(anywhere, param, label, help)), param);
+    knobs_.emplace_back(graphics->AttachControl(new Knob(anywhere, param, label, help, *this)), param);
   };
   knob(kDynamics, "Dynamics", "Bow force and speed together (mod wheel). At the far left the level follows the velocity; else the velocity only sets the attack.");
   knob(kVibrato, "Vibrato", "Depth. Half way is the usual vibrato of a bowed instrument. An open string has none.");
@@ -385,6 +411,8 @@ void VibeStrings::Layout(IGraphics* graphics) {
       const std::lock_guard<std::mutex> turn(state_);
       if (!message_.empty()) return Live::Line{message_, true};
     }
+    if (const int waits = player_.assignments().learning(); waits >= 0)
+      return Live::Line{std::string("MIDI learn: move the controller for ") + GetParam(waits)->GetName() + ". A right click on the control cancels."};
     const auto now = player_.instrument();
     if (!now) return Live::Line{"Instruments are made with \"Export to plug-in\" in the Play tab of VibeStrings."};
     std::string text = "Load " + std::to_string(static_cast<int>(std::lround(100.0 * player_.load()))) + " %     Strings " + std::to_string(player_.sounding());
@@ -398,6 +426,25 @@ void VibeStrings::Layout(IGraphics* graphics) {
   Arrange();
 }
 
+int VibeStrings::Chosen(int param) const { return player_.assignments().of(static_cast<vs::Setting>(param)); }
+
+int VibeStrings::Usual(int param) const {
+  const auto now = player_.instrument();
+  return vs::usualController(now ? vs::MidiMap(*now) : vs::MidiMap(), static_cast<vs::Setting>(param));
+}
+
+void VibeStrings::Choose(int param, int controller) {
+  if (Learning(param)) player_.assignments().cancel();
+  player_.assignments().assign(static_cast<vs::Setting>(param), controller);
+}
+
+bool VibeStrings::Learning(int param) const { return player_.assignments().learning() == param; }
+
+void VibeStrings::Learn(int param, bool yes) {
+  if (yes) player_.assignments().learn(static_cast<vs::Setting>(param));
+  else player_.assignments().cancel();
+}
+
 /// Shows what the instrument has, side by side.
 void VibeStrings::Arrange() {
   IGraphics* graphics = GetUI();
@@ -406,14 +453,10 @@ void VibeStrings::Arrange() {
   const vs::Instrument* now = arranged_.get();
   const auto shows = [&](int param) {
     if (param == kVolume) return true;
-    if (!now) return false;
-    for (const auto& [moved, control] : kMoved)
-      if (moved == param) return now->has(control);
-    if (param >= kLevel1 && param <= kLevel4) return now->electric && now->circuit.blendPot > 0.0 && param - kLevel1 < now->circuit.pickups;
-    if (param == kTone || param == kKnob) return now->electric;
-    return !now->keyboard();                           // bend range
+    return now && vs::has(*now, static_cast<vs::Setting>(param));
   };
-  const bool plays = now && now->articulations.size() > 1, switches = now && now->positions.size() > 1;
+  if (const int waits = player_.assignments().learning(); waits >= 0 && !shows(waits)) player_.assignments().cancel();
+  const bool plays = shows(kArticulation), switches = shows(kPickups);
   int count = 0;
   for (const auto& [control, param] : knobs_) count += shows(param);
   IRECT row = row_;

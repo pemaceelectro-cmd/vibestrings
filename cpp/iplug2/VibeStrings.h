@@ -10,10 +10,14 @@
 
 #include "IPlug_include_in_plug_hdr.h"
 #include "Player.h"
+#if IPLUG_EDITOR
+#include "Controls.h"
+#endif
 
 const int kNumPresets = 1;
 
 /// Saved in the sessions by their number: new ones go before kNumParams, and none is ever moved or removed.
+/// They have the numbers of vibestrings::Setting, for the MIDI controllers.
 enum Parameters {
   kVolume = 0,
   kArticulation,
@@ -31,13 +35,18 @@ enum Parameters {
   kBendRange,
   kNumParams
 };
+static_assert(kNumParams == vibestrings::kSettings && kBendRange == static_cast<int>(vibestrings::Setting::BendRange));
 
 enum ControlTags { kTagKeyboard = 0 };
 
 using namespace iplug;
 using namespace igraphics;
 
-class VibeStrings final : public iplug::Plugin {
+class VibeStrings final : public iplug::Plugin
+#if IPLUG_EDITOR
+    , private controls::Controllers
+#endif
+{
 public:
   explicit VibeStrings(const InstanceInfo& info);
 
@@ -60,10 +69,17 @@ private:
   /// The knobs as the file has them, where the ones of the last instrument mean nothing.
   void Settle(const vibestrings::Instrument& now, bool sameFamily);
   void Set(int index, double value);
+  double Heard(int index) const;
 #if IPLUG_EDITOR
   void Layout(IGraphics* graphics);
   void Arrange();
   void Step(int by);
+  // The MIDI controllers, for the menus of the right click.
+  int Chosen(int param) const override;
+  int Usual(int param) const override;
+  void Choose(int param, int controller) override;
+  bool Learning(int param) const override;
+  void Learn(int param, bool yes) override;
   std::vector<std::string> Neighbours() const;                       // the instruments of the same folder
 #endif
 
