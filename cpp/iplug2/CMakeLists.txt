@@ -42,3 +42,10 @@ iplug_add_plugin(VibeStrings
     vibestrings_player
   FORMATS ${VIBESTRINGS_FORMATS}
 )
+
+# The formats have the same name: each needs its own place for the files that the linker writes beside them, or they fail in a parallel build.
+foreach(format app vst3 clap)
+  if(TARGET VibeStrings-${format})
+    set_target_properties(VibeStrings-${format} PROPERTIES ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib/${format}")
+  endif()
+endforeach()
