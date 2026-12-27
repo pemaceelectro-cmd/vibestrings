@@ -25,7 +25,7 @@ number that is not finite is refused with a message. Keys that this version does
 | `bowed` | Violin family: two plates, a bridge, ribs | `modes`: the measured low modes. The others are computed from the plates |
 | `guitar` | Acoustic guitars: one plate and the air | `modes`: the measured low modes. The others are computed |
 | `solid` | Neck and body of the electric instruments | `modes`: all of them |
-| `soundboard` | Piano | None: all are computed |
+| `soundboard` | Piano and harpsichord: `layout` is `piano` (when missing) or `harpsichord` | None: all are computed |
 
 A computed mode that is changed by hand goes to `edited_modes`, with its half-wave numbers and its values. When the size or the
 wood changes, the computed modes are computed again, and the modes in `modes` and `edited_modes` do not move.
@@ -34,11 +34,11 @@ There is no import of impulse responses (PATENTS.md, VS-P05).
 
 ### Instruments
 
-`parameters.kind` is `acoustic`, `electric` or `piano`. `strings` goes from the lowest to the highest; each entry names a string
+`parameters.kind` is `acoustic`, `electric`, `piano` or `harpsichord`. `strings` goes from the lowest to the highest; each entry names a string
 preset, the note it is tuned to and its own playing values. `left_hand`, `pluck`, `bow`, and for the electric instruments the
 pickups and the circuit, describe the rest. An electric instrument can have a `fingerboard` block (height of the strings,
 hollow, end, hardness, friction, and optionally height and hardness of the frets). Without frets, its strings then hit the board. With frets, they hit them when
-`pluck.technique` is `slap`; it is `fingers` when missing. Without this block the strings touch nothing, and cannot be slapped. The piano keeps its strings and hammers in the code and only exposes its settings.
+`pluck.technique` is `slap`; it is `fingers` when missing. Without this block the strings touch nothing, and cannot be slapped. The piano and the harpsichord keep their strings, hammers and jacks in the code and only expose their settings.
 
 `python python/tools/build_presets.py` writes the bodies and the instruments of the repository from the definitions in the code.
 A test checks that both give the same engine objects, so run it again after a change in the code. The MIDI tools still use the

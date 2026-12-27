@@ -1,4 +1,4 @@
-# Algorithms (stages 0 to 4, hammer and piano, electric instruments, room reverb, eleventh version)
+# Algorithms (stages 0 to 4, hammer and piano, harpsichord, electric instruments, room reverb, eleventh version)
 
 SI units, float64. Wave convention at a termination: `v = a + b`, `F = Z0 (a - b)`,
 `a` arriving, `b` leaving.
@@ -239,6 +239,48 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
   On the prelude: octave bands from 40 Hz to 10 kHz within 0.9 dB with the pedal and 1.5 dB without.
 - **Not modelled:** the duplex scale, the noise of the pedals, hammer width and shank, half pedal, horizontal motion of the bridge, windings stopped short of the ends. At 96 kHz, the second
   partial of C8 is 46 cents off and the preparation warns about it.
+
+## Harpsichord
+
+`model/harpsichord.py` gives the strings and jacks of a French double-manual harpsichord, F1 to F6, with two 8-foot choirs and one
+4-foot; `resonators/harpsichord_board.py` its soundboard; `instruments/harpsichord.py` plays; `tools/harpsichord_midi.py` reads MIDI files.
+
+- **Strings.** Gauges, metals (red brass, yellow brass, iron) and lengths at F1 and the Cs up to C5 are those published by Di Veroli for the
+  harpsichord of Taskin, 1769. His gauges were chosen for A = 400 Hz; the default here is 440, and 415 or 392 can be set. The lengths
+  in between are interpolated, and those above C5 and at the ends of the 4-foot come from a Hubbard harpsichord.
+- **Losses.** Air damping follows the theory of a thin cylinder (`air_excess=0`): the 0.2 mm added for nylon and gut damps these
+  thin wires too much. Friction and bending losses are set on the decay of recorded notes.
+- **Plectra.** A quill is a spring that holds the string up to a force, 1 N in the middle (`FORCES`), then lets it slip. With a published G4
+  string (475 mm), the string is lifted by 2.1 mm; Pate et al. measured 1.7 to 2.4 mm. The speed of the jack, 0.05 to 0.3 m/s as they
+  measured, changes the time of the pull and hardly the loudness, so velocity does little, as on a real harpsichord.
+- **Places of the plectra.** For the lower 8-foot, read in the missing partials of recorded notes: 0.10 of the length at C2, 0.14 at C3, 0.24 at C4,
+  0.39 at C5, 0.47 at F6. The upper 8-foot (nearer the nut, so thinner and more nasal) and the 4-foot are assumed.
+- **Registrations.** Lower or upper 8', both, 8' + 4', full, 4' alone, and the buff stop (a loss factor of 0.02 added to the lower 8', assumed).
+  Choirs do not pluck together: 1.2 mm of jack travel apart (assumed), 10 ms at 0.12 m/s. The two 8' are 0.6 cent apart (assumed).
+- **Tuning.** Equal, Vallotti, Werckmeister III or quarter-comma meantone, with A unchanged.
+- **Soundboard.** Modes of a clamped plate, 793 up to 10 kHz, with the density published by Fletcher and Beebe (36 below 600 Hz).
+  Its mobility, 3e-3 to 6.5e-3 s/kg, is set on the decay of recorded notes and its radiation on their balance. Median decay of the
+  partials in dB/s, by frequency of the partial, for the keys 1 to 19 / 20 to 39 / 40 to 61:
+
+  | Band | Model | Recorded |
+  |---|---|---|
+  | 400 to 800 Hz | 4.9 / 8.5 / 15.3 | 5.6 / 8.1 / 15.0 |
+  | 800 to 1600 Hz | 7.9 / 12.0 / 18.2 | 4.4 / 12.5 / 16.9 |
+  | 1.6 to 3.2 kHz | 9.6 / 17.9 / 23.4 | 8.8 / 13.8 / 23.1 |
+  | 3.2 to 6.4 kHz | 16.9 / 22.3 / 30.1 | 11.9 / 20.0 / 33.8 |
+  | 6.4 to 12 kHz | 24.6 / 31.3 / 36.8 | 22.2 / 34.4 / 42.5 |
+
+- **Recorded notes.** 28 notes of one 8' of a French double harpsichord, Versilian Community Sample Library (CC0), read as published
+  tables of partials in steps of 0.5 dB (`@supersynth/instruments`). Only frequencies, levels and decays were used: no sound is played, and nothing is converted into modes.
+- **Level.** Single notes of one 8' reach 63 to 69 dB at 1 m over 125 ms. Fletcher and Beebe give 70 dBA, within 5, at 2 m: the
+  absolute level is probably several dB low. This changes nothing in a file, which is brought to a peak level. From key to key, levels differ from the
+  recorded ones by 4 dB on half of the notes and up to 13 on a few.
+- **Dampers** land when the key is let go: 60 dB in 0.5 s at F1 to 0.15 s at F6 (assumed). A key can be struck again on a string that still moves:
+  its level then varies, up to 7 dB with three choirs at ten notes a second.
+- **Noise of the jacks and keys**: same model as the piano, set on the recorded releases and on what the notes hold under their fundamental.
+- **Cost**, first 7 s of the Bach prelude, one core: 0.45 to 0.58 s per second of sound, plus 1.1 to 1.4 s of preparation.
+- **Not modelled:** the strings behind the bridge, the plectrum brushing the string as the jack falls back, the ringing of strings that are not
+  played, the horizontal motion of the strings, the case and the lid.
 
 ## Electric guitars and basses
 
@@ -635,7 +677,7 @@ These checks compare the reverb with its own room model, not with recordings of 
 
 ## Measured results
 
-932 tests pass. Linux container, 4 cores.
+1145 tests pass. Linux container, 4 cores.
 
 | Check | Result |
 |---|---|
@@ -750,6 +792,11 @@ Pitch glide about 0.4 s after a pluck, in cents: nylon E4 at 2.5 N, 0.2; steel E
 - [Bass string inharmonicity study](https://link.springer.com/article/10.1007/s42452-020-2391-2), SN Applied Sciences, 2020 ("Kemp 2020" above): hexagonal cores, winding stiffness factor.
 - J. Pakarinen, [Spatially Distributed Computational Modeling of a Nonlinear Vibrating String](https://core.ac.uk/download/80700836.pdf), 2004, and J. O. Smith, [Tension Modulation](https://ccrma.stanford.edu/%7Ejos/pasp/Tension_Modulation.html): elongation from waves, delay variation.
 - D. Chadefaux, J.-L. Le Carrou, B. Fabre, [Experimentally based description of harp plucking](https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A5_Chadefaux_HarpPluckingDescription.pdf), 2012, and its [modelling companion](https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A6_Chadefaux_HarpPluckingModeling.pdf): sticking and slipping phases, durations.
+- C. Di Veroli, [Taskin 1769 stringing](https://www.braybaroque.ie/harps/Taskin_stringing.htm) and following pages, and [restringing](http://harps.braybaroque.ie/restringing.htm) of a Hubbard: lengths, gauges and metals of the harpsichord.
+- A. Pate, J.-L. Le Carrou, A. Givois, A. Roy, [Influence of plectrum shape and jack velocity on the sound of the harpsichord](https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A17_Pate_PlectrumShapeJackVelocitySoundHarpsichord.pdf), JASA 141, 2017: lift, speed of the jack, modulus of iron wire.
+- N. H. Fletcher, C. Beebe, [Acoustics of the Harpsichord and Clavichord](https://newt.phys.unsw.edu.au/music/people/publications/Acoustics%20of%20the%20Harpsichord%20and%20Clavichord.pdf): modes of the soundboard, levels.
+- V. Valimaki et al., [Sound Synthesis of the Harpsichord Using a Computationally Efficient Physical Model](https://www.ee.columbia.edu/~dpwe/e6820/papers/ValPK04-harpsi.pdf), 2004: range of the plucking points.
+- [Versilian Community Sample Library](https://github.com/sgossner/VCSL), CC0: recorded French harpsichord, for levels and decays only.
 - VibeReverb 1.6.0, `docs/ARCHITECTURE.md` and `docs/REFERENCES.md` of its repository: origin of the room reverb, with its own sources (Allen and Berry 1979, Jot and Chaigne 1991, Schroeder 1962, Moorer 1979, Schlecht and Habets 2015, Valimaki and Liski 2017).
 
 ## MIDI files
@@ -763,6 +810,7 @@ name of the notes and the bar; with `--skip-unplayable`, those notes are left ou
 
 - Bow: two strings at most under the hair. In chords of three or four notes the low strings come first,
   for 0.20 to 0.25 s. Each part is played up to four times to correct the finger, as in the quartet.
+- Harpsichord: `harpsichord_midi.py` plays all the tracks but the percussion on one instrument, with one registration; pedals are ignored.
 - Plucked strings: each note is a run of the whole instrument with the held notes stopped and the others
   free, and the runs are added. Two notes that sound together are therefore not coupled in tension.
 - Tuning of four bars with chords: 1 to 2 cents rms (violin, viola, cello). On the double bass, played

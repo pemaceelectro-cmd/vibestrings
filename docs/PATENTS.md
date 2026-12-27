@@ -414,6 +414,19 @@ Use this table during technical design and code review.
   - US8729376 (Yamaha, priority 2011-03-24, listed active until 2032-07-10): a loop excited by a recording from which resonances were removed. Not used here: no recording excites the string.
 - No claim on a simulated thumb or on simulated frets was seen. A screening, not an exhaustive search; claims were read in summary. VS-P02 and VS-P06 remain open for the engine.
 
+### 6.12 Harpsichord (2026-12-27)
+
+- **Origin:** the plucked string and the plate soundboard of the engine, with published dimensions (Di Veroli; Pate et al. 2017; Fletcher and Beebe) and the
+  published model of Valimaki et al. (2004) as a guide. Levels and decays are set on tables of partials of recorded notes (CC0); no recording is played, and no impulse
+  response is converted into modes (VS-P05).
+- **Searched** (web, queries on harpsichord synthesis, jacks and plectra, two signals per key):
+  - US11961499B2 (Yamaha, priority 2018-09-14, indexed active to 2040-04-15): a keyboard instrument that makes two sound signals with different decays, from its
+    description. **Its claims could not be read: open.** Here a key plucks strings that are computed; there are no key sensors and no pair of stored sounds.
+  - JP6149354B2 (priority 2012, indexed active): key switches and a delay before each sound. Claims seen only in summary, about organ feet that follow each other; the harpsichord is in the description. **To be read** before a
+    distribution in Japan: here the choirs of a key also start one after the other, from the height of their plectra and the speed of the jack.
+  - US4418601A (string snubbing, 1983) is expired. JPH0363079 and US5003859 came up and were not read.
+- No claim on a simulated jack or plectrum was seen. A screening, not an exhaustive search, and not a legal opinion. VS-P01, VS-P02 and VS-P06 remain open for the engine.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

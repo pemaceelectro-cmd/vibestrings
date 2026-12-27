@@ -8,12 +8,13 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from ..resonators import harpsichord_board as hb
 from ..resonators import modal_body as mb
 from .fields import Field, PresetError, check_fields, check_value, get
 
 KINDS = ("bowed", "guitar", "solid", "soundboard")
 KIND_NAMES = {"bowed": "Violin family", "guitar": "Flat-top guitar", "solid": "Solid body and neck",
-              "soundboard": "Piano soundboard"}
+              "soundboard": "Soundboard"}
 # Orthotropic plate constants of `modal_body`, Pa, and kg/m^3.
 WOODS = {"spruce": mb.SPRUCE, "maple": mb.MAPLE}
 PLATES = ("top", "back")
@@ -188,7 +189,7 @@ def _edits(kind, p):
 
 
 def spec_of(doc):
-    """The specification of the body for `modal_body`: BowedBody, GuitarBody, SolidBody or Soundboard."""
+    """The specification of the body for `modal_body`: BowedBody, GuitarBody, SolidBody, Soundboard or HarpsichordBoard."""
     try:
         kind, p = kind_of(doc), doc["parameters"]
         for _, group in fields(doc):
@@ -244,13 +245,24 @@ def _solid(p, modes, edits, curves):
     return mb.SolidBody(modes, p["conductance_s_per_kg"], p["length_m"], p["bridge_share"], p["side_share"])
 
 
+LAYOUTS = {"piano": mb.Soundboard, "harpsichord": hb.HarpsichordBoard}      # whose bridges are on a soundboard
+
+
+def layout_of(doc):
+    """The keyboard instrument that a soundboard is made for. A file that does not say is for a piano."""
+    layout = get(doc, ("parameters", "layout"), "piano")
+    if layout not in LAYOUTS:
+        raise PresetError(f"unknown soundboard: {layout}")
+    return layout
+
+
 def _soundboard(p, modes, edits, curves):
-    return mb.Soundboard(p["width_m"], p["length_m"], p["wave_m2_per_s"], curves["mobility"], curves["loss"],
+    return LAYOUTS[layout_of({"parameters": p})](p["width_m"], p["length_m"], p["wave_m2_per_s"], curves["mobility"], curves["loss"],
                          curves["radiation_trim"], tuple(map(tuple, p["microphones_m"])), edits=edits)
 
 
 def build(doc, strings=4):
-    """`ModalBody` under `strings` strings (a count; for a solid body, their lengths; for a piano, their keys)."""
+    """`ModalBody` under `strings` strings (a count; for a solid body, their lengths; for a soundboard, their keys)."""
     spec = spec_of(doc)
     try:
         if isinstance(spec, mb.BowedBody):
@@ -259,7 +271,7 @@ def build(doc, strings=4):
             return mb.guitar_body(spec, strings)
         if isinstance(spec, mb.SolidBody):
             return mb.solid_body(spec, strings)
-        return mb.piano_body(spec, strings)
+        return hb.board_body(spec, strings)
     except (ValueError, ArithmeticError, IndexError) as error:       # such as a plate with no mode in range
         raise PresetError(f"this body cannot be computed: {error}") from error
 
@@ -277,7 +289,7 @@ def computed_modes(doc):
     elif isinstance(spec, mb.GuitarBody):
         keys, rows = mb.guitar_plate_modes(spec)
     else:
-        keys, rows = mb.piano_board_modes(spec)
+        keys, rows = hb.board_modes(spec)
     edited = {k for k, _ in spec.edits}
     return sorted(((k, tuple(float(x) for x in row), k in edited) for k, row in zip(keys, rows)), key=lambda m: m[1][0])
 

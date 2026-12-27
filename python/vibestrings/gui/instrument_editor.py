@@ -8,14 +8,15 @@ from tkinter import ttk
 import numpy as np
 
 from ..audition import Request, note_name
-from ..model import piano
+from ..model import harpsichord, piano
 from ..presets import bodies, instruments, strings
 from ..presets.fields import Field, PresetError, check_fields, get
 from .editor import Editor
 from .theme import ACCENT, DARK, DIM, EDGE, PANEL, TEXT
 from .widgets import Form, Plot, tk
 
-FAMILIES = {"acoustic": ("bowed", "guitar"), "electric": ("solid",), "piano": ("soundboard",)}
+FAMILIES = {"acoustic": ("bowed", "guitar"), "electric": ("solid",), "piano": ("soundboard",), "harpsichord": ("soundboard",)}
+KEYBOARDS = ("piano", "harpsichord")
 
 
 class InstrumentEditor(Editor):
@@ -52,10 +53,14 @@ class InstrumentEditor(Editor):
         self._columns()
 
     def groups(self):
-        kinds = FAMILIES[instruments.kind_of(self.doc)]
-        found = [e for e in self.library.list("body") if bodies.kind_of(self.library.load("body", e.id)) in kinds]
+        kind = instruments.kind_of(self.doc)
+        found = [e for e in self.library.list("body") if self._fits(kind, self.library.load("body", e.id))]
         body = Field(("body",), "Body", kind="choice", choices=tuple(e.id for e in found), names=tuple(e.name for e in found))
         return [("Body", (body,)), *instruments.fields(self.doc)]
+
+    @staticmethod
+    def _fits(kind, body):
+        return bodies.kind_of(body) in FAMILIES[kind] and (kind not in KEYBOARDS or bodies.layout_of(body) == kind)
 
     def refresh(self, slow=True):
         super().refresh(slow)
@@ -91,7 +96,7 @@ class InstrumentEditor(Editor):
     # Right side
     def display(self):
         kind = instruments.kind_of(self.doc)
-        if kind == "piano":
+        if kind in KEYBOARDS:
             self.with_strings.pack_forget()
             self.neck.pack_forget()
             self.stretch.pack(fill="both", expand=True)
@@ -138,14 +143,21 @@ class InstrumentEditor(Editor):
             self._neck()
 
     def draw(self):
-        if instruments.kind_of(self.doc) == "piano":
+        kind = instruments.kind_of(self.doc)
+        if kind == "piano":
             keys = np.arange(1, 89)
             self.stretch.show("Stretch of the tuning, cents. Strings and hammers are computed key by key.", "key",
                               [(keys, piano.stretch(), ACCENT, 2)], (1, 88), (-20, 40))
+        elif kind == "harpsichord":
+            keys = np.array(harpsichord.KEYS)
+            curves = [(keys, [np.log2(100 * harpsichord.length(k, choir)) for k in keys], colour, 2)
+                      for choir, colour in ((harpsichord.LOWER, ACCENT), (harpsichord.FOUR, TEXT))]
+            self.stretch.show("Length of the strings, octaves above 1 cm: 8', then 4' below. Strings and jacks are computed key by key.", "key",
+                              curves, (1, 61), (2, 8))
 
     def _neck(self):
         """Static view: strings, frets, and what sets them in motion or listens to them."""
-        if instruments.kind_of(self.doc) == "piano" or not hasattr(self, "strings"):
+        if instruments.kind_of(self.doc) in KEYBOARDS or not hasattr(self, "strings"):
             return
         c, p, px = self.neck, self.doc["parameters"], self.theme.px
         c.delete("all")

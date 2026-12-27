@@ -10,7 +10,9 @@ from scipy.signal import resample_poly
 from .electric.circuit import Electronics
 from .instruments.grand_piano import SUSTAIN, Piano, Press, finish, hammer_speed
 from .instruments.fingerboard import FingerboardStrings
+from .instruments.harpsichord import Harpsichord, HarpsichordPress, jack_speed
 from .instruments.simulator import PreparedStrings, StringSimulator
+from .model import harpsichord
 from .performance import bowed, plucked, slap
 from .performance.fingering import Neck
 from .performance.left_hand import highest_stops, touch_range
@@ -33,7 +35,7 @@ class Request:
     strings: dict            # presets by id
     body: dict
     what: str = "note"
-    note: int | None = None  # MIDI; None: the open string, or C4 on the piano
+    note: int | None = None  # MIDI; None: the open string, or C4 on a keyboard
     string: int | None = None        # number, from the lowest
     gesture: str = "pluck"
     velocity: int = 90
@@ -61,10 +63,12 @@ def note_number(text):
 
 
 def render(request):
-    """Sound of a `Request`, float32, [sample] or, for the piano, [sample, channel]."""
+    """Sound of a `Request`, float32, [sample] or, for the keyboards, [sample, channel]."""
     made = instruments.build(request.instrument, request.strings, request.body)
     if made.piano:
         out = _piano(made.piano, request)
+    elif made.harpsichord:
+        out = _harpsichord(made.harpsichord, request)
     elif request.gesture == "bow":
         if not made.bowed:
             raise PresetError("this instrument has no bow")
@@ -189,3 +193,17 @@ def _piano(settings, request):
     chord = [28, 40, 44, 47, 52, 56, 59, 64]            # C2, then C major up to C5
     presses = [Press(0.02 + 0.22 * k, 3.2, key, speed) for k, key in enumerate(chord)]
     return finish(Piano(chord, settings=settings).render(presses, [(0.0, SUSTAIN, 127), (3.4, SUSTAIN, 0)], stereo=True))
+
+
+def _harpsichord(settings, request):
+    speed, low = jack_speed(request.velocity), harpsichord.LOWEST
+    if request.what == "note":
+        key = (60 if request.note is None else request.note) - low + 1
+        if key not in harpsichord.KEYS:
+            raise PresetError(f"the harpsichord goes from {note_name(low)} to {note_name(low + 60)}")
+        return finish(Harpsichord((key,), settings).render([HarpsichordPress(0.1, 3.0, key, speed)], stereo=True))
+    notes = [48, 60, 64, 67, 72, 71, 72, 74, 76, 79, 84]          # C3, a broken chord, then a melody above it
+    keys = [n - low + 1 for n in notes]
+    presses = [HarpsichordPress(0.1 + 0.2 * k, 2.0 if k < 4 else 0.28 + 0.2 * k, key, speed) for k, key in enumerate(keys[:-1])]
+    presses += [HarpsichordPress(2.1, 4.0, key, speed) for key in (keys[0], keys[2], keys[3], keys[-1])]
+    return finish(Harpsichord(keys, settings).render(presses, stereo=True))

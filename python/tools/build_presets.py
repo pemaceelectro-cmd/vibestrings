@@ -13,8 +13,10 @@ from play_midi import STYLES
 from pluck_midi import INSTRUMENTS
 
 from vibestrings.instruments.grand_piano import PianoSettings
+from vibestrings.instruments.harpsichord import HarpsichordSettings
 from vibestrings.presets import bodies, instruments
 from vibestrings.presets.library import FACTORY, FOLDERS, text_of, write
+from vibestrings.resonators import harpsichord_board as hb
 from vibestrings.resonators import modal_body as mb
 
 BODIES = {
@@ -27,6 +29,7 @@ BODIES = {
     "solid_guitar": ("Solid guitar", mb.SOLID["guitar"], "Frequencies after Fleischer 2001, rounded; last mode, size and Q assumed. Bridge: Pate et al."),
     "solid_bass": ("Solid bass", mb.SOLID["bass"], "Frequencies after Fleischer 1999, rounded; last mode, size and Q assumed. Bridge: Pate et al."),
     "grand_piano": ("Grand piano soundboard", mb.Soundboard(), "Mode density and loss: Ege, Boutillon and Rebillat. Bridge: Chabassier, Chaigne and Joly. Mobility and balance set on recorded notes of a Yamaha C5 (CC BY 3.0). Place of the microphones assumed"),
+    "harpsichord": ("Harpsichord soundboard", hb.HarpsichordBoard(), "Mode density: Fletcher and Beebe. Mobility and balance set on the analysis of recorded notes of a French double harpsichord (VCSL, CC0). Size, bridges, loss and place of the microphones assumed"),
 }
 SOUNDS = {      # id: name, name in the tools, body, provenance
     "violin": ("Violin", "violin", "violin", "Bowing and plucking set by ear and by measurement on this model"),
@@ -89,7 +92,8 @@ def body_parameters(s):
     if isinstance(s, mb.SolidBody):
         return dict(kind="solid", length_m=s.length, conductance_s_per_kg=s.conductance, bridge_share=s.bridge,
                     side_share=s.side, modes=modes("solid", s.modes))
-    return dict(kind="soundboard", width_m=s.width, length_m=s.length, wave_m2_per_s=s.wave, mobility=pairs(s.mobility),
+    layout = {"layout": "harpsichord"} if isinstance(s, hb.HarpsichordBoard) else {}
+    return dict(kind="soundboard", **layout, width_m=s.width, length_m=s.length, wave_m2_per_s=s.wave, mobility=pairs(s.mobility),
                 loss=pairs(s.loss), radiation_trim=pairs(s.trim), microphones_m=[list(m) for m in s.microphones],
                 edited_modes=[])
 
@@ -151,6 +155,13 @@ def documents():
         dict(kind="piano", piano=dict(a4_hz=s.a4, unison_cents=s.detune, felt_stiffness=s.felt, felt_damping_s_per_m=s.felt_damping,
                                       phantom_wound=s.axial_share[0], phantom_plain=s.axial_share[1], key_noise=s.noise)),
         references={"body": "grand_piano"}))
+    s = HarpsichordSettings()
+    out.append(envelope(
+        "instrument", "harpsichord", "Harpsichord",
+        "Strings after the Taskin of 1769 (Di Veroli). Force of the plectra: Pate et al. Decay, balance, noise and place of the lower jacks set on the analysis of recorded notes of a French double harpsichord (VCSL, CC0). Other values assumed, docs/ALGORITHMS.md",
+        dict(kind="harpsichord", harpsichord=dict(registration=s.registration, a4_hz=s.a4, temperament=s.temperament, unison_cents=s.unison,
+                                                  voicing=s.voicing, action_noise=s.noise)),
+        references={"body": "harpsichord"}))
     return out
 
 

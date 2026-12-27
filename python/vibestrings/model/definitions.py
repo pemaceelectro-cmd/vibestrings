@@ -37,6 +37,8 @@ class StringDefinition:
     torsion_speed_ratio: float = 5.2       # torsional / transverse wave speed
     torsion_impedance_ratio: float = 3.3   # at the string surface
     torsion_q: float = 45.0
+    # Air damping is raised by (d + this) / d, m: seen on nylon and gut. 0 is the theory of a thin cylinder.
+    air_excess: float = 0.2e-3
 
     def __post_init__(self):
         for key in ("length", "diameter", "linear_density", "f0", "torsion_speed_ratio",
@@ -44,7 +46,7 @@ class StringDefinition:
             value = getattr(self, key)
             if not (math.isfinite(value) and value > 0):
                 raise ValueError(f"{self.id}: {key} must be finite and > 0")
-        for key in ("bending_stiffness", "eta_friction", "eta_bending", "axial_stiffness"):
+        for key in ("bending_stiffness", "eta_friction", "eta_bending", "axial_stiffness", "air_excess"):
             value = getattr(self, key)
             if not (math.isfinite(value) and value >= 0):
                 raise ValueError(f"{self.id}: {key} must be finite and >= 0")
@@ -93,7 +95,7 @@ class StringDefinition:
         area = math.pi * self.diameter**2 / 4.0
         rho = self.linear_density / area
         m = self.diameter / 4.0 * np.sqrt(2 * np.pi * freq / AIR_KIN_VISCOSITY)
-        thin = (self.diameter * 1e3 + 0.2) / (self.diameter * 1e3)
+        thin = 1.0 + self.air_excess / self.diameter
         air = thin * AIR_DENSITY / rho * (2 * math.sqrt(2) * m + 1) / m**2
         stiff = self.inharmonicity * self.partial_number(freq) ** 2
         lam = stiff / (1.0 + stiff)

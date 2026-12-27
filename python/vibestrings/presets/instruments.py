@@ -10,15 +10,18 @@ from ..electric.pickups import Field as Flux
 from ..electric.pickups import MagneticPickup
 from ..exciters.pluck import BASS_FINGER, FINGER, NAIL, PICK
 from ..instruments.grand_piano import PianoSettings
+from ..instruments.harpsichord import REGISTRATIONS, HarpsichordSettings
 from ..model.fingerboard import Fingerboard
+from ..model.harpsichord import TEMPERAMENTS
 from ..performance import fingering, vibrato
 from ..performance.bowed import Player, Style
 from ..performance.one_note import TECHNIQUES, Plucked
+from ..resonators.harpsichord_board import HarpsichordBoard
 from ..resonators.modal_body import Soundboard
 from . import bodies, strings
 from .fields import Field, PresetError, check_fields, get
 
-KINDS = ("acoustic", "electric", "piano")
+KINDS = ("acoustic", "electric", "piano", "harpsichord")
 PROFILES = {"finger": FINGER, "nail": NAIL, "pick": PICK, "bass finger": BASS_FINGER}
 HANDS = {"violin": fingering.VIOLIN, "cello": fingering.CELLO, "bass": fingering.BASS, "guitar": fingering.GUITAR}
 HABITS = {"violin": vibrato.VIOLIN, "viola": vibrato.VIOLA, "cello": vibrato.CELLO, "bass": vibrato.BASS}
@@ -105,6 +108,16 @@ PIANO = (
                         Field(("piano", "key_noise"), "Noise of the keys", "%", 0.0, 4.0, 100.0))),
 )
 
+HARPSICHORD = (
+    ("Registration", (Field(("harpsichord", "registration"), "Choirs", kind="choice", choices=tuple(REGISTRATIONS),
+                            help="Sets of strings that each key plucks. The upper 8' is plucked nearer the nut. Buff: leather against the strings."),)),
+    ("Tuning", (Field(("harpsichord", "a4_hz"), "A4", "Hz", 380.0, 480.0, help="415 and 392 Hz are usual for baroque music."),
+                Field(("harpsichord", "temperament"), "Temperament", kind="choice", choices=tuple(TEMPERAMENTS)),
+                Field(("harpsichord", "unison_cents"), "Between the two 8'", "cents", 0.0, 10.0))),
+    ("Jacks", (Field(("harpsichord", "voicing"), "Force of the plectra", "×", 0.2, 3.0, log=True, help="1 is about 1 N in the middle."),
+               Field(("harpsichord", "action_noise"), "Noise of the jacks and keys", "%", 0.0, 4.0, 100.0))),
+)
+
 
 def pickup_fields(i, per_string=False):
     at = ("pickups", i)
@@ -156,6 +169,8 @@ def fields(doc):
     kind, p = kind_of(doc), doc["parameters"]
     if kind == "piano":
         return list(PIANO)
+    if kind == "harpsichord":
+        return list(HARPSICHORD)
     groups = [LEFT, (PLUCK[0], (TECHNIQUE, *PLUCK[1])) if has_board(doc) else PLUCK]
     if is_bowed(doc):
         groups += [BOW, VIBRATO]
@@ -183,6 +198,7 @@ class Instrument:
     plucked: Plucked | None = None
     bowed: Style | None = None
     piano: PianoSettings | None = None
+    harpsichord: HarpsichordSettings | None = None
 
 
 def nominal(string):
@@ -211,6 +227,8 @@ def build(doc, string_docs, body_doc):
             check_fields(group, p)
         if kind == "piano":
             return _piano(p, body_doc)
+        if kind == "harpsichord":
+            return _harpsichord(p, body_doc)
         return _with_strings(doc, kind, p, string_docs, body_doc)
     except PresetError:
         raise
@@ -222,11 +240,19 @@ def build(doc, string_docs, body_doc):
 
 def _piano(p, body_doc):
     board, q = bodies.spec_of(body_doc), p["piano"]
-    if not isinstance(board, Soundboard):
-        raise PresetError("a piano needs a soundboard as its body")
+    if not isinstance(board, Soundboard) or isinstance(board, HarpsichordBoard):
+        raise PresetError("a piano needs the soundboard of a piano as its body")
     return Instrument("piano", piano=PianoSettings(
         q["a4_hz"], q["unison_cents"], q["felt_stiffness"], q["felt_damping_s_per_m"],
         (q["phantom_wound"], q["phantom_plain"]), q["key_noise"], board))
+
+
+def _harpsichord(p, body_doc):
+    board, q = bodies.spec_of(body_doc), p["harpsichord"]
+    if not isinstance(board, HarpsichordBoard):
+        raise PresetError("a harpsichord needs the soundboard of a harpsichord as its body")
+    return Instrument("harpsichord", harpsichord=HarpsichordSettings(
+        q["registration"], q["a4_hz"], q["temperament"], q["unison_cents"], q["voicing"], q["action_noise"], board))
 
 
 def _with_strings(doc, kind, p, string_docs, body_doc):
