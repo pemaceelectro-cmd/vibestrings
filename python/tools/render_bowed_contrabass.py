@@ -15,6 +15,7 @@ from render_samples import STR
 
 from vibestrings.exciters.finger import PitchCurve
 from vibestrings.exciters.pluck import FINGER, Damp, Pluck
+from vibestrings.performance import vibrato
 from vibestrings.resonators.modal_body import contrabass_like_body
 
 # A finger is on the string for most notes: finger losses everywhere.
@@ -22,7 +23,8 @@ CONTRABASS = tuple(replace(STR[k], eta_friction=3 * STR[k].eta_friction)
                    for k in ("contrabass_e1", "contrabass_a1", "contrabass_d2", "contrabass_g2"))
 PLAYER = Player(strings=CONTRABASS, open=(28, 33, 38, 43), body=contrabass_like_body(4),
                 force=(3.0, 3.6, 3.2, 1.9), distance=(0.14, 0.17, 0.17, 0.17), speed=0.22,
-                attack=0.05, vibrato_cents=10.0, vibrato_rate=4.8, ear_partial=0, rehearsals=4,
+                attack=0.05, vibrato_cents=10.0, vibrato_rate=5.3, vibrato_habit=vibrato.BASS,
+                ear_partial=0, rehearsals=4,
                 lift=0.0, damping=3.0, landing=(0.6, 0.2), bite=0.7, high_force=0.5, reach=17, top_reach=24)
 E, A, D, G = range(4)
 

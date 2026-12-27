@@ -25,7 +25,7 @@ spiccato, tremolo, hammer-ons, bends...) can be played. There is no live MIDI or
     python python/tools/render_electric.py electric    # electric guitars and basses, raw signal
     python python/tools/render_sustainer.py sustainer.wav  # the same with an electromagnetic sustainer
     python python/tools/render_articulations.py violin violin.wav  # articulations (or: guitar, electric)
-    python python/tools/render_vibrato.py vibrato.wav  # regular vibrato, then a real hand
+    python python/tools/render_vibrato.py vibrato.wav     # regular vibrato, then a real hand, on each bowed instrument
     python python/tools/piano_midi.py piece.mid piece.wav  # MIDI file, grand piano
     python python/tools/render_piano.py prelude piano.wav  # piano: Bach prelude (or: tour)
 

@@ -27,7 +27,7 @@ class Note:
     level: float = 1.0
     harmonic: int = 0        # partial left by a light finger, lifted once the string is plucked
     mute: bool = False       # palm mute
-    vibrato: float = 0.0     # cents each way
+    vibrato: float = 0.0     # cents each way; none on an open string
     move: float = 0.08       # s, length of a slide or bend
     string: int | None = None
     finger: int | None = None
@@ -49,7 +49,8 @@ class Player:
     profile: tuple = (FINGER,) * 6
     angle: float = 0.5
     damping: float = 5.0     # N s/m, hand that stops a string
-    vibrato_rate: float = 5.0
+    vibrato_rate: float = 4.0
+    pushes: bool = False     # vibrato by pushing the string aside: the pitch only rises, except on a bent string
     tune: Callable | None = None      # (string, semitones) -> cents that put the note in tune by ear
 
     def finger_phrase(self, notes):
@@ -130,9 +131,10 @@ class Player:
                 hand.slide(t, s, exact, n.move)
             else:
                 hand.bend(t, s, exact - hand.at(s), n.move)
-            if n.vibrato:
+            if n.vibrato and hand.at(s) > 0:
                 begin = t + (n.move if n.attack in ("slide", "bend") else 0.0)
-                hand.vibrato(begin, stop - 0.02, s, n.vibrato, self.vibrato_rate, below=0.0)
+                hand.vibrato(begin, stop - 0.02, s, n.vibrato, self.vibrato_rate,
+                             upward=self.pushes and n.attack != "bend")
             if after is None or lead + after.start * beat > stop + 0.02:
                 events.append(Damp(stop, s, self.damping))
             end = max(end, stop)

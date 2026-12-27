@@ -150,8 +150,12 @@ class PreparedStrings:
         minimum = half + fractional_delay.D_MIN + 1 + 6
         if self.highest[i] > 0.0:
             # Length of the loop that goes away, and the way to the bow and back, which stays.
-            # The hair and a bow that travels also need their share on the nut side.
-            beyond = 0.0 if self.bow_range is None else max(0.0, self.bow_range[i, 1] - position * s.length)
+            # The hair, a bow that travels and the coils also need their share on the nut side.
+            coils = [x + p.aperture for p in self.pickups for x in p.places(i)]
+            if self.sustainer:
+                coils += [x + self.sustainer.aperture for x in self.sustainer.coils]
+            farthest = max([0.0 if self.bow_range is None else self.bow_range[i, 1]] + coils)
+            beyond = max(0.0, farthest - position * s.length)
             minimum += fs / f_target * (1 - 2 ** (-self.highest[i] / 1200) + position)
             minimum += 2 * (self._half_width(i, self.bow.width) + beyond / self._spacing(i, f_target) + 1)
         sections, errors = dispersion.design(s, fs, minimum)

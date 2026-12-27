@@ -89,6 +89,7 @@ class Player:
     pluck_damping: float = 3.0     # N s/m, hand that stops a plucked note
     stick_speed: float = 1.0       # m/s, col legno
     high_force: float = 1.0        # share of the force kept from 13 semitones above the open string
+    vibrato_habit: vibrato.Habit = vibrato.VIOLIN
     vibrato_life: float = 1.0      # 0: a perfect sine, 1: as irregular as a real hand, see `vibrato`
     reach: int = 19                # semitones above the open string, within the fingerboard
     top_reach: int = 27            # the same on the highest string
@@ -261,10 +262,9 @@ class Player:
             if depth > 0:
                 # A generator of its own: the rest of the phrase does not depend on it.
                 own = np.random.default_rng((seed, k))
-                depth *= np.exp(self.vibrato_life * 0.15 * own.standard_normal())
-                swing, drift = vibrato.wave(steps, rate, own, self.vibrato_life)
-                share = vibrato.grow(steps - landing, own, life=self.vibrato_life)
-                c.extend(zip((t + steps).tolist(), (base + share * (drift - depth * (0.35 + swing))).tolist()))
+                sway = vibrato.curve(steps, depth, rate, own, self.vibrato_habit, self.vibrato_life,
+                                     delay=landing + 0.076)
+                c.extend(zip((t + steps).tolist(), (base + sway).tolist()))
             else:
                 c.extend(((t + x), base) for x in steps.tolist())
             last, t = s if n.bowed else None, t + length

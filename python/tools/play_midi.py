@@ -183,11 +183,9 @@ def gestures(style, notes, fixes, seed=0):
             elif length > 0.45 and n.pitch > player.open[s]:
                 steps = np.arange(0.012, length - 0.012, vibrato.STEP)
                 own = np.random.default_rng((seed, n.on, n.pitch))
-                life = player.vibrato_life
-                swing, drift = vibrato.wave(steps, own.normal(player.vibrato_rate, 0.2), own, life)
-                depth = player.vibrato_cents * np.exp(life * 0.15 * own.standard_normal())
-                share = vibrato.grow(steps, own, 0.12, 0.3, life)
-                curve += zip((n.start + steps).tolist(), (base + share * (drift - depth * (0.35 + swing))).tolist())
+                sway = vibrato.curve(steps, player.vibrato_cents, own.normal(player.vibrato_rate, 0.2), own,
+                                     player.vibrato_habit, player.vibrato_life, delay=0.12, rise=0.3)
+                curve += zip((n.start + steps).tolist(), (base + sway).tolist())
         if curve:
             events.append(PitchCurve(s, tuple((max(0.0, t), c) for t, c in curve)))
     return events
