@@ -275,11 +275,14 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
 - **Level.** Single notes of one 8' reach 63 to 69 dB at 1 m over 125 ms. Fletcher and Beebe give 70 dBA, within 5, at 2 m: the
   absolute level is probably several dB low. This changes nothing in a file, which is brought to a peak level. From key to key, levels differ from the
   recorded ones by 4 dB on half of the notes and up to 13 on a few.
-- **Dampers** land when the key is let go: 60 dB in 0.5 s at F1 to 0.15 s at F6 (assumed). A key can be struck again on a string that still moves:
+- **Release.** The jacks fall at 0.15 m/s, the choir that plucked last first. Each quill comes back on its string, turns away on its tongue with 0.06 times the force
+  of the pluck, and slips under: a small sound, about 25 dB under the attack above 1 kHz. The cloth of the damper lands 8 ms later. It is a resistance of
+  2 Z0 at one place, which stops the high partials in some 50 ms and lets the low ones ring a little, plus a loss for all partials (60 dB in 0.8 s at F1 to 0.25 s at F6).
+  The order follows from the mechanism; no measure of a release was found, so heights, speed, force and resistance are assumed. A key can be struck again on a string that still moves:
   its level then varies, up to 7 dB with three choirs at ten notes a second.
 - **Noise of the jacks and keys**: same model as the piano, set on the recorded releases and on what the notes hold under their fundamental.
 - **Cost**, first 7 s of the Bach prelude, one core: 0.45 to 0.58 s per second of sound, plus 1.1 to 1.4 s of preparation.
-- **Not modelled:** the strings behind the bridge, the plectrum brushing the string as the jack falls back, the ringing of strings that are not
+- **Not modelled:** the strings behind the bridge, the ringing of strings that are not
   played, the horizontal motion of the strings, the case and the lid.
 
 ## Electric guitars and basses
@@ -484,8 +487,9 @@ are typed constants: medians for the guitar, rounded averages for the violin.
 **Folk guitar** (`folk_guitar_like_body`): mode frequencies from the modal analysis of one large flat-top guitar
 (Russell); main top mode at about 0.007 s/kg times Q, where Gore gives about 0.012 for the best factory
 steel-string guitars; the other levels, Q, radiation, bridge mass and brace share are assumed. The strings are steel (B, E) and
-phosphor bronze presets with the published gauges and tensions of a light set (.012 to .053); core sizes and losses
-are assumed. `render_folk_guitar.py` plays a short original piece with picks.
+phosphor bronze presets with the published gauges and tensions of a light set (.012 to .053); core sizes are assumed. Losses are those of new strings: air as for a thin
+cylinder (`air_excess_m` 0, against 0.2 mm for nylon and gut), bending 1e-3 for the steel as Woodhouse et al. take for a banjo, 3e-3 for the bronze (assumed), friction
+6e-5 and 8e-5 (assumed; Woodhouse et al. take 3e-5). A hard pick (0.06 mm of slip instead of 0.10, assumed) leaves the string sooner. `render_folk_guitar.py` plays a short original piece with picks.
 
 Next to a body resonance the bridge pulls the fundamental of a note and not its other partials. On both guitars,
 `pluck_midi.by_ear` therefore puts partials 1 to 5 in tune on average instead of the fundamental: offsets reach 20 cents,
@@ -822,6 +826,7 @@ offline fingering. One instrument at a time; no MPE, no aftertouch.
 - A. Brown, [Double bass plate modes by laser vibrometer](https://awbmusic.com/wp-content/uploads/2021/06/2004_Documentation_of_Double_Bass_Plate_Modes_Using_the_Scanning_Laser_Vibrometer.pdf), 2004: modes of two double basses.
 - J. Kirkness, [Double bass string tensions](https://jordankirkness.tripod.com/dbstringtension.html): tensions of published string sets.
 - K. Guettler, [The bowed string](https://knutsacoustics.com/files/thesis-guettler-020607.pdf), thesis, KTH, 2002: impedances of double bass strings.
+- J. Woodhouse, D. Politzer, H. Mansour, [Acoustics of the banjo: measurements and sound synthesis](https://acta-acustica.edpsciences.org/10.1051/aacus/2021009), Acta Acustica 5, 15, 2021: damping of steel strings.
 - D. Russell, [Modal Analysis of an Acoustic Folk Guitar](https://www.acs.psu.edu/drussell/guitars/hummingbird.html), Penn State: mode frequencies.
 - C. Issanchou et al., [String/frets contacts in the electric bass sound: simulations and experiments](https://hal-ensta.archives-ouvertes.fr/hal-01582578): the contact of a bass string with its neck.
 - S. Bilbao, A. Torin, V. Chatziioannou, [Numerical modeling of collisions in musical instruments](https://arxiv.org/pdf/1405.2589): one-sided springs in finite differences.

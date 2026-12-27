@@ -28,7 +28,7 @@ from render_samples import FINGER, GUITAR, NAIL, PICK, STR
 
 from vibestrings.electric.circuit import Electronics
 from vibestrings.electric.instruments import ELECTRIC
-from vibestrings.exciters.pluck import BASS_FINGER
+from vibestrings.exciters.pluck import BASS_FINGER, HARD_PICK
 from vibestrings.exciters.sustainer import Sustainer
 from vibestrings.performance import fingering
 from vibestrings.performance.fingering import Neck
@@ -68,7 +68,7 @@ INSTRUMENTS = {
     "folk": Plucked(tuple(STR[k] for k in ("bronze_e2", "bronze_a2", "bronze_d3", "bronze_g3",
                                            "steel_b3", "steel_e4")),
                     (40, 45, 50, 55, 59, 64), folk_guitar_like_body(6),
-                    (2.6, 2.8, 2.8, 2.6, 2.6, 2.6), 0.12, (PICK,) * 6, 0.5, 6.0,
+                    (2.6, 2.8, 2.8, 2.6, 2.6, 2.6), 0.12, (HARD_PICK,) * 6, 0.5, 6.0,
                     by="fret", reach=20, top_reach=20, hand=fingering.GUITAR, ring=6.0),
     "violin": bowed_family(("violin_g3", "violin_d4", "violin_a4", "violin_e5"), (55, 62, 69, 76),
                            violin_like_body(4), (1.8, 1.6, 1.5, 1.7), 0.095, 3.0, fingering.VIOLIN),

@@ -176,4 +176,5 @@ def string_from_json(data, path="string") -> StringDefinition:
         provenance=data.get("provenance", ""),
         **{k: p[k] for k in ("torsion_speed_ratio", "torsion_impedance_ratio", "torsion_q")
            if k in p},
+        **({"air_excess": p["air_excess_m"]} if "air_excess_m" in p else {}),
     )

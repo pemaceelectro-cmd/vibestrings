@@ -4,13 +4,14 @@
   "id": "bronze_a2",
   "name": "Folk guitar phosphor bronze A2",
   "description": "",
-  "provenance": "Gauge and tension: D'Addario EJ16 light set (.012-.053), 0.648 m; hexagonal steel core of assumed size, 207 GPa, 7860 kg/m3; winding density set to give the published tension (solid phosphor bronze: about 8800); stiffness factor 1.4 (Kemp 2020: 1.3-1.6); loss factors assumed",
+  "provenance": "Gauge and tension: D'Addario EJ16 light set (.012-.053), 0.648 m; hexagonal steel core of assumed size, 207 GPa, 7860 kg/m3; winding density set to give the published tension (solid phosphor bronze: about 8800); stiffness factor 1.4 (Kemp 2020: 1.3-1.6); losses of new strings: air as a thin cylinder, and friction and bending assumed, a little above those of plain steel",
   "parameters": {
     "material": "wound phosphor bronze",
     "length_m": 0.648,
     "f0_hz": 110.0,
-    "eta_friction": 0.00014,
-    "eta_bending": 0.005,
+    "eta_friction": 8e-05,
+    "eta_bending": 0.003,
+    "air_excess_m": 0.0,
     "construction": {
       "core_shape": "hex",
       "core_diameter_m": 0.0004054,

@@ -318,9 +318,19 @@ class LiveHarpsichord(Keyboard):
         self.harpsichord, self.pedal_down, self.waiting = harpsichord, False, set()
 
     def lay(self, k, forced=False):
+        """The dampers, at once."""
         for s in self.groups[k]:
-            if not self.board.sim.resting[s]:
-                self.board.sim._apply(Damp(0.0, s, 0.0, self.harpsichord._absorption(s)))
+            self._apply_to(s, k, self.harpsichord.damper(s))
+
+    def _fall(self, k):
+        """The jacks of a key fall: each quill passes its string, then its damper lands."""
+        for s, quill, damper in self.harpsichord.falls(k):
+            self.later(quill, lambda s=s: self._apply_to(s, k, self.harpsichord.brush(s)))
+            self.later(damper, lambda s=s: self._apply_to(s, k, self.harpsichord.damper(s)))
+
+    def _apply_to(self, s, k, event):
+        if not self.board.sim.resting[s] and not self.held.get(k):       # the key may be down again
+            self.board.sim._apply(event)
 
     def note_on(self, note, velocity):
         k = self.key(note)
@@ -350,14 +360,14 @@ class LiveHarpsichord(Keyboard):
         if self.pedal_down:                  # no such pedal on the instrument: the fingers hold the keys
             self.waiting.add(k)
         else:
-            self.lay(k)
+            self._fall(k)
 
     def control(self, name, value):
         if name == "sustain":
             self.pedal_down = value >= 0.5
             if not self.pedal_down:
                 for k in self.waiting:
-                    self.lay(k)
+                    self._fall(k)
                 self.waiting.clear()
 
     def panic(self):
