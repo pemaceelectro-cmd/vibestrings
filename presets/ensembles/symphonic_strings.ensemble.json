@@ -5,18 +5,25 @@
   "name": "Symphonic strings, 46 players",
   "description": "",
   "provenance": "Numbers of players: the specification of VibeStrings, usual ones for the others. Seats and levels assumed",
+  "references": {
+    "microphones": "hall_ortf"
+  },
   "parameters": {
     "room": {
       "space": "concert_hall",
+      "size_m": [
+        19.1,
+        48.9,
+        17.75
+      ],
+      "walls": "hall_walls",
+      "ceiling": "plaster",
+      "floor": "seated_audience",
+      "scattering": 0.2,
       "conductor_m": [
         9.55,
         9.0
       ]
-    },
-    "microphones": {
-      "pair": "ORTF",
-      "distance_m": 3.0,
-      "height_m": 3.0
     },
     "humanization": {
       "amount": 1.0,

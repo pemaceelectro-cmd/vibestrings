@@ -2,7 +2,7 @@
 
 Usage: python python/tools/render_ensemble.py INPUT.mid OUTPUT.wav [--ensemble symphonic_strings]
            [--parts SECTION=TRACK[,TRACK...] ...] [--bars N] [--transpose SEMITONES] [--skip-unplayable]
-           [--amount X] [--synchronization X] [--seed N | --new-seed] [--workers N] [--stems FOLDER]
+           [--microphones ID] [--amount X] [--synchronization X] [--seed N | --new-seed] [--workers N] [--stems FOLDER]
 The tracks that have notes go to the sections in order, unless --parts says otherwise. A section without a part doubles another one if
 its preset says so (the double basses follow the cellos, an octave lower), else it is silent.
 Several notes at once in a part are shared between the players of the section (divisi).
@@ -58,6 +58,7 @@ def main():
     p.add_argument("midi")
     p.add_argument("wav")
     p.add_argument("--ensemble", default="symphonic_strings", help="id of a preset, such as string_quartet or chamber_orchestra")
+    p.add_argument("--microphones", help="id of a microphone preset, such as hall_decca_spots, instead of those of the ensemble")
     p.add_argument("--parts", nargs="+", metavar="SECTION=TRACK")
     p.add_argument("--bars", type=int)
     p.add_argument("--transpose", type=int, default=0)
@@ -73,6 +74,8 @@ def main():
     try:
         library = Library()
         doc = library.load("ensemble", args.ensemble)
+        if args.microphones:
+            doc.setdefault("references", {})["microphones"] = args.microphones
         human = doc["parameters"]["humanization"]
         human.update({k: v for k, v in (("amount", args.amount), ("synchronization", args.synchronization), ("seed", args.seed)) if v is not None})
         if args.new_seed:

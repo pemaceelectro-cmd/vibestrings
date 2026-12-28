@@ -1,4 +1,4 @@
-"""Write the body, instrument and ensemble presets of the library from the reference definitions in the code.
+"""Write the body, instrument, microphone and ensemble presets of the library from the reference definitions in the code.
 
 Usage: python python/tools/build_presets.py [OUTPUT_DIR]     (default: presets/)
 The definitions, with their sources, stay in `resonators/modal_body.py`, `electric/instruments.py`, and in the
@@ -14,7 +14,8 @@ from pluck_midi import INSTRUMENTS
 
 from vibestrings.instruments.grand_piano import PianoSettings
 from vibestrings.instruments.harpsichord import HarpsichordSettings
-from vibestrings.presets import bodies, instruments
+from vibestrings.ensemble.layout import seats
+from vibestrings.presets import bodies, ensembles, instruments, microphones
 from vibestrings.presets.library import FACTORY, FOLDERS, text_of, write
 from vibestrings.resonators import harpsichord_board as hb
 from vibestrings.resonators import modal_body as mb
@@ -63,8 +64,19 @@ CHAMBER = {
     "viola": ("Viola", "viola", -11.5, (15, 45), 1.4, None),
     "cello": ("Cello", "cello", -5.0, (60, 90), 1.4, None),
 }
-HALL, SMALL = ("concert_hall", (9.55, 9.0), 3.0, 3.0), ("chamber_hall", (6.15, 4.5), 2.8, 1.8)
-ENSEMBLES = {   # id: name, sections, players, (room, conductor, microphones behind and above), synchronization
+HALL, SMALL = ("concert_hall", (9.55, 9.0), "hall_ortf"), ("chamber_hall", (6.15, 4.5), "chamber_ortf")
+MICROPHONES = { # id: name, array, place (right of the conductor, behind, above the floor), tilt
+    "chamber_ortf": ("Chamber, ORTF", "ORTF", (0.0, 2.8, 1.8), 0.0),
+    "hall_ortf": ("Hall, ORTF", "ORTF", (0.0, 3.0, 3.0), 0.0),
+    "hall_ab": ("Hall, AB", "AB", (0.0, 3.0, 3.0), 0.0),
+    "hall_xy": ("Hall, XY", "XY", (0.0, 2.0, 3.0), -15.0),
+    "hall_nos": ("Hall, NOS", "NOS", (0.0, 3.0, 3.0), 0.0),
+    "hall_blumlein": ("Hall, Blumlein", "Blumlein", (0.0, 2.5, 3.0), 0.0),
+    "hall_mid_side": ("Hall, Mid-Side", "Mid-Side", (0.0, 2.5, 3.0), 0.0),
+    "hall_decca": ("Hall, Decca tree", "Decca tree", (0.0, 0.8, 3.3), 0.0),
+    "hall_decca_spots": ("Hall, Decca tree and a spot on each section", "Decca tree", (0.0, 0.8, 3.3), 0.0),
+}
+ENSEMBLES = {   # id: name, sections, players, (room, conductor, microphones), synchronization
     "solo_violin": ("Solo violin", {"violin_1": CHAMBER["violin_1"][:3] + ((-15, 15), 1.4, None)}, (1,), SMALL, 0.0),
     "duo": ("Duo, violin and cello", {k: CHAMBER[k] for k in ("violin_1", "cello")}, (1, 1), SMALL, 0.0),
     "string_quartet": ("String quartet", CHAMBER, (1, 1, 1, 1), SMALL, 0.0),
@@ -184,13 +196,23 @@ def ensemble_parameters(sections, players, scene, together):
             rows[-1]["doubles"] = doubles
         if count > 1:
             rows[-1]["musicians"] = [dict(player=1, profile="leader")]
-    space, conductor, behind, above = scene
-    return dict(room=dict(space=space, conductor_m=list(conductor)), microphones=dict(pair="ORTF", distance_m=behind, height_m=above),
+    space, conductor, _ = scene
+    return dict(room=dict(ensembles.room_values(space), conductor_m=list(conductor)),
                 humanization=dict(amount=1.0, synchronization=together, seed=1), sections=rows)
 
 
+def _add_spots(doc):
+    """One over each section of the 46 players, on time with the tree."""
+    name, *what = ENSEMBLES["symphonic_strings"]
+    scene = ensembles.build(envelope("ensemble", "x", name, "", ensemble_parameters(*what)), None, microphones.build(doc))
+    places = seats(scene)
+    for s in scene.sections:
+        doc["parameters"]["spots"].append(microphones.spot_over(s.name, places[s.id], scene.conductor))
+    microphones.align(doc, [p for rows in places.values() for p in rows], scene.conductor)
+
+
 def documents():
-    """Every body, instrument and ensemble preset."""
+    """Every body, instrument, microphone and ensemble preset."""
     out = [envelope("body", k, name, source, body_parameters(spec)) for k, (name, spec, source) in BODIES.items()]
     for id_, (name, tool, body, source) in SOUNDS.items():
         p = INSTRUMENTS[tool]
@@ -211,8 +233,13 @@ def documents():
         dict(kind="harpsichord", harpsichord=dict(registration=s.registration, a4_hz=s.a4, temperament=s.temperament, unison_cents=s.unison,
                                                   voicing=s.voicing, action_noise=s.noise)),
         references={"body": "harpsichord"}))
+    for id_, (name, array, place, tilt) in MICROPHONES.items():
+        out.append(envelope("microphones", id_, name, "Shape of the array: usual one. Place assumed", dict(array=microphones.new_array(array, place, 0.0, tilt), spots=[])))
+        if id_.endswith("spots"):
+            _add_spots(out[-1])
     for id_, (name, *what) in ENSEMBLES.items():
-        out.append(envelope("ensemble", id_, name, "Numbers of players: the specification of VibeStrings, usual ones for the others. Seats and levels assumed", ensemble_parameters(*what)))
+        out.append(envelope("ensemble", id_, name, "Numbers of players: the specification of VibeStrings, usual ones for the others. Seats and levels assumed", ensemble_parameters(*what),
+                            references={"microphones": what[2][2]}))
     return out
 
 

@@ -7,8 +7,8 @@ reverb reduced from VibeReverb. A first bow (stage 4) plays violin, viola,
 cello and double bass strings. A felt hammer (stage 5) plays a grand piano of 88 keys with
 its three pedals, and quills play a French harpsichord with three choirs of strings. MIDI files can be rendered offline. Two electric guitars and three basses give the raw signal
 of their pickups. An electromagnetic sustainer can drive their strings. Fingering is chosen automatically, and articulations (harmonics,
-spiccato, tremolo, hammer-ons, bends...) can be played. A window edits strings, bodies and
-instruments, saved as presets, and plays them on demand, or live from a MIDI keyboard (stage 8).
+spiccato, tremolo, hammer-ons, bends...) can be played. Ensembles of up to 100 bowed players sit in a room, heard through any number of
+microphones (stage 10). A window edits strings, bodies, instruments, ensembles and microphones, saved as presets, and plays them on demand, or live from a MIDI keyboard (stage 8).
 Live playing has not been tried yet with a real MIDI keyboard. An instrument can be exported, with all that was computed for it, to one file for
 the C++ plug-in: VST3, CLAP and a standalone application (`docs/PLUGIN.md`).
 
@@ -45,7 +45,7 @@ To play live, choose an instrument in the "Play" tab, press Start, and play with
 instrument prepares it, for up to a minute and a half; the result is kept in `VibeStrings/cache`. Windows needs nothing more for MIDI; on Linux and
 macOS, install python-rtmidi: `pip install -e "python[dev,gui,midi]"`.
 
-To play a MIDI file with an ensemble, from one violin to 46 strings: `python python/tools/render_ensemble.py piece.mid piece.wav --ensemble symphonic_strings`. The tracks go to the
+To play a MIDI file with an ensemble, from one violin to 46 strings: `python python/tools/render_ensemble.py piece.mid piece.wav --ensemble symphonic_strings`, with `--microphones hall_decca_spots` for others than those of the ensemble. The tracks go to the
 sections in order (`--parts` changes that). It is computed, not live. `python python/tools/quartet_midi.py piece.mid 17 26` writes a piece to try.
 
 The editors need Tkinter, which comes with Python on Windows (`apt install python3-tk` on Debian and Ubuntu). Without
@@ -66,7 +66,7 @@ Tested only on Linux, Python 3.12 and 3.13, NumPy/Numba 0.68, SciPy 1.18.
 - `samples/`: listening samples rendered by the current code.
 - `presets/strings/`: string definitions. `provenance` says which values are
   published and which are assumed.
-- `presets/bodies/`, `presets/instruments/`: the 10 bodies and 14 instruments of the engine, and in `presets/ensembles/` 5 ensembles, written by
+- `presets/bodies/`, `presets/instruments/`: the 10 bodies and 14 instruments of the engine, in `presets/ensembles/` 5 ensembles, and in `presets/microphones/` 9 arrays, written by
   `python python/tools/build_presets.py` from the definitions in the code.
 
 License: GPL-3.0 is planned; "only" or "or later" is not decided, so no LICENSE file yet.

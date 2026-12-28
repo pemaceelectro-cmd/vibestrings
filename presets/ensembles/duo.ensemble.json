@@ -5,18 +5,25 @@
   "name": "Duo, violin and cello",
   "description": "",
   "provenance": "Numbers of players: the specification of VibeStrings, usual ones for the others. Seats and levels assumed",
+  "references": {
+    "microphones": "chamber_ortf"
+  },
   "parameters": {
     "room": {
       "space": "chamber_hall",
+      "size_m": [
+        12.3,
+        22.9,
+        10.2
+      ],
+      "walls": "gypsum_board",
+      "ceiling": "plaster",
+      "floor": "audience_and_stage",
+      "scattering": 0.2,
       "conductor_m": [
         6.15,
         4.5
       ]
-    },
-    "microphones": {
-      "pair": "ORTF",
-      "distance_m": 2.8,
-      "height_m": 1.8
     },
     "humanization": {
       "amount": 1.0,

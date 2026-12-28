@@ -8,6 +8,8 @@ import pytest
 tk = pytest.importorskip("tkinter")
 
 from vibestrings import audition  # noqa: E402
+from vibestrings.acoustics.scene import ROOMS  # noqa: E402
+from vibestrings.ensemble.layout import seats  # noqa: E402
 from vibestrings.gui import editor as editor_module  # noqa: E402
 from vibestrings.gui import play_tab as play_tab_module  # noqa: E402
 from vibestrings.gui import widgets  # noqa: E402
@@ -350,7 +352,7 @@ def test_slap_shows_the_frets_and_can_be_undone(app):
 def test_everything_can_be_reached_at_800_by_600(app, zoom):
     """Bars are inside the window without overlap, and the rest is inside scrolled frames."""
     app.set_zoom(zoom)
-    for k in range(3):
+    for k in range(5):
         turn(app, k)
         assert (app.root.winfo_width(), app.root.winfo_height()) == (800, 600)
         for bar in (app.tools, app.listen):
@@ -368,7 +370,7 @@ def test_everything_can_be_reached_at_800_by_600(app, zoom):
 
 
 def test_every_preset_opens(app):
-    for k, type_ in enumerate(("string", "body", "instrument")):
+    for k, type_ in enumerate(("string", "body", "instrument", "ensemble", "microphones")):
         for entry in app.library.list(type_):
             editor = turn(app, k, entry.id)
             assert not editor.history.dirty
@@ -447,12 +449,151 @@ def test_the_worker_answers_the_newest_request(app):
     assert error is None and sound.dtype == np.float32 and np.max(np.abs(sound)) == pytest.approx(audition.PEAK)
 
 
+# --- ensembles and microphones
+
+class At:
+    """A place on a plan, for the mouse."""
+
+    def __init__(self, plan, x, y):
+        self.x, self.y = plan.at(x, y)
+
+
+def drag(app, plan, start, end):
+    plan._press(At(plan, *start))
+    for part in (0.3, 0.6, 1.0):
+        plan._drag(At(plan, *(a + part * (b - a) for a, b in zip(start, end))))
+        app.root.update()
+    plan._release(None)
+
+
+def test_a_player_is_moved_on_the_plan(app):
+    e = turn(app, 3, "string_quartet")
+    x, y, z = seats(e.scene)["viola"][0]
+    drag(app, e.plan, (x, y), (x + 1, y - 0.5))
+    assert seats(e.scene)["viola"][0] == pytest.approx((x + 1, y - 0.5, z), abs=0.03)
+    assert e.section == 2 and type_in(e.player, ("seat_m", 2), "1.6") and seats(e.scene)["viola"][0][2] == 1.6
+    app.undo()
+    app.undo()                                       # the whole drag is one step
+    assert not e.history.dirty and seats(e.scene)["viola"][0] == (x, y, z)
+    app.redo()
+    e.usual.invoke()
+    assert "musicians" not in e.sections[2] or not e.sections[2]["musicians"]
+    before = e.doc
+    drag(app, e.plan, (x, y), (0.1, y))              # through the wall: it stays where it still fitted
+    assert "does not fit" in app.status.cget("text").lower() and app.library.scene(e.doc) and before["id"] == e.doc["id"]
+
+
+def test_sections_are_added_changed_and_removed(app):
+    e = turn(app, 3, "chamber_orchestra")
+    type_in(e.row, ("players",), "5")
+    type_in(e.row, ("id",), "first")
+    e.tree.selection_set("3")
+    settle(app)
+    type_in(e.row, ("id",), "low")
+    assert e.sections[4]["doubles"]["section"] == "low" and e.scene.players == 21
+    e.add.invoke()
+    assert len(e.sections) == 6 and e.sections[5]["id"] == "low_2" and e.section == 5
+    doubles = row(e.row, "doubles", "section")
+    doubles.entry.current(1)
+    doubles._chosen(None)
+    assert e.sections[5]["doubles"] == {"section": "first", "semitones": 0} and row(e.row, "doubles", "semitones")
+    e.section, e.rank = 0, None
+    e.refresh()
+    e.remove.invoke()
+    assert "doubles" not in e.sections[4] and [s["id"] for s in e.sections][:2] == ["violin_2", "viola"]
+
+
+def test_the_room_can_be_changed(app):
+    e = turn(app, 3, "string_quartet")
+    size = row(e.form, "room", "size_m", 2)
+    assert type_in(e.form, ("room", "size_m", 2), "6") and e.scene.room.height == 6.0
+    type_in(e.form, ("room", "size_m", 0), "2")
+    assert "fit" in app.status.cget("text") and e.scene.room.width == 12.3 and size.value == 6
+    space = row(e.form, "room", "space")
+    space.entry.current(2)
+    space._chosen(None)
+    assert e.scene.room == ROOMS["concert_hall"]
+
+
+def test_microphones_are_moved_turned_and_mixed(app):
+    e = turn(app, 4, "hall_decca")
+    turn(app, 3, "symphonic_strings")
+    turn(app, 4)
+    assert e.scene.players == 46 and not e.problem
+    x, y = e.scene.conductor
+    drag(app, e.plan, (x, y + 0.8), (x + 1, y + 2))
+    assert e.array["position_m"] == pytest.approx([1.0, 2.0, 3.3], abs=0.05)
+    next(b for b in e.buttons.winfo_children() if "each" in b.cget("text")).invoke()
+    assert [s["name"] for s in e.spots] == [s.name for s in e.scene.sections] and all(0 < s["delay_s"] < 0.03 for s in e.spots)
+    e.tree.selection_set("4")
+    settle(app)
+    assert e.selected == 4 and type_in(e.row, ("gain_db",), "-3") and e.spots[1]["gain_db"] == -3
+    mark = next(m for m in e.plan.marks if m.key == 1)
+    u, v = e.plan._handle(mark)
+    e.plan._press(type("E", (), {"x": u, "y": v}))
+    a = e.plan.at(mark.x, mark.y)
+    e.plan._drag(type("E", (), {"x": a[0] + 50, "y": a[1]}))
+    e.plan._release(None)
+    assert e.spots[1]["yaw_deg"] == 90
+    kind = row(e.form, "array", "kind")
+    kind.entry.current(6)
+    kind._chosen(None)
+    assert e.array["kind"] == "Mid-Side" and len(e.array["channels"]) == 2 and len(e.spots) == 5 and row(e.form, "array", "width")
+    assert e.remove.instate(["!disabled"])
+    e.remove.invoke()
+    assert len(e.spots) == 4
+
+
+def test_an_ensemble_is_heard_through_the_microphones_on_the_screen(app):
+    turn(app, 3, "string_quartet")
+    e = turn(app, 4, "hall_xy")
+    type_in(e.form, ("array", "gain_db"), "-2")
+    app.play("phrase")
+    r = app.worker.requests[-1]
+    assert r.ensemble["id"] == "string_quartet" and r.microphones["parameters"]["array"]["gain_db"] == -2 and set(r.instruments) == {"violin", "viola", "cello"}
+    e.app.host.current(app.host_ids.index("symphonic_strings"))
+    app.host.event_generate("<<ComboboxSelected>>")
+    settle(app)
+    assert e.scene.players == 46
+    q = turn(app, 3)
+    app.host.current(app.host_ids.index("cello"))
+    app.play("note")
+    assert app.worker.requests[-1].section == "cello" and app.worker.requests[-1].microphones["id"] == q.doc["references"]["microphones"]
+
+
+def test_microphones_outside_of_the_room_are_told(app):
+    turn(app, 3, "string_quartet")
+    e = turn(app, 4, "chamber_ortf")
+    assert type_in(e.form, ("array", "position_m", 2), "12")
+    assert "do not fit" in e.problem
+    app.play("phrase")
+    assert not app.worker.requests and "do not fit" in app.status.cget("text")
+
+
+def test_an_ensemble_being_computed_can_be_stopped(app):
+    import time
+    from pathlib import Path
+    e = turn(app, 3, "duo")
+    worker = Worker()
+    try:
+        worker.ask(e.request(None, what="note"))
+        end = time.monotonic() + 60
+        while worker.answer() is None and not worker.news and time.monotonic() < end:
+            time.sleep(0.02)
+        assert "2 musicians" in worker.news
+        process, folder = worker.process, Path(worker.folder)
+        worker.forget()
+        assert not process.is_alive() and not folder.exists() and worker.answer() is None
+    finally:
+        worker.close()
+
+
 # --- live playing
 
 @pytest.fixture
 def live(app):
     """The « Play » tab with an instrument that plays."""
-    app.book.select(3)
+    app.book.select(app.live)
     settle(app)
     app.live.remote.pending.append({"what": "devices", "outputs": ["Speakers (WASAPI)", "Speakers (MME)"], "inputs": ["Keys"], "problem": "", "midi_problem": ""})
     settle(app)

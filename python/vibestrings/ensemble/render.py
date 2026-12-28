@@ -7,15 +7,16 @@ The result does not depend on the number of processes.
 from __future__ import annotations
 
 import itertools
+import multiprocessing
 import os
 import tempfile
+import threading
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
 
-from ..acoustics.microphone import stereo_pair
 from ..acoustics.room_reverb import RoomReverb
 from ..performance.bowed import FS_OUT
 from ..performance.bowing import RING, Bowed, gestures, play_part, schedule
@@ -114,6 +115,13 @@ class Clock:
         return self.times[tick]
 
 
+def leave_with_parent():
+    """Ends this process when the one that started it ends, even abruptly."""
+    parent = multiprocessing.parent_process()
+    if parent is not None:
+        threading.Thread(target=lambda: (parent.join(), os._exit(1)), daemon=True).start()
+
+
 def perform(ensemble, given, seconds, division, bar, folder, workers=None, skip_unplayable=False, say=lambda text: None):
     """Every musician plays; `Performance`, whose stems are a file in `folder`.
 
@@ -143,7 +151,7 @@ def perform(ensemble, given, seconds, division, bar, folder, workers=None, skip_
     shape = len(players), int(end * FS_OUT)
     path = Path(folder) / "stems.f32"
     np.memmap(path, dtype=np.float32, mode="w+", shape=shape).flush()
-    with ProcessPoolExecutor(workers) as pool:
+    with ProcessPoolExecutor(workers, initializer=leave_with_parent) as pool:
         # The low instruments take longest: they go first, so that the cores finish together.
         order = sorted(range(len(jobs)), key=lambda k: jobs[k][0].player.open[0])
         parts = dict(zip(order, pool.map(_rehearse, [jobs[k] for k in order])))
@@ -165,9 +173,8 @@ def perform(ensemble, given, seconds, division, bar, folder, workers=None, skip_
 def mix(ensemble, performance, tail=None):
     """[left/right, sample]: everyone on their seat, in one shared room."""
     places, levels = layout.seats(ensemble), {s.id: 10 ** (s.level_db / 20) for s in ensemble.sections}
-    x, y = ensemble.conductor
-    pair = stereo_pair((x, y + ensemble.pair_distance, ensemble.pair_height), ensemble.pair)
-    room = RoomReverb(ensemble.room, [places[s][rank] for s, rank in performance.who], pair, FS_OUT)
+    microphones = ensemble.microphones.microphones(ensemble.conductor)
+    room = RoomReverb(ensemble.room, [places[s][rank] for s, rank in performance.who], microphones, FS_OUT)
     gains = np.array([levels[s] for s, _ in performance.who])[:, None]
     tail = 1.1 * room.rt60.max() if tail is None else tail
     count = performance.stems.shape[1]

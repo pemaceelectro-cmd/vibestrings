@@ -12,7 +12,7 @@ import quartet_midi  # noqa: E402
 import render_ensemble  # noqa: E402
 
 from vibestrings.calibration.pitch import period_cents  # noqa: E402
-from vibestrings.ensemble import divisi, layout, musician, render  # noqa: E402
+from vibestrings.ensemble import divisi, layout, listen, musician, render  # noqa: E402
 from vibestrings.performance.score import Sound, load  # noqa: E402
 from vibestrings.presets.fields import PresetError  # noqa: E402
 from vibestrings.presets.library import Library  # noqa: E402
@@ -63,6 +63,9 @@ def broken(doc, path, value):
     (("sections", 0, "seats", "row_m"), 5.0, "does not fit"),
     (("sections",), [], "at least one"),
     (("room", "conductor_m"), [9.5, 47.0], "microphones"),
+    (("room", "size_m"), [19.0, 7.0, 10.0], "does not fit|do not fit"),
+    (("room", "size_m"), [19.0, 0.5, 10.0], "Length"),
+    (("room", "walls"), "cheese", "Walls"),
     (("humanization", "amount"), 3.0, "Differences")])
 def test_a_wrong_ensemble_is_refused(library, path, value, message):
     with pytest.raises(PresetError, match=message):
@@ -240,3 +243,40 @@ def test_two_sections_in_unison_keep_their_notes(tmp_path):
     from test_midi import note, write
     path = write(tmp_path / "a.mid", [note(0, 480, 60), note(0, 480, 60)])
     assert len(load(path)[0][0]) == 1 and len(load(path, together=False)[0][0]) == 2
+
+
+# Listening in the editors
+
+def heard_by(library, microphones, **kw):
+    doc = library.load("ensemble", "duo")
+    parts = {}
+    for id_ in ("violin", "cello"):
+        instrument = library.load("instrument", id_)
+        parts[id_] = instrument, *library.parts(instrument)
+    return listen.EnsembleRequest(doc, library.load("microphones", microphones), parts, "note", **kw)
+
+
+def test_only_what_changed_is_computed_again(library, tmp_path, monkeypatch):
+    calls, perform = [], render.perform
+    monkeypatch.setattr(render, "perform", lambda *a, **k: calls.append(1) or perform(*a, **k))
+    listener = listen.Listener(tmp_path)
+    near = listener.render(heard_by(library, "chamber_ortf"))
+    far = heard_by(library, "hall_blumlein")
+    far.ensemble["parameters"]["room"]["ceiling"] = "concrete"
+    far.ensemble["parameters"]["sections"][0]["level_db"] = -3.0
+    assert near.shape[1] == 2 and not np.allclose(listener.render(far)[:20000], near[:20000])
+    alone = [listener.render(heard_by(library, "chamber_ortf", section=s)) for s in ("violin_1", "cello")]
+    assert len(calls) == 1 and np.allclose(sum(alone), near, atol=1e-3 * np.abs(near).max())
+    changed = heard_by(library, "chamber_ortf")
+    changed.ensemble["parameters"]["humanization"]["seed"] = 2
+    listener.render(changed)
+    assert len(calls) == 2
+
+
+def test_every_section_has_a_note_it_can_play(library):
+    for id_ in ("string_quartet", "symphonic_strings"):
+        sections = library.build(library.load("ensemble", id_)).sections
+        for what in ("note", "phrase"):
+            for s, sounds in zip(sections, listen.music(sections, what).values()):
+                low, high = render._range(s.style.player)
+                assert all(low <= n.pitch <= high for n in sounds), s.name

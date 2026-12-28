@@ -7,10 +7,11 @@
 | `*.string.json` | One string: length, pitch, effective properties or construction, losses, torsion. Schema 1 or 2, see ALGORITHMS.md | `presets/strings/` |
 | `*.body.json` | One body, schema 1 | `presets/bodies/` |
 | `*.instrument.json` | A body, its strings and how they are played, schema 1 | `presets/instruments/` |
-| `*.ensemble.json` | Sections, seats, room, microphones, differences between musicians, schema 1 | `presets/ensembles/` |
+| `*.ensemble.json` | Sections, seats, room, differences between musicians, and the microphones they use, schema 1 | `presets/ensembles/` |
+| `*.microphones.json` | A stereo array, spot microphones and their channels, schema 1 | `presets/microphones/` |
 
 Values are in SI units, with the unit in the name of the key. The editors show them in the usual units. Limits, labels and units
-are declared once, in `vibestrings/presets/strings.py`, `bodies.py`, `instruments.py` and `ensembles.py`: the same declaration checks the files
+are declared once, in `vibestrings/presets/strings.py`, `bodies.py`, `instruments.py`, `ensembles.py` and `microphones.py`: the same declaration checks the files
 and makes the forms.
 
 All share an envelope: `schema_version`, `type`, `id` (also the file name), `name`, `description`, `provenance`,
@@ -44,30 +45,42 @@ hollow, end, hardness, friction, and optionally height and hardness of the frets
 `grip` of a string, optional, is the extra bow force at the end of the attack of the loudest notes, as a share of the usual one (0.8: 80 % more). It grows from velocity 96, where there is none, to 127; the attack is then shorter too, down to half, even under `least_attack_s`.
 `bow.landing` gives the shares of the speed and force of the bow when it meets a string; when null, the bow starts at rest with half the force, or moving on a string that it has just left. The piano and the harpsichord keep their strings, hammers and jacks in the code and only expose their settings.
 
-`python python/tools/build_presets.py` writes the bodies, the instruments and the ensembles of the repository from the definitions in the code.
+`python python/tools/build_presets.py` writes the bodies, the instruments, the microphones and the ensembles of the repository from the definitions in the code.
 A test checks that both give the same engine objects, so run it again after a change in the code. The MIDI tools still use the
 definitions of the code, not the presets.
 
 ### Ensembles
 
-There is no editor for them yet: edit a copy of the file in `VibeStrings/presets/ensembles`, under another `id`. `render_ensemble.py --ensemble` takes the id.
+Made in the Ensemble tab. `render_ensemble.py --ensemble` takes the id.
 Delivered: `solo_violin`, `duo`, `string_quartet`, `chamber_orchestra` (8, 6, 4, 4, 2) and `symphonic_strings` (16, 10, 10, 6, 4).
 
 - `sections`: each has an `id`, a `name`, the id of a bowed `instrument`, a number of `players`, a `level_db`, and `seats`: a sector around the conductor (0° towards the back of the stage,
   positive to the right as heard from the hall), and the distances between rows, desks and the two players of a desk. `doubles`, optional, names the section whose part it plays when the score has none for it.
 - `musicians`, optional: the players that differ from the section, by number from 1, with a `profile` (`usual`, `leader`, `discreet` or `expressive`), a `level_db` or a `seat_m` [x, y, z].
 - `humanization`: `amount` (0 to 2, 1 is usual), `synchronization` (0 to 1) and `seed`; a null seed gives another performance each time.
-- `room`: one of the four rooms and the place of the conductor. `microphones`: a pair, its distance behind the conductor and its height.
+- `room`: `space`, one of the four rooms, the place of the conductor, and what differs from that room: `size_m` [width, length, height], `walls`, `ceiling`, `floor`, `scattering`.
+- `references.microphones`: the id of a microphone preset. Older files have a `microphones` block instead, with a pair, its distance behind the conductor and its height; they still load.
+
+### Microphones
+
+All places are counted from the conductor, so that a preset serves in several rooms: `position_m` is [to the right, behind (towards the hall), above the floor].
+`yaw_deg` is 0 towards the back of the stage and positive to the right; a negative `tilt_deg` looks down.
+Delivered: `chamber_ortf`, and for the orchestra `hall_ortf`, `hall_ab`, `hall_xy`, `hall_nos`, `hall_blumlein`, `hall_mid_side`, `hall_decca` and `hall_decca_spots`. Their places are assumed.
+
+- `array`: its `kind`, place, direction and shape (`spacing_m`, `angle_deg`, `forward_m` for the centre of a Decca tree, `width` for the side signal of Mid-Side), the `pattern`
+  (`omni`, `cardioid`, `hypercardioid` or `figure_8`; the middle one for Mid-Side), its `gain_db`, and one entry of `channels` for each of its microphones.
+- `spots`: up to 32, each with a `name`, a place, a direction, a `pattern`, its channel, and `inverted` for the polarity.
+- A channel has `on`, `gain_db`, `pan` (-1 to 1) and `delay_s`.
 
 ### Folders
 
 The presets of VibeStrings are never written by the editors. Yours are in `VibeStrings/presets` in your home folder, or in
 `$VIBESTRINGS_HOME/presets`. "Export" writes one file that also carries (`embedded`) the strings and the body that an instrument
-needs, to give it to someone. "Open" reads such a file.
+needs, or the instruments and microphones of an ensemble, to give it to someone. "Open" reads such a file.
 
 ## The window
 
-`python -m vibestrings.gui`, with four tabs: Strings, Bodies, Instruments, Play. It is usable from 800 × 600, with a zoom from 80 to
+`python -m vibestrings.gui`, with six tabs: Strings, Bodies, Instruments, Ensemble, Microphones, Play. It is usable from 800 × 600, with a zoom from 80 to
 200 %; what does not fit is reached with scroll bars.
 
 - Every number can be typed, with a point or a comma, or set with its slider or the arrow keys. A value that cannot be used is
@@ -78,6 +91,14 @@ needs, to give it to someone. "Open" reads such a file.
   goes back and forth between the last two sounds. The computation takes a few seconds, longer the first time, and the window stays
   usable meanwhile. All sounds are played at the same peak level.
 - A string or a body is heard on the instrument chosen next to the buttons.
+
+The "Ensemble" and "Microphones" tabs show the room from above, the stage at the top:
+
+- Drag a player, the conductor, the array or a spot to move it. The end of the arrow of a chosen microphone turns it. Heights are typed. "Whole room" shows all of it.
+- "Phrase" plays a few chords, "Note" a single one, by all the sections or by the one chosen in "On". The musicians play once, which is long:
+  40 s for the phrase with 46 of them on 4 cores. Then another room, other seats, levels or microphones only take a new mix: 0.5 s for a quartet, 7 s for the 46 through 8 microphones. "Stop" gives the processors back.
+- The Microphones tab shows and plays the ensemble chosen in "On": at first the one on the screen of the Ensemble tab, saved or not.
+- "Spot on each section" puts a microphone over each one, at -8 dB, panned to its place and on time with the array. "Align delays" does the last part again after a move.
 
 The "Play" tab plays the instrument live, one MIDI input at a time:
 
@@ -95,4 +116,6 @@ The "Play" tab plays the instrument live, one MIDI input at a time:
 ![Strings](images/editor_strings.png)
 ![Bodies](images/editor_bodies.png)
 ![Instruments](images/editor_instruments.png)
+![Ensemble](images/editor_ensemble.png)
+![Microphones](images/editor_microphones.png)
 ![Play](images/editor_play.png)

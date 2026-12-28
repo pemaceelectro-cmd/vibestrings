@@ -13,6 +13,10 @@
 | Wound strings | Effective properties from construction, or a measured inharmonicity instead of the computed stiffness | Compared with published guitars |
 | String files | Schema 2: `axial_stiffness_n` or a `construction` block. Schema 1 still loads, without tension variation | Proposed |
 | Room reverb | Simplified VibeReverb rewritten in `acoustics/`, one shared network; not a binding to the C++ plug-in | Tested, listening pending |
+| Microphones | Any number, each with two signed gains to the stereo outputs; one shared tail matched to what they hear in a diffuse field, instead of one tail per microphone | Tested, listening pending |
+| Microphone presets | Their own files, `.microphones.json`, with places counted from the conductor | Proposed in the specification, now used |
+| No filter on the path of a spot microphone | US 7,702,116 (indexed as active until 2029) claims a low-pass filter, a delay and an attenuator in series for each spot: see PATENTS.md 6.17 | Provisional, claims to be read |
+| Moving a microphone while the sound plays | Not done: the editors mix again between two sounds. Needed when the plug-in gets the room (stage 12) | Open |
 | Room coordinates | x left to right facing the stage, y from the stage to the back, z up, as in VibeReverb | Proposed |
 | Bow | Hair 10 mm wide by default (0 = one point), thermal rosin friction, torsion, trajectories of speed and force | Tested, listening pending |
 | Slurs and vibrato | Moving delay on the prepared string (`PitchCurve`) | Tested |
@@ -30,7 +34,7 @@
 | Harmonics, sul ponticello, sul tasto, hammer-on, pull-off | Light finger, travelling bow and moving string end in the kernel | Tested, listening pending |
 | Vibrato | Irregular from cycle to cycle, each instrument as measured on recorded notes; behind a fret the pitch only rises | Tested; violin accepted by ear, the others pending |
 | Neck of solid instruments | Bending modes lumped at the bridge, participation from the stopped length | Tested, Q assumed |
-| Editors | Strings, bodies and instruments first; the ensemble, the microphones and the performance come with stages 8 to 10 | Chosen by Pierre, 2026-12-27 |
+| Editors | Strings, bodies and instruments first; the ensemble and the microphones came with stage 10, the performance is in the Play tab | Chosen by Pierre, 2026-12-27 |
 | Listening in the editors | A note or a phrase computed on demand in a second process, then played; no live keyboard before stage 8 | Chosen by Pierre, 2026-12-27 |
 | Size of a body | Computed modes follow the size and the wood; modes changed by hand and measured low modes stay | Chosen by Pierre, 2026-12-27 |
 | Live playing | Its own process, away from the window; one instrument at a time; filters prepared for one stop out of four semitones, kept on disk | Tested; listening and MIDI keyboard pending |

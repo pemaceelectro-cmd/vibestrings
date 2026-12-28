@@ -126,7 +126,7 @@ def fdn(left, right, n, pos, lines, delay, coef, state, sign, io_gain, turn_dept
 def process(
     sources, out, frames, chunk, levels,
     # direct and image paths
-    direct_whole, direct_taps, image_whole, image_taps, image_class, class_coef,
+    direct_whole, direct_taps, image_whole, image_taps, image_class, class_coef, mix,
     # early diffuse field
     field_delay, field_gain, field_group, field_coef,
     # late reverb
@@ -136,7 +136,7 @@ def process(
     pos, source_lines, class_state, field_line, field_state, late_line, late_state,
     in_lines, out_lines, fdn_lines, fdn_state, cross_state,
     # scratch
-    bus, field, wet, work,
+    bus, field, wet, work, heard,
 ):
     source_size = source_lines.shape[1] // 2
     line_size = field_line.shape[0] // 2
@@ -148,20 +148,31 @@ def process(
         bus[:] = 0.0
         field[:] = 0.0
         work[:] = 0.0
-        # --- each source: direct sound and images, per microphone ---------------
+        # --- each source, then each microphone: direct sound and images ----------
         for s in range(sources.shape[0]):
             x = sources[s, done:done + n]
             line = source_lines[s]
             write_line(line, source_size, p, x, n)
             for i in range(n):
                 work[0, i] += x[i]
-            for m in range(2):
+        # heard: what one microphone gets, by class of reflection, the direct sound last.
+        classes = bus.shape[1]
+        for m in range(mix.shape[0]):
+            heard[:] = 0.0
+            for s in range(sources.shape[0]):
+                line = source_lines[s]
                 if levels[0] != 0.0:
-                    add_path(line, source_size, p, direct_whole[s, m], direct_taps[s, m],
-                             out[m, done:done + n], n)
+                    add_path(line, source_size, p, direct_whole[s, m], direct_taps[s, m], heard[classes], n)
                 for k in range(image_whole.shape[2]):
-                    add_path(line, source_size, p, image_whole[s, m, k], image_taps[s, m, k],
-                             bus[m, image_class[s, k]], n)
+                    add_path(line, source_size, p, image_whole[s, m, k], image_taps[s, m, k], heard[image_class[s, k]], n)
+            for side in range(2):
+                g = mix[m, side]
+                if g != 0.0:
+                    for i in range(n):
+                        out[side, done + i] += g * heard[classes, i]
+                    for c in range(classes):
+                        for i in range(n):
+                            bus[side, c, i] += g * heard[c, i]
         for m in range(2):
             for i in range(n):
                 out[m, done + i] *= levels[0]
