@@ -37,6 +37,7 @@ STYLES = {
                           grip=(0.8, 0.8, 0.8, 0.6), landing=None), fingering.BASS, 0.25, 2.5),
 }
 
+
 def perform(path, instrument="violin", transpose=0, bars=None, voices=None, body=None, skip_unplayable=False):
     """(sound, notes of each part, their tuning errors)."""
     style = STYLES[instrument]
