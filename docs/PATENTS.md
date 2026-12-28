@@ -371,6 +371,11 @@ Use this table during technical design and code review.
   - US10978031B2 and US7429699B2 could not be opened: **not checked**.
   - VS-P01, VS-P02 (its text names longitudinal vibration) and VS-P06 remain open. A screening, not an exhaustive search.
 
+**Evening of the soundboard (2026-12-28).** `tools/voice_piano.py` solves a regularised least-squares problem (textbook) for the radiation of each mode, so that levels per key and frequency follow smooth
+curves set on levels of recorded notes. The strings, the hammers and the coupling are still computed in time; no partial is computed or stored in advance for synthesis (VS-P01) and no recording becomes modes (VS-P05).
+Searched (web, two queries on fitted radiation of soundboard modes and on levels from key to key): US8729376, US9293126, US7915515 and US8115092 came back, all listed above; no claim on such a fit was seen.
+VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
+
 ### 6.7 Electromagnetic sustainer (2026-12-26)
 
 - **Origin:** principle of US4075921 (Heet, two coils and an amplifier, reversed current for harmonics), indexed as expired; own discretisation on the lines of the string.

@@ -20,6 +20,7 @@
 | Piano | Strings and hammers interpolated from five published keys of a Steinway D; decay and balance set on recorded notes of a Yamaha C5 (CC BY 3.0) | Tested, listening pending |
 | Piano dampers | Loss at each round trip, the same for all partials, instead of a resistance at one point, which would leave some partials ringing | Tested |
 | Piano soundboard, second version | Mobility falling with frequency, little low-frequency motion in the treble, two microphones | Tested, listening pending |
+| Tone and noise of the piano, third version | Key noise set per key and much weaker, faster decay and lighter hammers in the treble, radiation evened from key to key, all on levels and decays of recorded notes | Tested, listening pending |
 | Metallic bass and noise of the piano | Waves along the strings in a second waveguide, noise of the keys from damped modes set on recorded levels | Tested, listening pending |
 | Speed of the piano | Strings below C#6 and the soundboard at 48 kHz, the others at 96 kHz; damped strings not computed once still; one vibration axis | Tested, listening pending |
 | Pickups | Published flux law read on the lines, passive circuit integrated exactly, 96 kHz; the pickup never acts on the string | Tested, listening pending |

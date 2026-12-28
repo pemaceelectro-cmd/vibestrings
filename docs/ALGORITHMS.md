@@ -206,8 +206,8 @@ from its strings.
 
 | Key, 1.5 m/s | A0 | D#1 | C2 | C3 | C4 | C5 | C6 | C7 | A7 |
 |---|---|---|---|---|---|---|---|---|---|
-| Last contact, ms | 2.4 | 5.5 | 3.3 | 2.9 | 2.1 | 1.7 | 1.3 | 1.0 | 0.9 |
-| Peak force, N, all strings | 22 | 20 | 23 | 15 | 20 | 23 | 27 | 35 | 38 |
+| Last contact, ms | 2.4 | 5.5 | 3.3 | 2.9 | 2.1 | 1.7 | 1.1 | 0.6 | 0.4 |
+| Peak force, N, all strings | 22 | 20 | 23 | 15 | 20 | 23 | 24 | 24 | 21 |
 
 Askenfelt and Jansson measured about 4 ms in the bass and less than 1 ms at the top, and on C4 about 20 % more or less from
 piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s.
@@ -222,25 +222,27 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
 - **Inharmonicity** follows from these dimensions. Against the recorded notes of another piano (Yamaha C5): within 20 %
   from C3 to C6 except F#2 (30 % low); in the bass it is 2 to 3 times lower. The C5 is shorter (about 2 m against 2.74 m).
 - **Hammers.** Mass, `K` and `p` of the same table. The five felts scatter a lot, so straight lines are fitted along the
-  keyboard. Felt damping `h` = 0.10 s/m is assumed. The strike point is 12 to 13 % of the length, as published.
-- **Unisons.** Strings are 0.15 to 0.35 cent apart (assumed; twice more made high partials beat and fade too early) and always the same for a key. They push the
+  keyboard. From C5 up they are made lighter (0.3 times at the top) and harder: with the plain lines the hammer stayed a whole period or more on the string and cancelled
+  the fundamental of some notes (A#6 30 dB too weak). Felt damping `h` = 0.10 s/m is assumed. The strike point is 12 to 13 % of the length, as published.
+- **Unisons.** Strings are 0.35 cent apart (assumed) and always the same for a key. They push the
   bridge together, then drift apart: the fast then slow decay described by Weinreich comes from this.
 - **Tuning.** Octaves are stretched on the partials of the strings: -3 cents at A0, 0 at A4, 16 at C7, 33 at C8. The bridge pulls strings that
   move together more than one alone, so `unison_offsets` puts the mean of partials 1 to 5 in tune. Seven keys tested: within 2.5 cents.
 - **Soundboard.** Below 1160 Hz, modes of a clamped plate with the density (0.05 per Hz and 1.26 m2) and losses (about 2.3 %)
   measured by Ege, Boutillon and Rebillat. Above, where they found that waves run between the ribs, twelve spaces have their own modes,
   one per 250 Hz at 2.5 kHz, felt by the strings near them. Only the motion perpendicular to the board is coupled.
-- **Mobility.** 1e-3 s/kg on average at 150 Hz, near the boards measured by others, falling to 3e-4 at 600 Hz and 1e-4 at 2 kHz: set on the decay
-  of 20 recorded notes. Median decay of the partials in the first second, in dB/s, from 60 Hz to 7 kHz (limits 200, 400, 800, 1600, 3200):
-  7 / 9 / 9 / 14 / 30 / 35, recorded 10 / 11 / 12 / 13 / 22 / 31. An earlier version had 27 between 800 and 1600 Hz, twice too fast.
-- **Narrow treble.** The strings of the treble hardly move the board at low frequency: a factor 1 / (1 + (f_n / f)^2) on the modes, f_n from 70 Hz at C3 to
-  3.5 kHz at the top, and the shapes of a beam clamped at its ends. The form and `f_n` are assumed and set on the attack of recorded notes. Without it every note had the
-  same thump. Energy under the note in the first 40 ms: 5 to 6 dB more than the recorded notes on average from C3 up.
+- **Mobility.** 1e-3 s/kg on average at 150 Hz, near the boards measured by others, falling to 3e-4 at 600 Hz and 1e-4 at 2 kHz. A factor per key (`PIANO_EASE`), from 0.8 in the
+  bass to 6 at the top, makes the bridge easier to move for the treble: without it the partials of the recorded notes fell about twice as fast from A3 up. In the first quarter
+  of a second, between 2.5 and 4 kHz for example: 46 dB/s at A4 and 52 at A5, recorded 52 and 54, before 28 and 26.
+- **Narrow treble.** The strings of the treble hardly move the board at low frequency: a factor 1 / (1 + (f_n / f)^4) on the modes, f_n from 70 Hz at C3 to
+  3.5 kHz at the top, and the shapes of a beam clamped at its ends. The form and `f_n` are assumed. With a square instead of the fourth power, the easier bridge gave every note
+  of the middle the same thump at 100 to 160 Hz, 7 to 9 dB over the recorded notes; it is now about 6 dB under them.
 - **Radiation** is the pressure of each mode at two microphones 35 cm above the board (places assumed), summed over its shape, so the sound is in stereo.
-  Levels per band and for the treble are set on notes A0 to C8 of the Salamander Grand Piano (Yamaha C5, microphones close to the strings),
-  as for the violin family. Only levels, decays and partial frequencies were measured: no sound is used and nothing is converted into modes.
-  Difference with the recorded notes in third octaves, weighted by level: 7.2, 6.7 and 6.9 dB rms (0 to 40 ms, 40 to 250 ms, 0.25 to 1 s), against 8.0, 8.4 and 9.0
-  before the waves along the strings and the noise of the keys. Levels from key to key are within 4 dB of the recorded ones on most keys, up to 11 on a few in the fifth and sixth octaves.
+  A few modes near a node of the board made neighbouring keys jump by up to 10 dB. `tools/voice_piano.py` corrects the radiation of each mode, in and out of phase, so that the partials
+  of the 88 keys follow smooth curves of level along the keyboard; the result is written in `resonators/piano_voicing.py`. The curves are set on notes A0 to C8 of the
+  Salamander Grand Piano (Yamaha C5, A. Holm, CC BY 3.0, microphones close to the strings). Only levels, decays and partial frequencies were measured: no sound is used
+  and nothing is converted into modes. Level of a key around its neighbours: 1.3 dB rms, 3 at most, against 3 and 11 before.
+  The two microphones are about 1.8 rad apart, in a direction that turns with frequency: correlation 0.5 on average over the keys, 0.2 on the recorded notes (-0.8 to 0.7).
 - **Waves along the strings** (`axial_step`, keys up to F4). The transverse motion stretches the string: `T = EA (du/dx + y'^2 / 2)`. The square of the slope,
   mean over cells of one sample of longitudinal travel, feeds a small second waveguide with fixed ends (time constant 0.1 s, after Bank and Sujbert).
   This gives the phantom partials, at sums and doubles of the frequencies of the partials and strongest near the longitudinal modes, and their growth with the square of the level.
@@ -249,8 +251,9 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
   the plain ones: assumed, set on the phantom partials of five recorded notes. Between 0.6 and 2.2 kHz these are 4 dB too weak on average at forte (from 19 below to 11 above) and
   12 dB at mezzo forte. They take no energy from the transverse motion. Longitudinal modes fall within half a sample of travel, up to 8 % at F4.
 - **Noise of the keys** (`exciters/action_noise.py`). The key hits its bottom, then the damper lands and the key comes back on its rest. About 130 damped modes from 28 Hz to 3.8 kHz, at frequencies
-  drawn once, each key with its own shares and small changes at each blow. Level per band and decay are set on the notes C7 to C8, where no partial hides them, level in proportion to the
-  hammer speed as on three nuances. It fills the treble below the note, 20 to 50 dB too quiet before. The key bottom comes 12 ms after the blow when soft, with it at mezzo forte
+  drawn once, each key with its own shares and small changes at each blow. Level per band is given for seven keys, from the floor between the partials of recorded notes, and interpolated; level in proportion to the
+  hammer speed as on three nuances. A first version used the spectrum of the top octave for all keys: up to 27 dB too much above 1.8 kHz in the bass, and it rang too long. Noise against the note, A-weighted,
+  first 0.1 s at mezzo forte, seven keys from E2 to G7: 15 to 30 dB under it, against 2 to 18 before; from 50 to 250 ms, 31 to 39 dB under it. The key bottom comes 12 ms after the blow when soft, with it at mezzo forte
   and 3 ms before when loud (signs and order after Askenfelt and Jansson, values assumed). The release noise has the spectrum of recorded releases, 10 to 25 dB under the
   key bottom; its level comes from the settings of a sampler, not from a measurement. The noise is added to the sound and does not shake the strings. `render(noise=0)` leaves it out.
 - **Dampers** take a share of the wave at each round trip (60 dB in 0.5 s in the bass to 0.12 s at F6, assumed), equal for all

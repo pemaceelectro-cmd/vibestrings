@@ -12,6 +12,8 @@ from functools import lru_cache
 import numpy as np
 from scipy.linalg import eigh
 
+from .piano_voicing import VOICING
+
 AIR_SOUND_SPEED = 343.0
 AIR_DENSITY = 1.2
 
@@ -600,6 +602,9 @@ PIANO_MOBILITY = ((60, 1.2e-3), (150, 1.0e-3), (300, 6e-4), (600, 3e-4), (1160, 
 # attack of recorded notes, whose low thump almost vanishes in the treble.
 PIANO_NARROW = ((28, 40, 52, 64, 70, 76, 88), (70, 200, 380, 520, 900, 2200, 3500))
 PIANO_TREBLE = ((46, 58, 66, 74, 82), (2, 13, 21, 30, 22))        # key, dB: level of recorded high notes
+# The bridge moves more easily where the board is narrow, less on the bass bridge: key, factor on the mobility. Set on the first
+# quarter of a second of recorded notes, whose partials fall two to four times faster from A4 up than with one mobility for all.
+PIANO_EASE = ((1, 20, 30, 37, 49, 61, 73, 88), (0.8, 0.8, 1.0, 1.6, 2.8, 4.5, 6.0, 6.0))
 RIB_CUTOFF = 1160.0          # Hz
 
 
@@ -645,8 +650,13 @@ def piano_body(spec, keys):
     return _piano_body(spec, tuple(keys))[1]
 
 
+def unvoiced_piano_body(spec, keys):
+    """(mode keys, body) before `piano_voicing.py`: only for the tool that writes it."""
+    return _piano_body(spec, tuple(keys), False)
+
+
 @lru_cache(maxsize=8)
-def _piano_body(spec, keys):
+def _piano_body(spec, keys, voiced=True):
     """(mode keys, body). Soundboard under the strings of `keys` (1 to 88, one entry per string).
 
     Below 1160 Hz, the modes of a clamped plate with the mean mobility (s/kg) wanted at the
@@ -672,7 +682,7 @@ def _piano_body(spec, keys):
             f = _changed(spec.edits, names[-1], (f,))[0]
             motion = np.outer(_clamped(m, gx / a), _clamped(n, gy / b)) * (a / grid) * (b / grid)
             rows.append((f, _heard(motion, distance, f)))
-            shape.append(_clamped(m, x / a) * _clamped(n, y / b) / (1 + (narrow / f) ** 2))
+            shape.append(_clamped(m, x / a) * _clamped(n, y / b) / (1 + (narrow / f) ** 4))
     density = len(rows) / RIB_CUTOFF
     wanted = np.log([p[0] for p in spec.mobility]), np.log([p[1] for p in spec.mobility])
 
@@ -709,13 +719,17 @@ def _piano_body(spec, keys):
             motion = np.sin((n + 0.5) * np.pi * along / span + rng.uniform(0, np.pi)) * window
             strength = 0.10 * treble * np.sqrt(1000.0 / f) * rng.choice((-1.0, 1.0))
             rows.append((f, strength * _heard(motion / np.sqrt(np.sum(motion**2)), reach, f)))
-            shape.append(near / (1 + (narrow / f) ** 2))
+            shape.append(near / (1 + (narrow / f) ** 4))
             mass.append(overlap / (4 * mean_mobility(f) * step))
     freq = np.array([f for f, _ in rows])
     gain = 10 ** (np.interp(np.log(freq), np.log([p[0] for p in spec.trim]), [p[1] for p in spec.trim]) / 20)
     left, right = np.array([w for _, w in rows]).T * gain
+    if voiced:
+        # The same tone from key to key, as on a real piano: see tools/voice_piano.py. Modes that a larger board adds keep their own.
+        more = np.array([VOICING.get(name, (0.0, 0.0, 0.0, 0.0)) for name in names]) * ((np.abs(left) + np.abs(right)) / 2)[:, None]
+        left, right = left + more[:, 0] + 1j * more[:, 1], right + more[:, 2] + 1j * more[:, 3]
     ports = np.zeros((len(freq), 2 * len(keys)))
-    ports[:, 0::2] = np.array(shape)
+    ports[:, 0::2] = np.array(shape) * np.sqrt(np.interp(keys, *PIANO_EASE))
     q, mass = 1 / np.interp(freq, *zip(*spec.loss)), np.array(mass)
     for i, name in enumerate(names):
         for key, (_, own_q, own_mass, radiation) in spec.edits:

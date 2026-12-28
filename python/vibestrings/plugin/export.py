@@ -111,11 +111,11 @@ def _noise(noise, level, keys):
     out = dict(level=reals(level), frequency=noise.freq, decay=noise.rate, bottom_speed=reals(noise.action.bottom_speed),
                varied=np.sqrt(0.15) * np.sqrt([SHARED, 1 - SHARED]))
     for kind in ("bottom", "return"):
-        one = []
-        for key in keys:
+        one, sizes = [], np.array([noise.size(kind, key) for key in keys])
+        for key, size in zip(keys, sizes):
             both, *each = np.random.default_rng((key, kind == "return")).standard_normal((3, len(noise.freq)))
-            one.append(np.sqrt(0.85) * (np.sqrt(SHARED) * both + np.sqrt(1 - SHARED) * np.stack(each)) * noise.size[kind])
-        out |= {f"{kind}_fixed": np.array(one), f"{kind}_size": noise.size[kind]}
+            one.append(np.sqrt(0.85) * (np.sqrt(SHARED) * both + np.sqrt(1 - SHARED) * np.stack(each)) * size)
+        out |= {f"{kind}_fixed": np.array(one), f"{kind}_size": sizes if np.ptp(sizes, axis=0).any() else sizes[0]}
     return under("noise", out)
 
 
