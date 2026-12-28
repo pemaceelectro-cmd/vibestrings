@@ -117,6 +117,9 @@ def instrument_parameters(p, names, style):
         for row, least in zip(rows, q.least_attack):
             if least:
                 row["least_attack_s"] = least
+        for row, grip in zip(rows, q.grip):
+            if grip:
+                row["grip"] = grip
         out["bow"] = dict(
             speed_m_per_s=q.speed, attack_s=q.attack, bite=q.bite, lift=q.lift, force_relief=q.high_relief, high_force=q.high_force,
             finger_loss=3.0, damping_n_s_per_m=q.damping, landing=list(q.landing) if q.landing else None, reach_semitones=q.reach,

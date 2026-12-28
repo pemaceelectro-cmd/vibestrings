@@ -24,6 +24,9 @@ from .left_hand import beside_open, highest_stops, node, touch_range
 FS_OUT, FS = 48000, 96000
 # Stick of the bow thrown on the string: part of its mass, and hard wood on a thin contact. Assumed.
 STICK = Hammer(0.004, 3.0e7, 1.5, 0.3)
+# The grip of a loud attack. It starts above the first velocity and is whole at the second. The bow then reaches its speed in this share of
+# the usual time, and lets go of the extra force in this many seconds.
+GRIP_FROM, GRIP_FULL, GRIP_HASTE, GRIP_RELEASE = 96, 127, 0.5, 0.03
 TECHNIQUES = ("", "spiccato", "tremolo", "pizzicato", "col legno")
 
 
@@ -95,6 +98,7 @@ class Player:
     top_reach: int = 27            # the same on the highest string
     attack_growth: float = 0.0     # the attack grows as (pitch of the highest string over that of the string)^this
     least_attack: tuple = ()       # s, per string: however loud, the bow does not reach its speed sooner; empty: no limit
+    grip: tuple = ()               # extra force, as a share of the usual one, per string, at the end of the loudest attacks; empty: no grip
     tremolo_rate: float = 13.0     # strokes per second, assumed
     harmonic_force: float = 0.4    # share of the usual force when a light finger is on the string
 
@@ -139,6 +143,15 @@ class Player:
         haste: factor on the usual time, under 1 for a sharper attack. It does not go under `least_attack`."""
         usual = self.attack * 2 ** (self.attack_growth * (self.open[-1] - self.open[string]) / 12)
         return max(haste * usual, self.least_attack[string] if self.least_attack else 0.0)
+
+    def grip_on(self, string, velocity):
+        """(extra share of the force, factor on the time of the attack) for a loud note: the bow catches the string, then lets go.
+
+        The attack may then be shorter than `least_attack`: a short scratch is wanted here. (0, 1) up to `GRIP_FROM`."""
+        amount = min(1.0, max(0.0, (velocity - GRIP_FROM) / (GRIP_FULL - GRIP_FROM)))
+        if not self.grip or not self.grip[string] or not amount:
+            return 0.0, 1.0
+        return amount * self.grip[string], 1 - (1 - GRIP_HASTE) * amount
 
     def closer(self, semitones):
         """The bow follows the shorter string above the octave: factor on its distance to the bridge."""

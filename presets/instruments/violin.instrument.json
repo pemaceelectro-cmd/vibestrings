@@ -19,7 +19,8 @@
         "pluck_with": "finger",
         "bow_force_n": 0.38,
         "bow_to_bridge_m": 0.038,
-        "least_attack_s": 0.16
+        "least_attack_s": 0.16,
+        "grip": 0.8
       },
       {
         "string": "violin_d4",
@@ -29,7 +30,8 @@
         "pluck_with": "finger",
         "bow_force_n": 0.6,
         "bow_to_bridge_m": 0.03,
-        "least_attack_s": 0.085
+        "least_attack_s": 0.085,
+        "grip": 0.8
       },
       {
         "string": "violin_a4",
@@ -38,7 +40,8 @@
         "pluck_force_n": 1.5,
         "pluck_with": "finger",
         "bow_force_n": 0.41,
-        "bow_to_bridge_m": 0.03
+        "bow_to_bridge_m": 0.03,
+        "grip": 3.0
       },
       {
         "string": "violin_e5",
@@ -47,7 +50,8 @@
         "pluck_force_n": 1.7,
         "pluck_with": "finger",
         "bow_force_n": 0.23,
-        "bow_to_bridge_m": 0.03
+        "bow_to_bridge_m": 0.03,
+        "grip": 4.0
       }
     ],
     "left_hand": {

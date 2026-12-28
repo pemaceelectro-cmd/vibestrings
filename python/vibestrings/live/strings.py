@@ -6,6 +6,7 @@ import math
 import numpy as np
 
 from ..performance import slap, vibrato
+from ..performance.bowed import GRIP_RELEASE
 from ..performance.fingering import Neck
 from ..performance.left_hand import FRET_HEIGHT, PULL, beside_open, node
 from ..performance.one_note import over_board
@@ -15,6 +16,7 @@ from .sway import Sway
 
 PLUCKED = ("normal", "palm mute", "harmonic", "legato")
 BOWED = ("arco", "pizzicato", "spiccato", "tremolo", "sul ponticello", "sul tasto", "harmonic")
+GRIPPING = ("arco", "sul ponticello", "sul tasto")       # articulations whose loud notes catch the string
 PARTIALS = (2, 3, 4)
 FINGER_CENTS, FINGER_RATE = 12.0, 4.8        # vibrato of a plucked note with the wheel full up: assumed
 
@@ -286,7 +288,8 @@ class LiveBowed:
     def _attack(self, s, stop, velocity, kind, slurred):
         """The bow takes string s, or turns on it."""
         t, w, v = self.now(), self._weight(s, stop, kind), self.direction * self._pace(s, kind)
-        fast = self.player.attack_on(s, 1.5 - 0.7 * velocity / 127)
+        grip, haste = self.player.grip_on(s, velocity) if kind in GRIPPING and not slurred else (0.0, 1.0)
+        fast = haste * self.player.attack_on(s, 1.5 - 0.7 * velocity / 127)
         bite = 1.0 if slurred else self.player.bite * (0.85 + 0.25 * velocity / 127)
         fresh = s not in self.under
         self.strings.damp(s, 0.0)                    # the hand that stopped the string leaves it
@@ -309,7 +312,10 @@ class LiveBowed:
             self.tracks[s] = [(t, moving * v, weight * w)]
         elif not slurred:
             points.append((t + 0.3 * fast, 0.0, 0.6 * w))
-        points += [(t + fast, 0.9 * v, bite * w), (t + fast + 0.12, v, 1.05 * w)]
+        points.append((t + fast, 0.9 * v, (bite + grip) * w))
+        if grip:
+            points.append((t + fast + GRIP_RELEASE, 0.925 * v, bite * w))
+        points.append((t + fast + 0.12, v, 1.05 * w))
         self._set(s, points)
         if kind == "tremolo":
             self._shake(s, serial, fast)

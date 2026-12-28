@@ -260,6 +260,14 @@ def test_the_bow_starts_low_strings_more_slowly():
     assert limited.attack_on(0, 10.0) == 10 * even.attack
 
 
+def test_the_bow_grips_only_for_loud_notes():
+    player = replace(FIDDLER, grip=(0.8, 0.0, 3.0, 4.0))
+    assert FIDDLER.grip_on(0, 127) == player.grip_on(1, 127) == player.grip_on(0, 96) == (0.0, 1.0)      # none given, none on this string, not loud
+    assert player.grip_on(0, 127) == (0.8, 0.5)
+    more = [player.grip_on(2, v) for v in range(96, 128)]
+    assert all(a[0] < b[0] and a[1] > b[1] for a, b in zip(more, more[1:]))
+
+
 def test_legato_keeps_the_string_sounding_without_a_click():
     """T11: between slurred notes on a string, the level hardly falls and nothing cracks."""
     tune = (69, 71, 73, 74, 71)

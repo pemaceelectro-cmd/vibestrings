@@ -17,6 +17,11 @@ constexpr double kBack = 0.7;                          // share of the speed whe
 constexpr double kRetaken = 0.2;                       // s, silence under which the bow goes on in the same direction
 constexpr double kTravel = 0.03;                       // s, time constant of the place of the bow
 
+// The grip of a loud attack, as in python/vibestrings/performance/bowed.py: it starts above the first velocity and is whole at the second.
+constexpr double kGripFrom = 96.0, kGripFull = 127.0;
+constexpr double kGripHaste = 0.5;                     // the bow then reaches its speed in this share of the usual time
+constexpr double kGripRelease = 0.03;                  // s, to let go of the extra force
+
 double usualPlace(Articulation kind) { return kind == Articulation::SulPonticello ? 0.45 : kind == Articulation::SulTasto ? 1.6 : 1.0; }
 
 Neck limited(Neck neck, const StringBank& bank) {
@@ -56,6 +61,8 @@ BowStyle::BowStyle(const InstrumentFile& file) : neck(file, "stroke", 4.0) {
   leastAttack.assign(attack.size(), 0.0);
   if (const auto least = file.numbers("stroke/least_attack"); least.size() == attack.size())
     std::copy(least.begin(), least.end(), leastAttack.begin());
+  grip.assign(attack.size(), 0.0);
+  if (const auto more = file.numbers("stroke/grip"); more.size() == attack.size()) std::copy(more.begin(), more.end(), grip.begin());
   habit = {x[0], x[1], x[2], x[3], x[4]};
 }
 
@@ -163,7 +170,11 @@ void Bowed::leave(int s) {
 /// The bow takes a string, or turns on it.
 void Bowed::attack(int s, int stop, int velocity, Articulation kind, bool slurred) {
   const double t = now(), w = weight(s, stop, kind), v = direction_ * pace(kind);
-  const double fast = rise(s, 1.5 - 0.7 * velocity / 127.0), bite = slurred ? 1.0 : style_.bite * (0.85 + 0.25 * velocity / 127.0);
+  const bool grips = !slurred && (kind == Articulation::Arco || kind == Articulation::SulPonticello || kind == Articulation::SulTasto);
+  const double most = grips ? style_.grip[static_cast<std::size_t>(s)] : 0.0;
+  const double amount = most > 0.0 ? std::min(1.0, std::max(0.0, (velocity - kGripFrom) / (kGripFull - kGripFrom))) : 0.0;
+  const double grip = amount * most;                   // a loud note: the bow catches the string, then lets go
+  const double fast = (1.0 - (1.0 - kGripHaste) * amount) * rise(s, 1.5 - 0.7 * velocity / 127.0), bite = slurred ? 1.0 : style_.bite * (0.85 + 0.25 * velocity / 127.0);
   const bool fresh = !under_[s];
   strings_.damp(s, 0.0);                               // the hand that stopped the string leaves it
   under_[s] = true;
@@ -175,7 +186,8 @@ void Bowed::attack(int s, int stop, int velocity, Articulation kind, bool slurre
     later(kBounce, Bounced, s, serial_);
     return;
   }
-  const Point end[2] = {{t + fast, 0.9 * v, bite * w}, {t + fast + 0.12, v, 1.05 * w}};
+  const Point caught{t + fast, 0.9 * v, (bite + grip) * w}, settled{t + fast + 0.12, v, 1.05 * w};
+  const Point freed = grip > 0.0 ? Point{t + fast + kGripRelease, 0.925 * v, bite * w} : caught;      // the same point twice: no grip
   if (fresh) {
     double moving = style_.landing[0];
     if (!style_.moving) {                              // a bow that starts at rest on a ringing string fights with it, and scratches
@@ -184,9 +196,9 @@ void Bowed::attack(int s, int stop, int velocity, Articulation kind, bool slurre
     }
     tracks_[s].count = 0;
     tracks_[s].add({t, moving * v, style_.landing[1] * w});
-    set(s, {end[0], end[1]});
-  } else if (!slurred) set(s, {{t + 0.3 * fast, 0.0, 0.6 * w}, end[0], end[1]});
-  else set(s, {end[0], end[1]});
+    set(s, {caught, freed, settled});
+  } else if (!slurred) set(s, {{t + 0.3 * fast, 0.0, 0.6 * w}, caught, freed, settled});
+  else set(s, {caught, freed, settled});
   if (kind == Articulation::Tremolo) later(std::max(fast, 0.7 / style_.tremoloRate), Shake, s, serial_);
 }
 

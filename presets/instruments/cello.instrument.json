@@ -19,7 +19,8 @@
         "pluck_with": "finger",
         "bow_force_n": 0.6,
         "bow_to_bridge_m": 0.115,
-        "least_attack_s": 0.2
+        "least_attack_s": 0.2,
+        "grip": 0.6
       },
       {
         "string": "cello_g2",
@@ -29,7 +30,8 @@
         "pluck_with": "finger",
         "bow_force_n": 0.68,
         "bow_to_bridge_m": 0.115,
-        "least_attack_s": 0.13
+        "least_attack_s": 0.13,
+        "grip": 0.8
       },
       {
         "string": "cello_d3",
@@ -39,7 +41,8 @@
         "pluck_with": "finger",
         "bow_force_n": 0.72,
         "bow_to_bridge_m": 0.1,
-        "least_attack_s": 0.1
+        "least_attack_s": 0.1,
+        "grip": 0.9
       },
       {
         "string": "cello_a3",
@@ -49,7 +52,8 @@
         "pluck_with": "finger",
         "bow_force_n": 0.75,
         "bow_to_bridge_m": 0.085,
-        "least_attack_s": 0.08
+        "least_attack_s": 0.08,
+        "grip": 0.5
       }
     ],
     "left_hand": {
