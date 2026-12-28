@@ -49,7 +49,7 @@ Each musician of a bowed ensemble is computed: an instrument of their own (body 
 they are, *Together* how close their attacks are: at the far right they all start at once. The first one starts as the key is pressed, since nobody can play before it, and the others after.
 They all play every note: there is no divisi. The level stays about that of one player.
 
-When the ensemble takes more than 70 % of the time that the computer has, fewer musicians play, and the bottom line says how many ("Players 5 of 8"). They come back in a silence. An offline
+When the ensemble takes more than half of the time that the computer has, fewer musicians play, and the bottom line says how many ("Players 5 of 8"). They come back in a silence. An offline
 render of the host always has them all.
 
 ### Room and microphones
@@ -171,7 +171,7 @@ It was not measured again on the laptop, whose figures above are older.
 | Electric guitars | 0.12 to 0.14 | 0.13 to 0.15 | +0.01: their bodies have four modes, and gain nothing |
 | Basses | not changed, within the noise of the measure | | |
 
-**Ensembles and room (2026-12-28).** The same cloud machine, four cores, blocks of 128, violins with two-note music, one run each: on a slower computer the mean can be twice as much.
+**Ensembles and room (2026-12-28).** The same cloud machine, four cores, blocks of 128, violins with two-note music, one run each.
 
 | Players | No room | Chamber hall | Concert hall |
 |---|---|---|---|
@@ -180,6 +180,20 @@ It was not measured again on the laptop, whose figures above are older.
 | 8 | 0.30 | 0.34 | |
 | 10 | | | 0.45 (99 % below 0.68, 2 late blocks of 3750) |
 | 16 | | | 0.64 (99 % below 0.91, 3 late) |
+
+On the laptop above (i7-7700HQ, Windows, Visual Studio, other programs open, `--paced`, 10 s, two runs each; the worse one is given). All the players are kept here, which the plug-in would not do:
+
+| Violins | Room | Block | Mean | 99 % of the blocks below | Late |
+|---|---|---|---|---|---|
+| 1 | none | 128 | 0.21 | 0.45 | 0 of 3750 |
+| 1 | concert hall | 128 | 0.27 | 0.98 | 35 (0 in the other run) |
+| 4 | none | 128 | 0.36 | 1.08 | 46 (8) |
+| 6 | concert hall | 128 | 0.58 | 1.49 | 174 (139) |
+| 6 | concert hall | 512 | 0.48 | 0.83 | 1 of 938, one run |
+| 8 | concert hall | 512 | 0.69 | 1.66 | 56 (21) |
+| 12 | concert hall | 512 | 1.04 | 1.83 | 411 (153) |
+
+On such a computer an ensemble needs blocks of 512, and about six players are the most in real time. An offline render has no limit.
 
 ## Before any distribution
 

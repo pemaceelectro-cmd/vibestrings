@@ -9,7 +9,7 @@
 namespace vibestrings {
 
 namespace {
-constexpr double kMostLoad = 0.7;                      // share of the time that an ensemble may take
+constexpr double kMostLoad = 0.5;                      // share of the time that an ensemble may take: each block waits for its slowest player
 constexpr double kForget = 20.0;                       // s, time constant after which a player who was too much may try again
 }  // namespace
 
