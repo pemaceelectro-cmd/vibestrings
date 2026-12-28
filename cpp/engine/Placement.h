@@ -39,15 +39,15 @@ Point microphonePlace(const Scene& scene);
 std::vector<Point> seats(const Scene& scene, int players);
 
 /// The sources of one instrument, in the scene that was chosen last. "Main" and "audio" threads as in Player.h.
-class Stage {
+class Placement {
 public:
   static constexpr int kMostSources = Room::kMostSources;
 
   /// sources: the players, or the left and right of a keyboard if `wide`.
-  Stage(int sources, bool wide, double rate, int longest);
-  ~Stage();
-  Stage(const Stage&) = delete;
-  Stage& operator=(const Stage&) = delete;
+  Placement(int sources, bool wide, double rate, int longest);
+  ~Placement();
+  Placement(const Placement&) = delete;
+  Placement& operator=(const Placement&) = delete;
 
   // --- main: one thread at a time
   /// Prepares the room if the scene is not the one that was last asked for. `now`: no block is running, it is there at once.

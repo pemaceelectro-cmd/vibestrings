@@ -9,7 +9,7 @@
 
 #include "Denormals.h"
 #include "Room.h"
-#include "Stage.h"
+#include "Placement.h"
 
 namespace vs = vibestrings;
 

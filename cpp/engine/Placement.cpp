@@ -1,4 +1,4 @@
-#include "Stage.h"
+#include "Placement.h"
 
 #include <algorithm>
 #include <cmath>
@@ -63,19 +63,19 @@ std::vector<Point> seats(const Scene& scene, int players) {
   return out;
 }
 
-Stage::Stage(int sources, bool wide, double rate, int longest)
+Placement::Placement(int sources, bool wide, double rate, int longest)
     : sources_(sources), wide_(wide), rate_(rate), fade_(std::max(1, static_cast<int>(kFade * rate))), fed_(sources, longest), tail_(2, longest) {
   playing_ = make(asked_).release();
 }
 
-Stage::~Stage() {
+Placement::~Placement() {
   delete next_.load();
   delete done_.load();
   delete playing_;
   delete leaving_;
 }
 
-std::unique_ptr<Stage::Place> Stage::make(const Scene& scene) const {
+std::unique_ptr<Placement::Place> Placement::make(const Scene& scene) const {
   auto out = std::make_unique<Place>();
   for (int s = 0; s < sources_; ++s) {
     double* pan = out->pan[s];
@@ -112,7 +112,7 @@ std::unique_ptr<Stage::Place> Stage::make(const Scene& scene) const {
   return out;
 }
 
-void Stage::set(const Scene& scene, bool now) {
+void Placement::set(const Scene& scene, bool now) {
   if (scene == asked_) return;
   auto place = make(scene);
   asked_ = scene;
@@ -124,7 +124,7 @@ void Stage::set(const Scene& scene, bool now) {
 }
 
 /// Adds the sound of one place. in: how much of the players it gets at the first sample, and how much more at each.
-void Stage::play(Place& place, const double* const* sources, double* const* out, int n, double in, double step, double from, double to) {
+void Placement::play(Place& place, const double* const* sources, double* const* out, int n, double in, double step, double from, double to) {
   double* fed[kMostSources];
   for (int s = 0; s < sources_; ++s) {
     fed[s] = fed_[s];
@@ -140,7 +140,7 @@ void Stage::play(Place& place, const double* const* sources, double* const* out,
         for (int i = 0; i < n; ++i) out[side][i] += g * fed[s][i];
 }
 
-void Stage::process(const double* const* sources, double* left, double* right, int n, double wet) {
+void Placement::process(const double* const* sources, double* left, double* right, int n, double wet) {
   std::fill(left, left + n, 0.0);
   std::fill(right, right + n, 0.0);
   if (wet_ < 0.0) wet_ = wet;

@@ -71,6 +71,12 @@ Event articulation(Articulation what) {
   e.a = static_cast<int>(what);
   return e;
 }
+Event device(Device what) {
+  Event e;
+  e.kind = Event::Device;
+  e.a = static_cast<int>(what);
+  return e;
+}
 Event panic() {
   Event e;
   e.kind = Event::Panic;
@@ -143,13 +149,19 @@ Instrument::Instrument(std::shared_ptr<const InstrumentFile> file) : file_(std::
   }
 }
 
-std::unique_ptr<Voice> Instrument::voice(Schedule& schedule, int threads, bool precise) const {
+std::unique_ptr<Voice> Instrument::voice(Schedule& schedule, int threads, bool precise, const Musician* who) const {
   if (keyboard_) return std::make_unique<Keyboard>(*keyboard_, schedule, precise);
   const Circuit* pots = electric ? &circuit : nullptr;
   if (board_) return std::make_unique<Plucked>(*pluck_, std::make_unique<BoardStrings>(*board_, threads), board_->thumb, pots, schedule);
   if (!bow_) return std::make_unique<Plucked>(*pluck_, std::make_unique<WaveStrings>(*strings_, precise), false, pots, schedule);
-  auto finger = std::make_unique<Plucked>(*pluck_, std::make_unique<WaveStrings>(*pizzicato_, precise), false, nullptr, schedule);
-  return std::make_unique<Bowed>(*bow_, *strings_, std::move(finger), schedule, precise);
+  auto finger = std::make_unique<Plucked>(*pluck_, std::make_unique<WaveStrings>(who ? who->pizzicato : *pizzicato_, precise), false, nullptr, schedule);
+  if (!who) return std::make_unique<Bowed>(*bow_, *strings_, std::move(finger), schedule, precise);
+  return std::make_unique<Bowed>(who->style, who->strings, std::move(finger), schedule, precise, Deviations{who->amount, who->sharp, who->level, who->seed});
+}
+
+std::unique_ptr<Musician> Instrument::musician(int rank, double amount) const {
+  if (!bow_) throw std::runtime_error("only bowed instruments play in ensembles");
+  return std::make_unique<Musician>(*bow_, *strings_, *pizzicato_, rank, amount);
 }
 
 // --- rate
@@ -225,11 +237,13 @@ void Resampler::give(int given, int n, double* const* out) {
 
 // --- engine
 
-Engine::Engine(std::shared_ptr<const Instrument> instrument, double rate, int longest, int threads, bool precise)
+Engine::Engine(std::shared_ptr<const Instrument> instrument, double rate, int longest, int threads, bool precise,
+               std::unique_ptr<const Musician> who)
     : instrument_(std::move(instrument)), rate_(rate), longest_(std::max(1, longest)), channels_(instrument_->stereo ? 2 : 1),
+      who_(std::move(who)),
       articulation_(instrument_->articulations.empty() ? Articulation::Normal : instrument_->articulations.front()) {
   schedule_.fs = instrument_->fs;
-  voice_ = instrument_->voice(schedule_, threads, precise);
+  voice_ = instrument_->voice(schedule_, threads, precise, who_.get());
   voice_->articulate(articulation_);
   if (auto* plucked = dynamic_cast<Plucked*>(voice_.get())) electronics_ = plucked->electronics();
   resampler_.prepare(instrument_->file(), instrument_->fs, rate, channels_, longest_);
@@ -259,6 +273,7 @@ void Engine::restore() {
   for (int k = 0; k < static_cast<int>(std::size(held_)); ++k)
     if (held_[k] >= 0.0 && instrument_->has(static_cast<Control>(k))) voice_->control(static_cast<Control>(k), held_[k]);
   voice_->articulate(articulation_);
+  voice_->device(device_);
   voice_->bend(bend_);
 }
 
@@ -285,6 +300,9 @@ void Engine::handle(const Event& e) {
       if (!instrument_->has(static_cast<Articulation>(e.a))) break;
       voice_->articulate(articulation_ = static_cast<Articulation>(e.a));
       break;
+    case Event::Device:
+      if (instrument_->sustained()) voice_->device(device_ = static_cast<Device>(e.a));
+      break;
     case Event::Panic:
       voice_->panic();
       break;
@@ -292,6 +310,12 @@ void Engine::handle(const Event& e) {
       e.later.voice->remind(e.later);
       break;
   }
+}
+
+void Engine::skip(int frames) {
+  schedule_.now += static_cast<long long>(frames * instrument_->fs / rate_);
+  while (schedule_.due())
+    if (const Event e = schedule_.take(); e.kind == Event::Control || e.kind == Event::Bend || e.kind == Event::Articulation) handle(e);
 }
 
 /// n samples at the rate of the strings, into the resampler.
@@ -308,10 +332,27 @@ void Engine::strings(int n) {
 }
 
 void Engine::process(double* left, double* right, int frames) {
+  double* out[2] = {left, right};
+  render(out, frames);
+  for (int ch = 0; ch < channels_; ++ch) bent += bend(out[ch], frames);
+  if (channels_ == 1) std::copy(left, left + frames, right);
+}
+
+int Engine::bend(double* x, int frames) {
+  int count = 0;
+  for (int i = 0; i < frames; ++i)
+    if (const double size = std::abs(x[i]); size > kKnee) {
+      x[i] = std::copysign(kKnee + (1.0 - kKnee) * std::tanh((size - kKnee) / (1.0 - kKnee)), x[i]);
+      ++count;
+    }
+  return count;
+}
+
+void Engine::render(double* const* outputs, int frames) {
   const NoDenormals guard;
   for (int at = 0; at < frames;) {
     const int n = std::min(frames - at, longest_), need = resampler_.need(n);
-    double* out[2] = {left + at, right + at};
+    double* out[2] = {outputs[0] + at, channels_ == 2 ? outputs[1] + at : nullptr};
     strings(need);
     bool sound = true;
     for (int ch = 0; ch < channels_; ++ch) {
@@ -323,22 +364,14 @@ void Engine::process(double* left, double* right, int frames) {
     if (!sound) {                                      // the strings are not stable: a new instrument, at rest
       ++faults;
       reset();
-      for (double* x : out) std::fill(x, x + n, 0.0);
+      for (int ch = 0; ch < channels_; ++ch) std::fill(out[ch], out[ch] + n, 0.0);
       at += n;
       continue;
     }
     resampler_.give(need, n, out);
     const double step = (volume_ - reached_) / std::max(1, n - 1);
     for (int ch = 0; ch < channels_; ++ch)
-      for (int i = 0; i < n; ++i) {
-        double x = out[ch][i] * instrument_->gain * (reached_ + step * i);
-        if (const double size = std::abs(x); size > kKnee) {
-          x = std::copysign(kKnee + (1.0 - kKnee) * std::tanh((size - kKnee) / (1.0 - kKnee)), x);
-          ++bent;
-        }
-        out[ch][i] = x;
-      }
-    if (channels_ == 1) std::copy(out[0], out[0] + n, out[1]);
+      for (int i = 0; i < n; ++i) out[ch][i] = out[ch][i] * instrument_->gain * (reached_ + step * i);
     reached_ = volume_;
     at += n;
   }

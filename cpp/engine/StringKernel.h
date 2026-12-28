@@ -1,5 +1,5 @@
 // Coupled waveguides: strings with two transverse axes on one modal body. Port of python/vibestrings/dsp/string_kernel.py, where the
-// physics is explained; docs/ARCHITECTURE.md 6.3 has the equations. The sustainer is the only part that is not here.
+// physics is explained; docs/ARCHITECTURE.md 6.3 has the equations.
 //
 // Convention: v = a + b, F = Z0 (a - b), with a the velocity wave arriving at the bridge and b the wave leaving it. Each line is split
 // at the contact point of the finger, bow or hammer:
@@ -74,6 +74,21 @@ struct Controls {
   const double* endSpeed[2] = {};           // m/s, of the stopped end
 };
 
+/// Electromagnetic sustainer over one string: python/vibestrings/exciters/sustainer.py. One coil hears the string, the other pushes it.
+struct Sustainer {
+  static constexpr int kWidest = 96;
+  struct Window {
+    int first = 0, count = 0;                // samples from the contact point towards the bridge
+    double weight[kWidest] = {};
+  };
+  int string = -1;                           // none: it is lifted
+  double polarity = 1.0;                     // -1: it feeds the harmonics that have a node between the coils
+  Window sense, push;
+  double gain = 0.0, noise = 0.0, low = 0.0, high = 0.0, coil = 0.0;      // of the amplifier; of the three filters
+  double slow = 0.0, heard = 0.0, force = 0.0;
+  std::int64_t seed = 1;
+};
+
 struct Hammer {
   int strings[3] = {-1, -1, -1};
   double mass = 1.0, speed = 0.0, force = 0.0;
@@ -125,6 +140,8 @@ public:
   std::vector<AxialRow> axial;
   Rosin rosin;
   std::vector<Coil> coils;
+  Sustainer sustainer;
+  const double* sustainerLimit = nullptr;    // N, one value per sample of the next call; null: nothing
 
   // State
   std::vector<StringState> strings;
@@ -155,6 +172,7 @@ private:
   void bow(int s, int i, int at, double t, const Controls& c, double close, bool held, double& atContact);
   void spreadHair(StringState& x, const StringSet& p, double place) const;
   void rest(StringState& x);
+  void sustain(int i, int at);
   double heard(const StringState& x, const StringSet& p, int axis, int offset, int at) const;
 
   Buffer memory_, axialMemory_;

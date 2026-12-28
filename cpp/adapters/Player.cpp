@@ -5,6 +5,8 @@
 #include <cmath>
 #include <utility>
 
+#include "Denormals.h"
+
 namespace vibestrings {
 
 namespace {
@@ -23,9 +25,11 @@ Setting settingOf(Control x) {
 }
 }  // namespace
 
-Player::Seat::Seat(std::shared_ptr<const Instrument> i, double rate, int longest)
-    : instrument(i), map(*i), engine(i, rate, longest), left(static_cast<std::size_t>(longest)), right(static_cast<std::size_t>(longest)) {
+Player::Seat::Seat(std::shared_ptr<const Instrument> i, double rate, int longest, int count, double different, const Scene& scene)
+    : instrument(i), map(*i), players(count), amount(different), section(i, rate, longest, count, different),
+      placement(section.sources(), section.wide(), rate, longest), left(static_cast<std::size_t>(longest)), right(static_cast<std::size_t>(longest)) {
   given.fill(kNotYet);
+  placement.set(scene, true);
 }
 
 Player::Player() {
@@ -34,6 +38,7 @@ Player::Player() {
   controls_[index(Control::VibratoRate)].store(0.5);
   controls_[index(Control::BowPlace)].store(0.5);
   for (auto& x : levels_) x.store(1.0);
+  for (int k = 0; k < kNumbers; ++k) numbers_[static_cast<std::size_t>(k)].store(kRanges[k].usual);
   messages_.reserve(4096);
 }
 
@@ -46,15 +51,41 @@ Player::~Player() {
 // --- main
 
 void Player::replace(std::unique_ptr<Seat> seat) {
-  latency_.store(seat ? seat->engine.latency() : 0);
+  latency_.store(seat ? seat->section.latency() : 0);
+  newest_ = seat.get();
   silence_.store(!seat);
   delete next_.exchange(seat.release());               // one that the audio thread has not taken yet never plays
+}
+
+Scene Player::scene() const {
+  Scene s;
+  s.hall = static_cast<Hall>(static_cast<int>(get(Setting::Hall)));
+  s.array = static_cast<Array>(static_cast<int>(get(Setting::Array)));
+  s.back = get(Setting::ArrayBack);
+  s.height = get(Setting::ArrayHeight);
+  s.angle = get(Setting::SeatAngle);
+  s.distance = get(Setting::SeatDistance);
+  return s;
+}
+
+std::unique_ptr<Player::Seat> Player::make(const std::shared_ptr<const Instrument>& instrument) const {
+  return std::make_unique<Seat>(instrument, rate_, longest_, instrument->bowed() ? static_cast<int>(get(Setting::Players)) : 1, get(Setting::Differences), scene());
+}
+
+void Player::refresh() {
+  tidy();
+  const std::lock_guard<std::mutex> turn(main_);
+  if (!newest_) return;
+  const bool several = instrument_->bowed() && get(Setting::Players) > 1.0;
+  if (newest_->players != (several ? static_cast<int>(get(Setting::Players)) : 1) || (several && newest_->amount != get(Setting::Differences))) replace(make(instrument_));
+  else newest_->placement.set(scene());
+  newest_->placement.tidy();
 }
 
 void Player::use(std::shared_ptr<const Instrument> instrument) {
   const std::lock_guard<std::mutex> turn(main_);
   std::unique_ptr<Seat> seat;
-  if (instrument && longest_ > 0) seat = std::make_unique<Seat>(instrument, rate_, longest_);
+  if (instrument && longest_ > 0) seat = make(instrument);
   instrument_ = std::move(instrument);
   replace(std::move(seat));
 }
@@ -71,7 +102,7 @@ void Player::prepare(double rate, int longest) {
   delete std::exchange(playing_, nullptr);             // made for other blocks; no block is running
   delete done_.exchange(nullptr);
   messages_.clear();
-  replace(instrument_ ? std::make_unique<Seat>(instrument_, rate_, longest_) : nullptr);
+  replace(instrument_ ? make(instrument_) : nullptr);
 }
 
 std::shared_ptr<const Instrument> Player::instrument() const {
@@ -98,7 +129,7 @@ void Player::move(Seat& seat, int offset, Setting what, double x) {
   const auto step = [x](std::size_t count) { return std::min(static_cast<int>(x * static_cast<double>(count)), static_cast<int>(count) - 1); };
   Control control;
   if (controlOf(what, control)) {
-    seat.engine.send(offset, vibestrings::control(control, x));
+    seat.section.send(offset, vibestrings::control(control, x));
     controls_[index(control)].store(seat.given[index(control)] = x);
   } else {
     switch (what) {
@@ -107,7 +138,7 @@ void Player::move(Seat& seat, int offset, Setting what, double x) {
         const auto& all = seat.instrument->articulations;
         const int chosen = static_cast<int>(all[static_cast<std::size_t>(step(all.size()))]);
         if (chosen == seat.articulation) return;
-        seat.engine.send(offset, vibestrings::articulation(static_cast<Articulation>(chosen)));
+        seat.section.send(offset, vibestrings::articulation(static_cast<Articulation>(chosen)));
         articulation_.store(seat.articulation = chosen);
         break;
       }
@@ -115,7 +146,11 @@ void Player::move(Seat& seat, int offset, Setting what, double x) {
       case Setting::Knob: knob_.store(x); break;
       case Setting::Switch: position_.store(step(seat.instrument->positions.size())); break;
       case Setting::BendRange: bendRange_.store(x * kMostBend); break;
-      default: levels_[static_cast<std::size_t>(what) - static_cast<std::size_t>(Setting::Level1)].store(x);
+      default:
+        if (static_cast<int>(what) >= kFirstNumber) {
+          const Range& r = rangeOf(what);
+          set(what, r.whole ? r.low + step(static_cast<std::size_t>(r.high - r.low) + 1) : r.low + x * (r.high - r.low));
+        } else levels_[static_cast<std::size_t>(what) - static_cast<std::size_t>(Setting::Level1)].store(x);
     }
   }
   tell(what);
@@ -136,7 +171,7 @@ bool Player::assigned(Seat& seat, const Message& m) {
 
 /// What changed since the last block, then the MIDI messages of this one.
 void Player::feed(Seat& seat) {
-  Engine& engine = seat.engine;
+  Section& engine = seat.section;
   const bool fresh = seat.articulation < 0;
   for (std::size_t k = 0; k < controls_.size(); ++k) {
     const double x = controls_[k].load();
@@ -147,6 +182,10 @@ void Player::feed(Seat& seat) {
   if (const int x = articulation_.load(); x != seat.articulation) {
     seat.articulation = x;
     engine.send(0, vibestrings::articulation(static_cast<Articulation>(x)));
+  }
+  if (const int x = static_cast<int>(get(Setting::Sustainer)); x != seat.device) {
+    seat.device = x;
+    engine.send(0, vibestrings::device(static_cast<Device>(x)));
   }
   if (fresh) engine.send(0, vibestrings::bend(bend_));
   for (const Message& m : messages_) {
@@ -188,20 +227,38 @@ void Player::feed(Seat& seat) {
   }
 }
 
+/// The players, then the room, then the volume.
+void Player::sound(Seat& seat, double* left, double* right, int frames, double from, double to) {
+  const double decibels = get(Setting::RoomLevel);
+  seat.section.render(frames);
+  seat.placement.process(seat.section.out(), left, right, frames, decibels <= kNoRoom ? 0.0 : std::pow(10.0, decibels / 20.0));
+  const double step = (to - from) / std::max(1, frames - 1);
+  for (double* x : {left, right}) {
+    for (int i = 0; i < frames; ++i) x[i] *= from + step * i;
+    Engine::bend(x, frames);
+  }
+}
+
 void Player::render(Seat& seat, double* left, double* right, int frames) {
   using Clock = std::chrono::steady_clock;
   const auto begin = Clock::now();
+  const NoDenormals guard;
   const double decibels = volume_.load();
-  const double gain = decibels <= kLowest ? 0.0 : std::pow(10.0, decibels / 20.0);
-  seat.engine.setVolume(replaced(seat, Setting::Volume) ? gain : gain * midiVolume_);
-  seat.engine.process(left, right, frames);
+  double gain = decibels <= kLowest ? 0.0 : std::pow(10.0, decibels / 20.0);
+  if (!replaced(seat, Setting::Volume)) gain *= midiVolume_;
+  seat.section.setTogether(get(Setting::Together));
+  sound(seat, left, right, frames, reached_ < 0.0 ? gain : reached_, gain);
+  reached_ = gain;
   const double took = std::chrono::duration<double>(Clock::now() - begin).count() * rate_ / std::max(1, frames);
   smoothLoad_ += 0.1 * (took - smoothLoad_);
   load_.store(smoothLoad_);
-  if (!offline_.load()) seat.engine.busy(frames >= kShortest ? std::max(took, smoothLoad_) : smoothLoad_);
-  sounding_.store(seat.engine.sounding());
-  refused_.store(seat.engine.refused);
-  faults_.store(seat.engine.faults);
+  if (offline_.load()) {
+    if (seat.players > 1) seat.section.busy(-1.0);
+  } else seat.section.busy(frames >= kShortest && seat.players == 1 ? std::max(took, smoothLoad_) : smoothLoad_);
+  sounding_.store(seat.section.sounding());
+  refused_.store(seat.section.refused());
+  faults_.store(seat.section.faults());
+  people_.store(seat.section.playing());
 }
 
 void Player::process(double* left, double* right, int frames) {
@@ -213,13 +270,14 @@ void Player::process(double* left, double* right, int frames) {
     for (int at = 0; at < frames && longest_ > 0; at += longest_) process(left + at, right + at, std::min(longest_, frames - at));
     return;
   }
+  if (offline_.load()) refresh();                      // there is time, and what is written must follow the automation
   Seat* leaving = nullptr;
   if (!done_.load() && (next_.load() || (silence_.load() && playing_))) {      // else the one before is still to be cleared away
     leaving = playing_;
     playing_ = next_.exchange(nullptr);
   }
   if (stop_.exchange(false) && playing_) {
-    playing_->engine.send(0, panic());
+    playing_->section.send(0, panic());
     release();
   }
   if (playing_) {
@@ -227,7 +285,7 @@ void Player::process(double* left, double* right, int frames) {
     render(*playing_, left, right, frames);
   } else messages_.clear();
   if (leaving) {                                       // fades out while the new one starts
-    leaving->engine.process(leaving->left.data(), leaving->right.data(), frames);
+    sound(*leaving, leaving->left.data(), leaving->right.data(), frames, reached_, reached_);
     for (int i = 0; i < frames; ++i) {
       const double x = 1.0 - (i + 1.0) / frames;
       left[i] += x * leaving->left[static_cast<std::size_t>(i)];
@@ -237,6 +295,7 @@ void Player::process(double* left, double* right, int frames) {
   }
   if (!playing_) {
     sounding_.store(0);
+    people_.store(0);
     load_.store(smoothLoad_ = 0.0);
   }
 }

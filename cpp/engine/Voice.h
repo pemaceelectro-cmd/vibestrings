@@ -12,6 +12,8 @@
 namespace vibestrings {
 
 enum class Articulation { Normal, PalmMute, Harmonic, Legato, Arco, Pizzicato, Spiccato, Tremolo, SulPonticello, SulTasto };
+/// What the sustainer feeds: nothing, the note, or its harmonics.
+enum class Device { Off, Note, Harmonics };
 enum class Control { Dynamics, Vibrato, VibratoRate, BowPlace, Sustain, Sostenuto, Soft };
 
 class Voice;
@@ -25,8 +27,8 @@ struct Reminder {
 
 /// A message for the engine, or a reminder: what happens at a given sample of the strings.
 struct Event {
-  enum Kind { NoteOn, NoteOff, Bend, Control, Articulation, Panic, Later } kind = Later;
-  int a = 0, b = 0;                          // note and velocity; control; articulation
+  enum Kind { NoteOn, NoteOff, Bend, Control, Articulation, Device, Panic, Later } kind = Later;
+  int a = 0, b = 0;                          // note and velocity; control; articulation; device
   double x = 0.0;                            // semitones; value from 0 to 1
   Reminder later;
   long long time = 0;
@@ -84,6 +86,8 @@ public:
   virtual void bend(double) {}               // semitones; the keyboards do not bend
   virtual void control(Control what, double value) = 0;
   virtual void articulate(Articulation) {}
+  /// The electromagnetic sustainer, for the notes to come.
+  virtual void device(Device) {}
   virtual void panic() = 0;
   virtual void remind(const Reminder& what) = 0;
   /// Everything as when the instrument was made.

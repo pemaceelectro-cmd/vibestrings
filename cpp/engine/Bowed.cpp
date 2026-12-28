@@ -16,6 +16,8 @@ constexpr double kRinging = 0.08;                      // s, time constant of th
 constexpr double kBack = 0.7;                          // share of the speed when it comes back at once
 constexpr double kRetaken = 0.2;                       // s, silence under which the bow goes on in the same direction
 constexpr double kTravel = 0.03;                       // s, time constant of the place of the bow
+constexpr double kDrift = 4.0;                         // s, memory of the pitch and of the level of a musician
+constexpr double kPitchDrift = 3.0, kPitchNote = 4.0, kLevelDrift = 0.08;             // cents, cents, share: standard deviations
 
 // The grip of a loud attack, as in python/vibestrings/performance/bowed.py: it starts above the first velocity and is whole at the second.
 constexpr double kGripFrom = 96.0, kGripFull = 127.0;
@@ -66,10 +68,11 @@ BowStyle::BowStyle(const InstrumentFile& file) : neck(file, "stroke", 4.0) {
   habit = {x[0], x[1], x[2], x[3], x[4]};
 }
 
-Bowed::Bowed(const BowStyle& style, const StringBank& bank, std::unique_ptr<Plucked> pizzicato, Schedule& schedule, bool precise)
-    : Voice(schedule), style_(style), strings_(bank, precise), pizzicato_(std::move(pizzicato)), hand_(limited(style.neck, bank)) {
+Bowed::Bowed(const BowStyle& style, const StringBank& bank, std::unique_ptr<Plucked> pizzicato, Schedule& schedule, bool precise,
+             const Deviations& own)
+    : Voice(schedule), style_(style), strings_(bank, precise), pizzicato_(std::move(pizzicato)), hand_(limited(style.neck, bank)), own_(own), chance_(own.seed) {
   for (int s = 0; s < kStrings; ++s)
-    sways_.emplace_back(style.habit, style.vibratoRate, style.vibratoCents, style.vibratoLife, false, static_cast<std::uint64_t>(s));
+    sways_.emplace_back(style.habit, style.vibratoRate, style.vibratoCents, style.vibratoLife, false, own.seed + static_cast<std::uint64_t>(s));
   clear();
 }
 
@@ -96,7 +99,10 @@ void Bowed::clear() {
     tracks_[s].count = harmonics_[s] = 0;
     atPlace_[s] = style_.place[static_cast<std::size_t>(s)];
     strings_.bow(s);
+    if (own_.amount > 0.0) strings_.startHair(s, chance_.uniform());
+    cents_[s] = 0.0;
   }
+  loud_ = own_.level;
 }
 
 Diagnostics Bowed::diagnostics() const {
@@ -230,6 +236,15 @@ void Bowed::turn() {
 
 // --- notes
 
+/// The pitch and the level of a musician wander from one note to the next.
+void Bowed::deviate() {
+  if (own_.amount <= 0.0) return;
+  const double keep = std::exp(-std::max(0.0, now() - drifted_) / kDrift), rest = std::sqrt(1.0 - keep * keep);
+  drifted_ = now();
+  for (double& x : drift_) x = keep * x + rest * std::min(2.2, std::max(-2.2, chance_.normal()));
+  loud_ = own_.level * (1.0 + own_.amount * kLevelDrift * drift_[1]);
+}
+
 /// The left hand goes to a stop, before the sound on a silent string.
 void Bowed::finger(int s, int stop) {
   if (touched_[s] && !(under_[s] && kind_[s] == Articulation::Harmonic)) {
@@ -239,6 +254,7 @@ void Bowed::finger(int s, int stop) {
   if (strings_.quiet(s)) strings_.jump(s, stop);
   else strings_.stop(s, stop);
   sways_[static_cast<std::size_t>(s)].start();
+  cents_[s] = stop == 0 || own_.amount <= 0.0 ? 0.0 : own_.sharp + own_.amount * (kPitchDrift * drift_[0] + kPitchNote * std::min(2.2, std::max(-2.2, chance_.normal())));
   alone(s);
   beside_[s] = -1;
   ++fingered_[s];
@@ -328,6 +344,7 @@ void Bowed::noteOn(int note, int velocity) {
     return;
   }
   latest_ = t;
+  deviate();
   for (int k = 0; k < kStrings; ++k)
     if (under_[k] && k != s) leave(k);
   if (!slurred) {
@@ -336,7 +353,7 @@ void Bowed::noteOn(int note, int velocity) {
   }
   if (!moved_) {
     goal_ = std::max(0.25, velocity / 90.0);
-    if (!under_[s]) level_ = goal_;                    // no other string is under the bow by now
+    if (!under_[s]) level_ = goal_ * loud_;            // no other string is under the bow by now
   }
   finger(s, stop);
   if (kind == Articulation::Harmonic) {
@@ -467,7 +484,7 @@ void Bowed::run(int n, double* const* out) {
   for (const bool x : under_) any = any || x;
   if (any && t0 - since_ > style_.longest) turn();
   const double before = level_;
-  level_ += (goal_ - before) * (1.0 - std::exp(-seconds / kSettle));
+  level_ += (goal_ * loud_ - before) * (1.0 - std::exp(-seconds / kSettle));
   if (any || !strings_.silent()) {
     double fast[kLongest], heavy[kLongest];
     const bool steady = std::abs(level_ - before) < 1e-12;
@@ -516,7 +533,7 @@ void Bowed::run(int n, double* const* out) {
     for (int s = 0; s < kStrings; ++s) {
       const bool played = under_[s] && kind_[s] != Articulation::Harmonic;
       const bool moving = strings_.stopAt[s] > 0.0 && depth_ > 0.0 && (played || beside_[s] >= 0);
-      strings_.sway[s] = wheel_ + (moving ? sways_[static_cast<std::size_t>(s)].step(seconds, depth_, faster_) : 0.0);
+      strings_.sway[s] = wheel_ + cents_[s] + (moving ? sways_[static_cast<std::size_t>(s)].step(seconds, depth_, faster_) : 0.0);
     }
     Table none;
     strings_.run(n, out[0], none);

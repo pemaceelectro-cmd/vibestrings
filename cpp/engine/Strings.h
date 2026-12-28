@@ -34,6 +34,7 @@ struct StringBank {
   int strings = 0, sets = 0, step = 4;
   std::vector<int> first, reach;
   std::vector<double> openLength;
+  double tuning[kMostStrings] = {};          // cents, of a musician whose strings are not quite in tune
   double bowWidth = 0.0, pressureFactor = 1.0;
   StringLayout layout;
   Body body;
@@ -72,6 +73,11 @@ public:
   virtual void pluck(int s, double force, double angle, const PluckProfile& profile) = 0;
   virtual void slap(int, double) {}
   virtual void damp(int s, double resistance) = 0;
+  /// The electromagnetic sustainer comes over a string; false if this one is too short for it. Its force is `drive`, for the next call of `run`.
+  virtual bool sustain(int, bool) { return false; }
+  virtual void unsustain() {}
+  /// How much a string moves: N, the pull of a finger that would give waves of this size.
+  virtual double motion(int) const { return 0.0; }
   /// Light finger, m from the bridge; false if this string has no room for it there.
   virtual bool touch(int s, double place, double resistance) = 0;
   virtual bool silent() const = 0;
@@ -82,6 +88,7 @@ public:
 
   double stopAt[kMostStrings] = {};          // semitones, where each finger is
   double sway[kMostStrings] = {};            // cents of vibrato and pitch wheel, at the end of the next block
+  double drive[kLongest] = {};               // N, largest force of the sustainer
 
 protected:
   struct Push {
@@ -116,12 +123,17 @@ public:
   void pluck(int s, double force, double angle, const PluckProfile& profile) override;
   void damp(int s, double resistance) override { state(s).damperTarget = resistance; }
   bool touch(int s, double place, double resistance) override;
+  bool sustain(int s, bool harmonic) override;
+  void unsustain() override { kernel_.sustainer.string = -1; }
+  double motion(int s) const override;
   bool silent() const override;
   int sounding() const override;
   void run(int n, double* pressure, Table& emf) override;
   const Diagnostics& diagnostics() const override { return kernel_.diagnostics; }
 
   void bow(int s, double angle = 0.5 * kPi);          // the string can be bowed from now on
+  /// Another part of the hair is under the string: two bows never scrape alike.
+  void startHair(int s, double metres) { state(s).travel = metres; }
   bool quiet(int s) const { return state(s).squareSum < 1e-6 && state(s).stage == Stage::Idle; }
   double place(int s, double metres) const { return bank_.place(s, used_[s], metres); }
   void settleHair();                                  // back to the usual place of the bow
@@ -135,6 +147,7 @@ private:
   void use(int s, int set);
   void change(int s, int set);
   void bends(int s, int n);
+  bool placeSustainer(int s);
 
   const StringBank& bank_;
   StringKernel kernel_;

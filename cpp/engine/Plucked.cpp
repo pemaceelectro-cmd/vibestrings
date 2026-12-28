@@ -9,6 +9,9 @@ namespace {
 
 constexpr double kMute = 0.35;               // N s/m, side of the hand near the bridge: performance/plucked.py
 constexpr double kFretHeight = 1.0e-3, kPull = 1.2e-3;      // m, of performance/left_hand.py
+constexpr double kDrive = 0.006, kHarmonicDrive = 3.0;      // of performance/one_note.py: force of the sustainer per N of the pick; more for a harmonic
+constexpr double kDriveLevel = 0.3, kNearest = 16.0;        // motion of the string, over that of a pluck, that the player aims at; most force to get there
+constexpr double kLiftTime = 0.05;           // s, for the sustainer to leave the string
 constexpr double kFingerCents = 12.0, kFingerRate = 4.8;    // vibrato of a plucked note with the wheel full up
 
 Neck limited(Neck neck, const PluckedStrings& strings) {
@@ -50,6 +53,7 @@ void Plucked::clear() {
   wheel_ = depth_ = 0.0;
   faster_ = 1.0;
   refused = 0;
+  driven_ = -1;
   for (int s = 0; s < kMostStrings; ++s) {
     waiting_[s] = touched_[s] = false;
     struck_[s] = -1.0;
@@ -61,6 +65,10 @@ void Plucked::clear() {
 
 void Plucked::noteOn(int note, int velocity) {
   const Articulation kind = articulation_;
+  if (device_ != Device::Off) {
+    hold(note, velocity);
+    return;
+  }
   if (const auto* same = where_.find(note)) {          // the same key again: the same string
     const int s = same->string;
     where_.remove(note);
@@ -86,6 +94,81 @@ void Plucked::noteOn(int note, int velocity) {
   }
   where_.set(note, s);
   strike(s, pitch - hand_.neck().tuning[static_cast<std::size_t>(s)], velocity, kind, partial);
+}
+
+// --- the sustainer: one note at a time, without a pick
+
+void Plucked::device(Device what) {
+  if (what == device_) return;
+  device_ = what;
+  where_.keys.clear();                                 // the hands let go of what they held
+  for (int s = 0; s < count_; ++s) free(s);
+}
+
+/// The device leaves the string, softly.
+void Plucked::lift() {
+  if (driven_ >= 0) lifted_ = std::min(lifted_, now());
+}
+
+/// Comes on the string, stays, then is lifted: N.
+double Plucked::push(double time) const {
+  const double t = time - held_, off = time - lifted_;
+  return drive_ * std::min(1.0, t / 0.03) * (off <= 0.0 ? 1.0 : std::max(0.0, 1.0 - off / kLiftTime));
+}
+
+void Plucked::hold(int note, int velocity) {
+  if (driven_ >= 0 && lifted_ > now() && hand_.held(driven_) != note) {
+    const int stop = note - hand_.neck().tuning[static_cast<std::size_t>(driven_)];
+    if (stop >= 0 && stop <= strings_->reach(driven_)) {                  // the finger moves under the device: the same sound goes on
+      waiting_[driven_] = false;
+      legato(driven_, note);
+      where_.set(note, driven_, velocity);
+      return;
+    }
+  }
+  if (driven_ >= 0) {
+    strings_->unsustain();
+    free(driven_);
+    driven_ = -1;
+  }
+  hand_.clear();
+  for (bool& x : waiting_) x = false;
+  const int s = hand_.place(note, waiting_);
+  if (s < 0) {
+    ++refused;
+    return;
+  }
+  const int stop = note - hand_.neck().tuning[static_cast<std::size_t>(s)];
+  if (touched_[s]) unTouch(s);
+  ++turn_[s];
+  sways_[static_cast<std::size_t>(s)].start();
+  strings_->stop(s, stop);
+  if (!strings_->sustain(s, device_ == Device::Harmonics)) {              // the string is too short for the device
+    hand_.leave(s);
+    ++refused;
+    return;
+  }
+  for (int k = 0; k < count_; ++k)                     // the hands lie on the others, which would ring louder and louder
+    if (k != s) strings_->damp(k, style_.damping);
+  where_.set(note, s, velocity);
+  driven_ = s;
+  held_ = now();
+  lifted_ = 1e18;
+  pull_ = style_.force[static_cast<std::size_t>(s)] * std::max(0.1, velocity / 100.0);
+  ease_ = kNearest;
+  drive_ = kDrive * pull_ * (device_ == Device::Harmonics ? kHarmonicDrive : 1.0);
+}
+
+/// A key rises: back to the last one that is still down, if there is one.
+void Plucked::release(int note) {
+  if (!where_.find(note)) return;
+  where_.remove(note);
+  if (driven_ < 0 || lifted_ <= now() || hand_.held(driven_) != note) return;
+  if (!where_.keys.empty()) {
+    const KeyList::Key back = where_.keys.back();
+    hold(back.note, back.velocity);
+  } else if (pedal_) waiting_[driven_] = true;
+  else free(driven_);
 }
 
 /// A note of the same chord goes to another string, if that lets this one be played.
@@ -199,6 +282,10 @@ void Plucked::remind(const Reminder& what) {
 }
 
 void Plucked::noteOff(int note) {
+  if (device_ != Device::Off) {
+    release(note);
+    return;
+  }
   const auto* key = where_.find(note);
   if (!key) return;
   const int s = key->string;
@@ -215,6 +302,7 @@ void Plucked::noteOff(int note) {
 }
 
 void Plucked::free(int s) {
+  if (s == driven_) lift();
   hand_.leave(s);
   waiting_[s] = false;
   strings_->damp(s, style_.damping);
@@ -243,6 +331,18 @@ void Plucked::run(int n, double* const* out) {
   for (int s = 0; s < count_; ++s) {
     const bool moving = depth_ > 0.0 && strings_->stopAt[s] > 0.0;
     strings_->sway[s] = wheel_ + (moving ? sways_[static_cast<std::size_t>(s)].step(n / strings_->fs(), depth_, faster_) : 0.0);
+  }
+  if (driven_ >= 0) {
+    if (now() > lifted_ + kLiftTime) {
+      strings_->unsustain();
+      driven_ = -1;
+    } else {
+      // Alone, the device would take a second to start a thin string, and drive a low one until its frets rattle. The player listens: it is
+      // held near a string that hardly moves, and farther as the sound grows.
+      const double ratio = kDriveLevel * pull_ / std::max(1e-9, strings_->motion(driven_)), before = ease_;
+      ease_ = std::min(kNearest, ratio * ratio);
+      for (int i = 0; i < n; ++i) strings_->drive[i] = (before + (ease_ - before) * i / n) * push(now() + i / strings_->fs());
+    }
   }
   if (!electric_) {
     strings_->run(n, out[0], emf_);
