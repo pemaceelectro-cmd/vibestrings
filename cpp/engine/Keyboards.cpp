@@ -386,10 +386,13 @@ void KeyNoise::clear() {
 
 void KeyNoise::blow(bool back, int row, double size) {
   if (bank_.noiseLevel <= 0.0) return;
+  // One size per mode for all the keys, or one row per key.
+  const auto& sizes = bank_.size[back];
+  const std::size_t first = sizes.size() > re_[0].size() ? static_cast<std::size_t>(row) * re_[0].size() : 0;
   for (std::size_t k = 0; k < re_[0].size(); ++k) {
     const double both = bank_.varied[0] * random_.normal();
     for (int ch = 0; ch < 2; ++ch)
-      re_[ch][k] += bank_.noiseLevel * size * (bank_.fixed[back](row, ch, k) + (both + bank_.varied[1] * random_.normal()) * bank_.size[back][k]);
+      re_[ch][k] += bank_.noiseLevel * size * (bank_.fixed[back](row, ch, k) + (both + bank_.varied[1] * random_.normal()) * sizes[first + k]);
   }
   left_ = static_cast<int>(0.7 * bank_.layout.fs);
 }

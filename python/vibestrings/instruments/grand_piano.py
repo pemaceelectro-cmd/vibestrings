@@ -35,7 +35,7 @@ class Press:
 @dataclass(frozen=True)
 class PianoSettings:
     a4: float = 440.0
-    detune: float = 0.25           # cents, between the strings of a key
+    detune: float = 0.35           # cents, between the strings of a key
     felt: float = 1.0              # stiffness of the hammers, factor
     felt_damping: float = 0.10     # s/m
     axial_share: tuple = AXIAL_SHARE       # wound strings, plain strings

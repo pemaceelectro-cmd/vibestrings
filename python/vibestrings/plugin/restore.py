@@ -122,8 +122,8 @@ def _keyboard(e):
 
     def shares(kind, key, turn=0):
         both, *each = np.random.default_rng((key, kind == "return", turn)).standard_normal((3, len(n["frequency"])))
-        a, b = n["varied"]
-        return n[f"{kind}_fixed"][row[key]] + (a * both + b * np.stack(each)) * n[f"{kind}_size"]
+        (a, b), size = n["varied"], n[f"{kind}_size"]
+        return n[f"{kind}_fixed"][row[key]] + (a * both + b * np.stack(each)) * (size[row[key]] if size.ndim == 2 else size)
 
     return p, SimpleNamespace(fs=p.fs, freq=n["frequency"], rate=n["decay"], shares=shares, action=SimpleNamespace(bottom_speed=n["bottom_speed"].item()))
 

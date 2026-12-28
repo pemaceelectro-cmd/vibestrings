@@ -71,12 +71,12 @@ def _string(key, f0):
         area = math.pi / 4 * core**2
         copper = density - STEEL_DENSITY * area
         outer = core + math.sqrt(core**2 + 4 * copper / (math.pi * 8900 * math.pi / 4)) - core
-        eta, bending = 1.5e-4, 2.8e-3
+        eta, bending = 0.6e-4, 0.8e-3
     else:
         core = float(np.interp(key, (33, 53, 71, 88), np.array((1.0525, 0.921, 0.794, 0.72)) * 1e-3))
         area = math.pi / 4 * core**2
         density, outer = STEEL_DENSITY * area, core
-        eta, bending = 1.1e-4, 0.7e-3
+        eta, bending = 0.9e-4, 0.45e-3
     return StringDefinition(
         id=f"piano_{key}", name=f"Piano key {key}", material="steel", length=length, diameter=outer,
         linear_density=density, bending_stiffness=STEEL_MODULUS * math.pi / 64 * core**4, f0=f0,
@@ -91,7 +91,10 @@ def _hammer(key, damping):
     exponent = float(np.polyval(np.polyfit(k, p, 1), key))
     firmness = np.log(stiff * REFERENCE**p)
     force = math.exp(np.polyval(np.polyfit(k, firmness, 1), key))
-    return Hammer(float(np.polyval(np.polyfit(k, mass, 1), key)), force / REFERENCE**exponent, exponent, damping)
+    # With the published values alone the treble hammers stay too long: their contact lasts one and a half periods of some notes
+    # (A#6), which then lose their fundamental. Lighter and harder ones, assumed, set on the partials of recorded notes.
+    light, hard = np.interp(key, (52, 75, 84), (1.0, 0.5, 0.3)), 2 ** np.interp(key, (52, 64, 72, 80), (0.0, 2.0, 2.0, 5.0))
+    return Hammer(float(light * np.polyval(np.polyfit(k, mass, 1), key)), hard * force / REFERENCE**exponent, exponent, damping)
 
 
 @lru_cache
@@ -116,7 +119,7 @@ def stretch():
     return curve
 
 
-def make_key(number, a4=440.0, detune=0.25, felt_damping=0.10, felt=1.0):
+def make_key(number, a4=440.0, detune=0.35, felt_damping=0.10, felt=1.0):
     """detune: cents between the outer strings and the middle one. felt: stiffness factor."""
     if number not in KEYS:
         raise ValueError("piano keys go from 1 (A0) to 88 (C8)")

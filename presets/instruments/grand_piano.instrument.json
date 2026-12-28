@@ -12,7 +12,7 @@
     "kind": "piano",
     "piano": {
       "a4_hz": 440.0,
-      "unison_cents": 0.25,
+      "unison_cents": 0.35,
       "felt_stiffness": 1.0,
       "felt_damping_s_per_m": 0.1,
       "phantom_wound": 0.8,

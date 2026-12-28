@@ -1,8 +1,7 @@
 """Noise of a keyboard action: keys that reach the bottom, and that come back up.
 
 Each blow makes the same wooden modes ring (keybed, case, soundboard), with a share that is
-different for each key. Only levels per band and decays were measured, on the lowest band of the highest notes of
-recorded pianos, where no string can sound, and on a recorded harpsichord (docs/ALGORITHMS.md, "Piano" and
+different for each key. Only levels per band and decays were measured, between and under the partials of recorded piano notes, and on a recorded harpsichord (docs/ALGORITHMS.md, "Piano" and
 "Harpsichord"); frequencies and shares are drawn at random, always the same.
 The noise is added to the sound: it does not shake the strings.
 """
@@ -18,16 +17,22 @@ class Action:
     """Levels: dB, 10 log of the energy of each band (sum of Pa^2 at 48 kHz) in the first 50 ms."""
     edges: tuple             # Hz
     per_band: tuple          # modes
-    bottom: tuple            # the key bottom, at `bottom_speed`
+    bottom: tuple            # the key bottom, at `bottom_speed`; a row per key of `keys`, or one for all
     release: tuple           # the key that comes back
     bottom_speed: float      # m/s
     loss: tuple              # (Hz, loss factor of the modes)
+    keys: tuple = ()         # keys of the rows of `bottom`; empty: one row for all of them
 
 
+# Read between the partials of recorded notes and under them, then 4 dB less: the microphones of these notes are inside the piano.
+# In the bass, where the partials fill the lowest bands, those of the middle are used.
 PIANO = Action(
     edges=(28, 60, 120, 250, 500, 1000, 1800, 2700, 3800), per_band=(4, 6, 9, 14, 20, 26, 26, 26),
-    bottom=(-11, -14, -10, -12, -8, -6, -14, -12), release=(-37, -23, -22, -30, -32, -41, -52, -60), bottom_speed=1.2,
-    loss=((28, 60, 180, 400, 750, 1500, 3800), (0.10, 0.050, 0.022, 0.013, 0.009, 0.006, 0.004)))
+    bottom=((-24, -18, -15, -14, -13, -18, -28, -42), (-24, -18, -15, -14, -13, -18, -23, -33), (-24, -19, -16, -13, -12, -17, -23, -28),
+            (-27, -19, -15, -13, -11, -18, -26, -30), (-24, -19, -14, -13, -10, -13, -18, -24), (-28, -24, -18, -14, -9, -7, -14, -20),
+            (-24, -23, -16, -15, -8, -5, -11, -14)), keys=(6, 18, 36, 53, 66, 76, 85),
+    release=(-41, -27, -26, -34, -36, -45, -56, -64), bottom_speed=1.2,
+    loss=((28, 60, 180, 400, 750, 1500, 3800), (0.10, 0.050, 0.022, 0.015, 0.016, 0.018, 0.010)))
 WINDOW, LAST = 0.05, 0.7                                          # s
 SHARED = 0.6                                                      # correlation of the two microphones
 
@@ -44,15 +49,21 @@ class ActionNoise:
         self.modes = fade * np.exp(-rate[:, None] * t) * np.sin(2 * np.pi * freq[:, None] * t)
         # Energy of one mode of unit size in the window, then the size that gives the level.
         energy = 48000 * (1 - np.exp(-2 * rate * WINDOW)) / (4 * rate)
-        self.size = {name: np.sqrt(10 ** (np.repeat(level, action.per_band) / 10) / np.repeat(action.per_band, action.per_band) / energy)
-                     for name, level in (("bottom", action.bottom), ("return", action.release))}
+        self.per_mode = np.sqrt(1 / np.repeat(action.per_band, action.per_band) / energy)
+
+    def size(self, kind, key):
+        """Size of each mode for a blow of this key."""
+        level = self.action.release if kind == "return" else self.action.bottom
+        if self.action.keys and kind != "return":
+            level = [np.interp(key, self.action.keys, band) for band in zip(*level)]
+        return np.sqrt(10 ** (np.repeat(level, self.action.per_band) / 10)) * self.per_mode
 
     def shares(self, kind, key, turn=0):
         """[microphone, mode] sizes of the modes set in motion by one blow. turn: number of the blow, no two are quite alike."""
         same = np.random.default_rng((key, kind == "return")).standard_normal((3, len(self.freq)))
         other = np.random.default_rng((key, kind == "return", turn)).standard_normal((3, len(self.freq)))
         one, left, right = np.sqrt(0.85) * same + np.sqrt(0.15) * other
-        return (np.sqrt(SHARED) * one + np.sqrt(1 - SHARED) * np.stack([left, right])) * self.size[kind]
+        return (np.sqrt(SHARED) * one + np.sqrt(1 - SHARED) * np.stack([left, right])) * self.size(kind, key)
 
     def blow(self, kind, key, turn=0):
         """[sample, microphone] of one blow."""
