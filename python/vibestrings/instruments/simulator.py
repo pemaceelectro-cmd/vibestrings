@@ -535,25 +535,27 @@ class StringSimulator:
 
     def _controls(self, start, stop, strokes, curves, sustains, ends):
         """Bow speed, bow force, finger delay, largest force of the sustainer, place of the bow
-        and speed of the stopped ends for samples start..stop of a render."""
+        and speed of the stopped ends for samples start..stop of a render.
+
+        strokes: [(BowStroke, its points as an array)]; curves: {string: points as an array}."""
         p, shape = self.p, (len(self.p.strings), stop - start)
         speed, force, bend, limit = (np.zeros(shape) for _ in range(4))
         t = np.arange(start, stop) / p.fs
-        place = np.full((shape[0], shape[1] if any(b.moves for b in strokes) else 0), np.nan)
+        place = np.full((shape[0], shape[1] if any(b.moves for b, _ in strokes) else 0), np.nan)
         end = np.zeros((2 * shape[0], shape[1] if ends else 0))
         for e in ends:
             x, *moves = np.asarray(e.points, dtype=float).T
             for ax, y in enumerate(moves):
                 # Mean speed over each sample, so that the end travels exactly as asked.
                 end[2 * e.string + ax] += np.diff(np.interp(np.arange(start, stop + 1) / p.fs, x, y)) * p.fs
-        for b in strokes:
+        for b, points in strokes:
             if b.time <= t[-1] and b.end >= t[0]:
                 on = (t >= b.time) & (t <= b.end)
-                x, v, f = np.asarray(b.points, dtype=float).T[:3]
+                x, v, f = points.T[:3]
                 speed[b.string, on] = np.interp(t[on], x, v)
                 force[b.string, on] = np.interp(t[on], x, f)
                 if b.moves:
-                    where = np.asarray(b.points, dtype=float)[:, 3]
+                    where = points[:, 3]
                     limits = p.bow_range
                     if limits is None or where.min() < limits[b.string, 0] - 1e-9 or where.max() > limits[b.string, 1] + 1e-9:
                         raise ValueError("bow out of its range: see bow_range of PreparedStrings")
@@ -564,7 +566,7 @@ class StringSimulator:
                 limit[b.string] += np.interp(t, b.time + x, f, 0.0, 0.0)
         for s in range(shape[0]):
             if s in curves:
-                x, c = np.asarray(curves[s].points, dtype=float).T
+                x, c = curves[s].T
                 bend[s] = p.bend_delay(s, np.interp(t, x, c))
             elif self.cents[s] != 0.0:
                 bend[s] = p.bend_delay(s, self.cents[s])
@@ -628,6 +630,9 @@ class StringSimulator:
         if ends and (self.p.axes == 1 or max(e.string for e in ends) >= self.p.first_fast):
             raise ValueError("the stopped end moves only on strings with two axes, at the rate of the body")
         queue = sorted((e for e in events if not isinstance(e, (PitchCurve, EndMotion))), key=lambda e: e.time)
+        # Once here, not at each block: the scores of an ensemble are long.
+        strokes = [(b, np.asarray(b.points, dtype=float)) for b in strokes]
+        curves = {s: np.asarray(c.points, dtype=float) for s, c in curves.items()}
         i = k = 0
         while i < frames:
             while k < len(queue) and int(round(queue[k].time * fs)) <= i:
@@ -641,6 +646,6 @@ class StringSimulator:
         self.side *= AIR_DENSITY / (2 * np.pi)
         self.sample += frames
         for s, c in curves.items():
-            x, values = np.asarray(c.points, dtype=float).T
+            x, values = c.T
             self.cents[s] = np.interp(frames / fs, x, values)
         return body_out * AIR_DENSITY / (2 * np.pi), bridge_out

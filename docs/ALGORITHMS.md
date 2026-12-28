@@ -744,7 +744,7 @@ These checks compare the reverb with its own room model, not with recordings of 
 
 ## Measured results
 
-1145 tests pass. Linux container, 4 cores.
+1292 tests pass. Linux container, 4 cores.
 
 | Check | Result |
 |---|---|
@@ -823,7 +823,44 @@ Limits of live playing: no MIDI keyboard was tried. On the low strings of the ba
 loop has no room for the light finger. The slow pull before a pluck, and its small noise, are missing. The hand does not know the next notes, so its choice can be worse than that of the
 offline fingering. One instrument at a time; no MPE, no aftertouch.
 
+## Ensembles
+
+`ensemble/` renders a score offline with up to 100 bowed players. Each one is a whole simulation: strings, body, bow, finger. There is no chorus and no copy; two
+players share only what a section agrees on.
+
+- **Who plays what** (`divisi.py`). The whole score is known. Where a part has several notes at once it is cut into lines, high to low, and the players take
+  them in turn by rank, so the two players of a desk separate. Nobody is added. The double basses follow the cellos an octave lower when the score has no
+  part for them, back up an octave under their lowest string.
+- **Rehearsal.** For each different part, an average player chooses strings and bow strokes and corrects the finger by ear over four takes (`performance/bowing.py`).
+  Everyone in the section then plays one take with these corrections, plus their own deviations.
+- **Differences** (`musician.py`), drawn from the seed, the section and the rank: a player does not change when others are added, or with the number of processes.
+  The slow ones keep a memory (first-order process), nothing is drawn at each sample, and all are cut at 2.2 standard deviations.
+
+| Between players, standard deviation | Value | From |
+|---|---|---|
+| Attack, synchronization 0 | 18 ms each, so about 25 ms between two players | Wing et al. 2014: 24 and 28 ms against the first violin, two quartets |
+| Attack, orchestra presets (synchronization 0.4) | 11 ms | Assumed: they follow a conductor and a leader |
+| Pitch: habit, slow drift, each note | 2.5, 3 and 4 cents | Set so that the result falls in the range of Ioannou and Kob 2019: 4 to 15 cents for 4 to 9 violins |
+| Vibrato: depth, rate | 22 %, 5 % | Depth assumed; rate about 0.3 Hz |
+| Level: habit, drift | 10 %, 8 % of the gesture | Assumed |
+| Bow: force, speed, place | 6, 5, 5 % | Assumed, small enough to stay in the playable range |
+| Open strings; body modes, together and each; radiation of each mode | 1.5 cents; 1.2 %, 1.2 %; 12 % | Assumed |
+
+- `amount` scales all of it, `synchronization` the attacks only. At amount 0 players still have the small random gestures and irregular vibrato of any player, each their own.
+- An attack may come before the beat: the piece starts 0.15 s late to leave room for that. At least 60 % of the time between two attacks is kept.
+- **Seats** (`layout.py`): desks of two, in rows around the conductor, each section in a sector; a seat can be imposed. Then one shared room, with a direct sound and early
+  reflections for each player and one reverberant tail. The players hear nothing of each other: only the shared rehearsal keeps a section in tune, and sections are not tuned to one another.
+- **Balance.** Sound power at forte, ISO 23591 (quoted by Skalevik 2023): violin 89, viola 87, cello 90, double bass 92 dB. The levels of the presets bring the engine there: played alone at
+  velocity 90 over ten notes, it gives 62.8, 72.5, 68.9 and 74.5 dB at 1 m (mean energy). Notes of one instrument differ by up to 18 dB, so this is good to a few dB only.
+
+Measured on 3 bars of the quartet by the 46 players, notes over 0.3 s: the pitch differs between the players of a section by 4 to 7 cents (median per section; 12 at most), and
+the middle of a section is 3 to 7 cents rms off the written pitch.
+
+Cost, 46 players, 4 cores in a container: 370 s for the 38 s of ten bars, about ten times the length of the piece, on processors shared with others. The time is proportional to the length.
+
 ## Known limits
+
+- Ensembles: bowed instruments only, offline only, no window yet. A MIDI file has no slurs, articulations or bowings, so sections play neither spiccato, tremolo nor pizzicato.
 
 - Longitudinal waves (except on the piano) and fret contact are not implemented. A `PitchCurve` keeps the
   stiffness and loss filters of the prepared string: partials of plucked notes far above it are stretched too much. Prepare a new string for those.
@@ -923,6 +960,9 @@ offline fingering. One instrument at a time; no MPE, no aftertouch.
 - V. Valimaki et al., [Sound Synthesis of the Harpsichord Using a Computationally Efficient Physical Model](https://www.ee.columbia.edu/~dpwe/e6820/papers/ValPK04-harpsi.pdf), 2004: range of the plucking points.
 - [Versilian Community Sample Library](https://github.com/sgossner/VCSL), CC0: recorded French harpsichord, for levels and decays only.
 - M. Demoucron, S. Weisser, [Bowed strings and sympathy, from violins to indian sarangis](https://hal.archives-ouvertes.fr/hal-00810608), Acoustics 2012: vibrato of an open string through the string beside it. Read in summary only.
+- A. M. Wing, S. Endo, A. Bradbury, D. Vorberg, [Optimal feedback correction in string quartet synchronization](https://pmc.ncbi.nlm.nih.gov/articles/PMC3928944), J. R. Soc. Interface, 2014: spread of the attacks. Read through a text extraction.
+- S. Ioannou, M. Kob, [Investigation of the blending of sound in a string ensemble](https://www.pub.dega-akustik.de/ISMA2019/data/articles/000093.pdf), ISMA 2019: pitch between violinists in unison. The authors warn that vibrato makes it uncertain. Read through a text extraction.
+- M. Skalevik, [paper 125](https://dael.euracoustics.org/confs/fa2023/data/articles/000125.pdf), Forum Acusticum 2023: table of ISO 23591 sound powers. Read through a text extraction; the standard itself was not read.
 - P. Ge, L. Zhang, [Open string vibrato: does it exist?](https://emerginginvestigators.org/articles/24-001), Journal of Emerging Investigators, 2024: recordings of the open G of a violin, one player. Read through a text extraction.
 - VibeReverb 1.6.0, `docs/ARCHITECTURE.md` and `docs/REFERENCES.md` of its repository: origin of the room reverb, with its own sources (Allen and Berry 1979, Jot and Chaigne 1991, Schroeder 1962, Moorer 1979, Schlecht and Habets 2015, Valimaki and Liski 2017).
 
@@ -932,7 +972,7 @@ offline fingering. One instrument at a time; no MPE, no aftertouch.
 a classical guitar or on one of those four instruments. One file is one instrument: `--voices` selects
 tracks and `--transpose` moves the notes. A MIDI file has no fingering and no bowing, so
 strings, fingers and positions are chosen as in "Fingering and articulations", and `play_midi.py` changes bow on each quarter note. This is not a model of a
-musician. A chord that the hand cannot take, or a note out of range, stops the program with the
+musician. `render_ensemble.py` gives its tracks to the sections of an ensemble, see "Ensembles". A chord that the hand cannot take, or a note out of range, stops the program with the
 name of the notes and the bar; with `--skip-unplayable`, those notes are left out.
 
 - Bow: two strings at most under the hair. In chords of three or four notes the low strings come first,

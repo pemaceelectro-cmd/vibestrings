@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "type": "ensemble",
+  "id": "string_quartet",
+  "name": "String quartet",
+  "description": "",
+  "provenance": "Numbers of players: the specification of VibeStrings, usual ones for the others. Seats and levels assumed",
+  "parameters": {
+    "room": {
+      "space": "chamber_hall",
+      "conductor_m": [
+        6.15,
+        4.5
+      ]
+    },
+    "microphones": {
+      "pair": "ORTF",
+      "distance_m": 2.8,
+      "height_m": 1.8
+    },
+    "humanization": {
+      "amount": 1.0,
+      "synchronization": 0.0,
+      "seed": 1
+    },
+    "sections": [
+      {
+        "id": "violin_1",
+        "name": "Violin 1",
+        "instrument": "violin",
+        "players": 1,
+        "level_db": 0.0,
+        "seats": {
+          "from_deg": -90,
+          "to_deg": -60,
+          "first_row_m": 1.4,
+          "row_m": 1.3,
+          "desk_m": 1.5,
+          "chair_m": 0.7,
+          "height_m": 1.0
+        }
+      },
+      {
+        "id": "violin_2",
+        "name": "Violin 2",
+        "instrument": "violin",
+        "players": 1,
+        "level_db": 0.0,
+        "seats": {
+          "from_deg": -45,
+          "to_deg": -15,
+          "first_row_m": 1.4,
+          "row_m": 1.3,
+          "desk_m": 1.5,
+          "chair_m": 0.7,
+          "height_m": 1.0
+        }
+      },
+      {
+        "id": "viola",
+        "name": "Viola",
+        "instrument": "viola",
+        "players": 1,
+        "level_db": -11.5,
+        "seats": {
+          "from_deg": 15,
+          "to_deg": 45,
+          "first_row_m": 1.4,
+          "row_m": 1.3,
+          "desk_m": 1.5,
+          "chair_m": 0.7,
+          "height_m": 1.0
+        }
+      },
+      {
+        "id": "cello",
+        "name": "Cello",
+        "instrument": "cello",
+        "players": 1,
+        "level_db": -5.0,
+        "seats": {
+          "from_deg": 60,
+          "to_deg": 90,
+          "first_row_m": 1.4,
+          "row_m": 1.3,
+          "desk_m": 1.5,
+          "chair_m": 0.7,
+          "height_m": 1.0
+        }
+      }
+    ]
+  }
+}
