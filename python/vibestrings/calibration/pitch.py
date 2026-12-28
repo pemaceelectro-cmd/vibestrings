@@ -94,3 +94,16 @@ def period_cents(x, fs, target, span=60, periods=12):
     score = np.mean(np.interp(lag * 4, np.arange(4 * count), r[:4 * count]) / overlap, axis=0)
     best = int(np.argmax(score))
     return float(c[best]), float(score[best])
+
+
+def heard_cents(x, fs, partials, span=45.0):
+    """Offset in cents of a note as it is heard: the mean of its partials, each with the weight of its amplitude.
+
+    A string that shares its energy with the body has partials that are not all moved alike: near a resonance, the
+    fundamental alone goes sharp or flat. partials: where they should be, Hz, the stretch of a stiff string included.
+    """
+    partials = [f for f in np.atleast_1d(partials) if f < 0.42 * fs]
+    window, t = blackmanharris(len(x), sym=False), np.arange(len(x)) / fs
+    found = np.array([partial_frequency(x, fs, f, span) for f in partials])
+    size = np.abs(np.exp(-2j * np.pi * found[:, None] * t) @ (x * window))
+    return float(np.sum(size * cents(found, np.array(partials))) / max(np.sum(size), 1e-300))

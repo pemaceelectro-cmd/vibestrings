@@ -153,11 +153,14 @@ KeyboardBank::KeyboardBank(const InstrumentFile& file) {
 
 // --- strings
 
-KeyboardStrings::KeyboardStrings(const KeyboardBank& bank) : bank_(bank) {
+KeyboardStrings::KeyboardStrings(const KeyboardBank& bank, bool precise) : bank_(bank) {
   const auto modes = static_cast<std::size_t>(bank.body.modes), count = bank.strings.size(), places = bank.load.size();
   kernel_.sets = bank.strings;
   kernel_.axial = bank.axial;
-  kernel_.prepare(bank.layout);
+  StringLayout layout = bank.layout;
+  layout.precise = precise;
+  ports_.resize(static_cast<int>(places), bank.body.modes);
+  kernel_.prepare(layout, bank.body, ports_);
   for (Buffer* x : {&total_, &den_, &num_, &stiff_, &half_, &cv_, &cq_, &cf_}) x->assign(modes, 0.0);
   body_.assign(kLongest, 0.0);
   side_.assign(kLongest, 0.0);
@@ -170,17 +173,16 @@ KeyboardStrings::KeyboardStrings(const KeyboardBank& bank) : bank_(bank) {
       total_[k] += x * x * bank.load[j];               // damping of each mode by all the strings at rest
     }
   }
-  kernel_.body = bank.body;
-  kernel_.body.cv = cv_.data();
-  kernel_.body.cq = cq_.data();
-  kernel_.body.cf = cf_.data();
+  loaded_ = bank.body;
+  loaded_.cv = cv_.data();
+  loaded_.cq = cq_.data();
+  loaded_.cf = cf_.data();
   const int rows = static_cast<int>(places);
   MovingBridge& m = kernel_.moving;
   m.string.resize(count);
   m.place.resize(count);
   m.share.resize(count);
   m.impedance.resize(places);
-  m.ports.resize(rows, bank.body.modes);
   m.solve.resize(rows, rows);
   m.mobility.resize(rows, rows);
   weighted_.resize(rows, bank.body.modes);
@@ -217,7 +219,7 @@ void KeyboardStrings::refresh() {
     const double *port = bank_.ports[static_cast<int>(j)], load = bank_.load[j];
     const int row = index_[j] = m.places++;
     m.impedance[static_cast<std::size_t>(row)] = load;
-    std::copy(port, port + modes, m.ports[row]);
+    std::copy(port, port + modes, ports_[row]);
     for (int k = 0; k < modes; ++k) half_[static_cast<std::size_t>(k)] -= port[k] * port[k] * load;
   }
   for (std::size_t k = 0; k < half_.size(); ++k) {
@@ -239,11 +241,12 @@ void KeyboardStrings::refresh() {
   for (std::size_t r = 0; r < kernel_.axial.size(); ++r) kernel_.axial[r].place = std::max(0, index_[static_cast<std::size_t>(bank_.axial[r].place)]);
   for (int j = 0; j < m.places; ++j) {
     double* row = weighted_[j];
-    const double* port = m.ports[j];
+    const double* port = ports_[j];
     for (int k = 0; k < modes; ++k) row[k] = port[k] * cf_[static_cast<std::size_t>(k)];
-    project(m.ports, j + 1, row, modes, m.mobility[j]);
+    project(ports_, j + 1, row, modes, m.mobility[j]);
     for (int i = 0; i < j; ++i) m.mobility[i][j] = m.mobility[j][i];
   }
+  kernel_.carry(loaded_, ports_, m.places);
   invert(m.places);
 }
 
@@ -351,7 +354,7 @@ void KeyboardStrings::strike(const int* strings, int count, const KeyboardBank::
 
 void KeyboardStrings::pluck(int s, const KeyboardBank::Jack& jack, double speed) {
   const double* const port[2] = {bank_.ports[bank_.place[static_cast<std::size_t>(s)]], nullptr};
-  release(kernel_, s, bank_.body, port, jack.force, 0.0, bank_.quill, speed * kPluckReference / jack.force, jack.place);
+  release(kernel_, s, port, jack.force, 0.0, bank_.quill, speed * kPluckReference / jack.force, jack.place);
 }
 
 void KeyboardStrings::brush(int s, const KeyboardBank::Jack& jack) {
@@ -428,8 +431,8 @@ void KeyNoise::run(int n, double* const* out) {
 
 // --- keys
 
-Keyboard::Keyboard(const KeyboardBank& bank, Schedule& schedule)
-    : Voice(schedule), bank_(bank), strings_(bank), noise_(bank), held_(bank.keys.size()), kept_(bank.keys.size()), waiting_(bank.keys.size()),
+Keyboard::Keyboard(const KeyboardBank& bank, Schedule& schedule, bool precise)
+    : Voice(schedule), bank_(bank), strings_(bank, precise), noise_(bank), held_(bank.keys.size()), kept_(bank.keys.size()), waiting_(bank.keys.size()),
       most_(bank.piano ? kMostPiano : kMostHarpsichord), limit_(most_) {
   order_.reserve(bank.keys.size());
   levels_.reserve(bank.keys.size());

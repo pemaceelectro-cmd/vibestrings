@@ -55,7 +55,7 @@ struct KeyboardBank {
 /// The strings of a keyboard and their soundboard. Strings are at rest until something moves them.
 class KeyboardStrings {
 public:
-  explicit KeyboardStrings(const KeyboardBank& bank);
+  explicit KeyboardStrings(const KeyboardBank& bank, bool precise = false);
   void clear();
   /// Adds n samples to both channels, Pa at 1 m.
   void run(int n, double* const* out);
@@ -86,7 +86,9 @@ private:
   std::vector<char> seen_, now_;
   std::vector<int> index_;                   // of each place among those that move, or -1
   Buffer total_, den_, num_, stiff_, half_, cv_, cq_, cf_, body_, side_;
+  Table ports_;                              // [place, mode], of the places that move
   Table weighted_, work_;
+  Body loaded_;                              // the soundboard with the strings at rest that load it
   bool fresh_ = true;
 };
 
@@ -107,7 +109,7 @@ private:
 
 class Keyboard final : public Voice {
 public:
-  Keyboard(const KeyboardBank& bank, Schedule& schedule);
+  Keyboard(const KeyboardBank& bank, Schedule& schedule, bool precise = false);
   void noteOn(int note, int velocity) override;
   void noteOff(int note) override;
   void control(Control what, double value) override;

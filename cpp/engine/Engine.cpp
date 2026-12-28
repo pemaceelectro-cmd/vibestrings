@@ -143,13 +143,13 @@ Instrument::Instrument(std::shared_ptr<const InstrumentFile> file) : file_(std::
   }
 }
 
-std::unique_ptr<Voice> Instrument::voice(Schedule& schedule, int threads) const {
-  if (keyboard_) return std::make_unique<Keyboard>(*keyboard_, schedule);
+std::unique_ptr<Voice> Instrument::voice(Schedule& schedule, int threads, bool precise) const {
+  if (keyboard_) return std::make_unique<Keyboard>(*keyboard_, schedule, precise);
   const Circuit* pots = electric ? &circuit : nullptr;
   if (board_) return std::make_unique<Plucked>(*pluck_, std::make_unique<BoardStrings>(*board_, threads), board_->thumb, pots, schedule);
-  if (!bow_) return std::make_unique<Plucked>(*pluck_, std::make_unique<WaveStrings>(*strings_), false, pots, schedule);
-  auto finger = std::make_unique<Plucked>(*pluck_, std::make_unique<WaveStrings>(*pizzicato_), false, nullptr, schedule);
-  return std::make_unique<Bowed>(*bow_, *strings_, std::move(finger), schedule);
+  if (!bow_) return std::make_unique<Plucked>(*pluck_, std::make_unique<WaveStrings>(*strings_, precise), false, pots, schedule);
+  auto finger = std::make_unique<Plucked>(*pluck_, std::make_unique<WaveStrings>(*pizzicato_, precise), false, nullptr, schedule);
+  return std::make_unique<Bowed>(*bow_, *strings_, std::move(finger), schedule, precise);
 }
 
 // --- rate
@@ -225,11 +225,11 @@ void Resampler::give(int given, int n, double* const* out) {
 
 // --- engine
 
-Engine::Engine(std::shared_ptr<const Instrument> instrument, double rate, int longest, int threads)
+Engine::Engine(std::shared_ptr<const Instrument> instrument, double rate, int longest, int threads, bool precise)
     : instrument_(std::move(instrument)), rate_(rate), longest_(std::max(1, longest)), channels_(instrument_->stereo ? 2 : 1),
       articulation_(instrument_->articulations.empty() ? Articulation::Normal : instrument_->articulations.front()) {
   schedule_.fs = instrument_->fs;
-  voice_ = instrument_->voice(schedule_, threads);
+  voice_ = instrument_->voice(schedule_, threads, precise);
   voice_->articulate(articulation_);
   if (auto* plucked = dynamic_cast<Plucked*>(voice_.get())) electronics_ = plucked->electronics();
   resampler_.prepare(instrument_->file(), instrument_->fs, rate, channels_, longest_);

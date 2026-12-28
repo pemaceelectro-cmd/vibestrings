@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "Contact.h"
+#include "Modes.h"
 #include "Numeric.h"
 
 namespace vibestrings {
@@ -30,19 +31,12 @@ struct StringSet {
   const double* hairShare = nullptr;    // [group]
 };
 
-/// Modes of the body, discretized: v' = cv v - cq q + cf (f + f before).
-struct Body {
-  int modes = 0;
-  const double *cv = nullptr, *cq = nullptr, *cf = nullptr;
-  const double *radiation = nullptr, *velocityRadiation = nullptr, *side = nullptr;      // side: [2, mode], or none
-};
-
-/// The strings of the bridge that move, for a keyboard: only their places are solved. `ports` [place, mode].
+/// The strings of the bridge that move, for a keyboard: only their places are solved.
 struct MovingBridge {
   int places = 0, count = 0;
   std::vector<int> string, place;           // of each string that loads one of these places
   std::vector<double> share, impedance;     // of each string at its place; of each place
-  Table ports, solve, mobility;             // [place, mode], [place, place], [place, place]
+  Table solve, mobility;                    // [place, place]
 };
 
 /// Waves along the strings that have them, one row per string.
@@ -68,6 +62,7 @@ struct StringLayout {
   int strings = 0, axes = 2, fast = 0;      // strings from `fast` on are computed at twice the rate
   int lineSize = 0, squareSize = 0, sections = 0, taps = 0, groups = 1, modes = 0, coilWidth = 0;
   bool keyboard = false;                    // bridge solved by MovingBridge, strings with hammers
+  bool precise = false;                     // the body in double precision, as in Python: slower, and nobody hears it
   double fs = 0.0;
 };
 
@@ -110,8 +105,14 @@ struct StringState {
 
 class StringKernel {
 public:
-  void prepare(const StringLayout& layout);
+  /// ports [2 string + axis, mode]; with a keyboard, empty with one row for each place, and `carry` gives them later.
+  void prepare(const StringLayout& layout, const Body& body, const Table& ports);
   void clear();
+  /// Other coefficients of the body, and its places that move: [place, mode], `places` rows.
+  void carry(const Body& body, const Table& ports, int places);
+  /// A static force more on the body, `share` of it on each mode.
+  void lean(const double* share, double force) { layout.precise ? exact_.lean(share, force) : light_.lean(share, force); }
+  bool bodyStill(double speed) const { return layout.precise ? exact_.still(speed) : light_.still(speed); }
 
   /// bodyOut, sideOut: as the kernel gives them, `pressure_factor` turns them into Pa. coilOut [2 coil + axis]: rows of n samples.
   void run(int n, const Controls* controls, double* bodyOut, double* sideOut, Table& coilOut);
@@ -119,8 +120,6 @@ public:
   // Prepared by the owner; may change between two blocks.
   StringLayout layout;
   std::vector<StringSet> sets;               // what each string uses now
-  Body body;
-  Table ports;                               // [2 string + axis, mode]
   const double *solve = nullptr, *drive = nullptr;      // [port, port], without MovingBridge
   MovingBridge moving;
   std::vector<AxialRow> axial;
@@ -131,19 +130,25 @@ public:
   std::vector<StringState> strings;
   std::vector<Hammer> hammers;
   std::vector<char> axialOn;
-  Buffer q, v, force;                        // of the modes
   long long position = 0;                    // samples since the start
   Diagnostics diagnostics;
 
 private:
   struct Now {                               // what a string keeps from one step of a sample to the next
     double arriving[2][2], delay, open, struck;
+    double wave[2];                          // that goes through the filters of the string
   };
-  void bridge(int i, double* bodyOut, double* sideOut);
-  void solveMoving();
-  void solveAll();
+  template <class T>
+  void bridge(Modes<T>& body, int i, double* bodyOut, double* sideOut);
+  template <class T>
+  void solveMoving(Modes<T>& body);
+  template <class T>
+  void solveAll(Modes<T>& body);
   double axialStep(std::size_t row, double wave);
-  void arrive(int s, int i, long long step, int at, const Controls& c, double close);
+  void read(int s, int i, long long step, int at, const Controls& c, double close);
+  void disperse(const int* four);
+  void disperse(int s, int from);
+  void arrive(int s, int i, int at, const Controls& c);
   void strike(Hammer& h, double t);
   void leave(int s, int i, int at, double t, const Controls& c, double close);
   void rub(StringState& x, const StringSet& p, double place, double rho, int at) const;
@@ -156,7 +161,10 @@ private:
   std::vector<int> awake_;
   int awakeSlow_ = 0;
   std::vector<Now> now_;
-  Buffer arrived_, bridgeSpeed_, portForce_, modeForce_, history_;            // per port, per mode
+  Modes<double> exact_;                      // one of the two is used
+  Modes<float> light_;
+  std::vector<int> struck_;                  // hammers in flight or on their strings
+  Buffer arrived_, bridgeSpeed_, portForce_;                                  // per port
   Buffer twice_, drop_, moveSpeed_, moveForce_, pushed_, along_;              // per place
   Buffer pull_, mobility_, limit_, groupForce_;
   std::vector<int> active_;

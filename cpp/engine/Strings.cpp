@@ -33,6 +33,14 @@ double node(double length, int partial, double nearest) {
   return 0.0;
 }
 
+double between(const ArrayView<double>& table, int s, double stop) {
+  const int last = static_cast<int>(table.shape(1)) - 1;
+  const double at = std::min(double(last), std::max(0.0, stop));
+  const int k = std::min(static_cast<int>(at), std::max(0, last - 1));
+  const double* row = table.row(s);
+  return last == 0 ? row[0] : row[k] + (row[k + 1] - row[k]) * (at - k);
+}
+
 // --- coefficients
 
 StringBank::StringBank(const InstrumentFile& file, const std::string& prefix) {
@@ -133,13 +141,7 @@ int StringBank::setOf(int s, double stop) const {
   return std::min(1 + static_cast<int>((stop - 0.5) / step), most ? 1 + (most - 1) / step : 0);
 }
 
-double StringBank::offset(int s, double stop) const {
-  const int last = static_cast<int>(cents_.shape(1)) - 1;
-  const double at = std::min(double(last), std::max(0.0, stop));
-  const int k = std::min(static_cast<int>(at), std::max(0, last - 1));
-  const double* row = cents_.row(s);
-  return last == 0 ? row[0] : row[k] + (row[k + 1] - row[k]) * (at - k);
-}
+double StringBank::offset(int s, double stop) const { return between(cents_, s, stop); }
 
 double StringBank::delay(int s, int k, double cents) const {
   const auto from = bendFirst_(k, s);
@@ -158,7 +160,7 @@ FluxLaw StringBank::law(int k, std::size_t row) const { return FluxLaw::from(rea
 
 // --- strings on a body
 
-void release(StringKernel& kernel, int s, const Body& body, const double* const port[2], double force, double angle, const PluckProfile& profile,
+void release(StringKernel& kernel, int s, const double* const port[2], double force, double angle, const PluckProfile& profile,
              double speed, double share) {
   constexpr double keep = 0.3;                         // what the finger lets vibrate of the note before
   // The string starts from the shape that the slow pull gives it: two straight lines, at rest. In terms of waves, constant values on the
@@ -188,12 +190,7 @@ void release(StringKernel& kernel, int s, const Body& body, const double* const 
     }
     for (int k = 0; k < 2 * layout.taps; ++k) x.lossHistory[a][k] = keep * x.lossHistory[a][k] + far;
     waves += near * near;
-    if (f == 0.0 || !port[a]) continue;
-    for (int k = 0; k < body.modes; ++k) {
-      const double push = port[a][k] * f * (1.0 - share);
-      kernel.q[static_cast<std::size_t>(k)] += push * 2.0 * body.cf[k] / body.cq[k];
-      kernel.force[static_cast<std::size_t>(k)] += push;
-    }
+    if (f != 0.0 && port[a]) kernel.lean(port[a], f * (1.0 - share));
   }
   for (int k = 0; k < layout.squareSize; ++k) x.square[k] = keep * keep * x.square[k] + waves;
   x.squareSum = keep * keep * x.squareSum + waves * p.period;
@@ -210,14 +207,14 @@ void release(StringKernel& kernel, int s, const Body& body, const double* const 
   x.stage = Stage::Releasing;
 }
 
-WaveStrings::WaveStrings(const StringBank& bank) : bank_(bank) {
-  kernel_.body = bank.body;
-  kernel_.ports = bank.ports;
+WaveStrings::WaveStrings(const StringBank& bank, bool precise) : bank_(bank) {
   kernel_.solve = bank.solve;
   kernel_.drive = bank.drive;
   kernel_.rosin = bank.rosin;
   kernel_.coils.resize(bank.coilString.size());
-  kernel_.prepare(bank.layout);
+  StringLayout layout = bank.layout;
+  layout.precise = precise;
+  kernel_.prepare(layout, bank.body, bank.ports);
   laws_.resize(bank.coilString.size());
   displacement_.resize(2 * bank.coilString.size());
   const int count = bank.strings;
@@ -239,7 +236,8 @@ void WaveStrings::clear() {
   for (int s = 0; s < bank_.strings; ++s) {
     use(s, 0);
     std::copy(bank_.set(0, s).hairShare, bank_.set(0, s).hairShare + bank_.layout.groups, state(s).share);
-    stopAt[s] = sway[s] = target_[s] = pitch_[s] = pace_[s] = swayed_[s] = 0.0;
+    stopAt[s] = sway[s] = pace_[s] = swayed_[s] = 0.0;
+    target_[s] = pitch_[s] = bank_.offset(s, 0.0);
     placed[s] = false;
   }
 }
@@ -316,7 +314,7 @@ void WaveStrings::pushEnd(int s, double seconds, double across, double along, do
 void WaveStrings::pluck(int s, double force, double angle, const PluckProfile& profile) {
   const StringSet& p = bank_.set(used_[s], s);
   const double* const port[2] = {bank_.ports[2 * s], bank_.ports[2 * s + 1]};
-  release(kernel_, s, bank_.body, port, force, angle, profile, profile.speed, std::min(p.dist * 2.0 * p.pitch / fs(), 0.45));
+  release(kernel_, s, port, force, angle, profile, profile.speed, std::min(p.dist * 2.0 * p.pitch / fs(), 0.45));
 }
 
 bool WaveStrings::touch(int s, double place, double resistance) {
@@ -355,9 +353,7 @@ bool WaveStrings::silent() const {
   if (pressed) return false;
   for (const StringState& x : kernel_.strings)
     if (x.squareSum >= 1e-13 || x.stage != Stage::Idle) return false;
-  for (const double x : kernel_.v)
-    if (std::abs(x) >= 1e-9) return false;
-  return true;
+  return kernel_.bodyStill(1e-9);
 }
 
 int WaveStrings::sounding() const {
@@ -439,6 +435,8 @@ BoardBank::BoardBank(const InstrumentFile& file) {
   fs = number("fs");
   pluckPlace = file.number("pluck/place");
   thumb = file.number("pluck/slapped") != 0.0;
+  cents = file.numbers("board/cents");
+  if (cents && cents.shape(0) != physics.shape(0)) throw std::runtime_error("the file has strings that this engine does not play");
   if (numbers("keep").size() != kRelaxations) throw std::runtime_error("the file has strings that this engine does not play");
   for (int s = 0; s < count; ++s) {
     const std::string mine = std::to_string(s) + "/";
@@ -520,7 +518,8 @@ void BoardStrings::clear() {
     x.place = bank_.pluckPlace;
     x.touchPlace = x.end[0] = x.end[1] = 0.0;
     std::fill(x.displacement.begin(), x.displacement.end(), 0.0);
-    stopAt[s] = sway[s] = target_[s] = pitch_[s] = pace_[s] = swayed_[s] = 0.0;
+    stopAt[s] = sway[s] = pace_[s] = swayed_[s] = 0.0;
+    target_[s] = pitch_[s] = bank_.offset(static_cast<int>(s), 0.0);
   }
 }
 
@@ -529,7 +528,7 @@ double BoardStrings::length(int s, double semitones) const { return bank_.string
 void BoardStrings::stop(int s, double semitones, double seconds) {
   one(s).kernel.use(std::min(bank_.setOf(semitones), static_cast<int>(bank_.strings[static_cast<std::size_t>(s)].grids.size()) - 1));
   stopAt[s] = semitones;
-  target_[s] = 100.0 * semitones;
+  target_[s] = 100.0 * semitones + bank_.offset(s, semitones);
   pace_[s] = std::abs(target_[s] - pitch_[s]) / std::max(1.0, seconds * bank_.fs);
 }
 
@@ -626,10 +625,11 @@ void BoardStrings::lead(int s, int n) {
   double* const ends[2] = {x.ends[0], x.ends[1]};
   const double a = pitch_[s], b = target_[s], from = swayed_[s], to = sway[s];
   const Grid& g = x.kernel.grid();
+  const double pegs = bank_.offset(s, 0.0);
   for (int i = 0; i < n; ++i) {
     const double cents = a + sign(b - a) * std::min(pace_[s] * (i + 1), std::abs(b - a)) + from + (to - from) * (i + 1) / n;
     x.length[static_cast<std::size_t>(i)] = i && a == b && from == to ? x.length[0] : g.length(cents);
-    x.stopped[static_cast<std::size_t>(i)] = cents > 1.0;
+    x.stopped[static_cast<std::size_t>(i)] = cents - pegs > 1.0;
   }
   pitch_[s] = pace_[s] * n >= std::abs(b - a) ? b : a + sign(b - a) * pace_[s] * n;
   swayed_[s] = to;

@@ -49,12 +49,16 @@ class BoardBank:
         for (i, k, _), grid in zip(jobs, work(prepare_grid, [job for *_, job in jobs])):
             self.grids[i, k] = grid
             told(f"strings, {len(self.grids)} of {len(jobs)}")
+        self.cents = np.zeros((count, max(self.reach) + 1))      # moves that put each stop in tune by ear, as in `StringBank`
         self.bodies = []
         for s in plucked.strings:
             body = solid_body(e.neck, [s.length])
             self.bodies.append((*body.discretize(self.fs), body.ports[:, :2].copy()))
         reader = FingerboardStrings(plucked.strings, fs, e.neck, e.pickups, e.board, plucked.from_bridge)
         self.coils = [reader._coils(i, s) for i, s in enumerate(plucked.strings)]
+
+    def offset(self, i, stop):
+        return np.interp(stop, np.arange(self.cents.shape[1]), self.cents[i])
 
     @staticmethod
     def set_of(stop):
@@ -120,7 +124,8 @@ class LiveBoardStrings:
         self.reach = bank.reach
         count = self.count = len(bank.plucked.strings)
         self.strings = [_String(bank, i) for i in range(count)]
-        self.stop_at, self.target, self.pitch, self.pace = (np.zeros(count) for _ in range(4))
+        self.stop_at, self.pace = np.zeros(count), np.zeros(count)
+        self.target, self.pitch = bank.cents[:, 0].copy(), bank.cents[:, 0].copy()
         self.sway, self.swayed = np.zeros(count), np.zeros(count)
         self.pushes, self.end_at = [], np.zeros((count, 2))              # m, where each stop is
         threads = threads or min(count, (os.cpu_count() or 2) - 1)       # the strings wait for each other: one core each if possible
@@ -141,7 +146,7 @@ class LiveBoardStrings:
     # --- hands
     def stop(self, i, semitones, seconds=LANDING):
         self.strings[i].use(self.bank.set_of(semitones))
-        self.stop_at[i], self.target[i] = semitones, 100.0 * semitones
+        self.stop_at[i], self.target[i] = semitones, 100.0 * semitones + self.bank.offset(i, semitones)
         self.pace[i] = abs(self.target[i] - self.pitch[i]) / max(1.0, seconds * self.fs)
 
     def jump(self, i, semitones):
@@ -223,7 +228,7 @@ class LiveBoardStrings:
                 end += np.array(push[2:])[:, None] * np.minimum(np.arange(1, n + 1), push[1])
                 push[1] -= min(push[1], n)
         self.end_at[i] = end[:, -1] if np.max(np.abs(end[:, -1])) > 1e-9 else 0.0
-        self.strings[i].run(cents, cents > 1.0, end, out)
+        self.strings[i].run(cents, cents - self.bank.cents[i, 0] > 1.0, end, out)
 
     def run(self, n):
         emf = np.zeros((len(self.bank.plucked.electric.pickups), n))

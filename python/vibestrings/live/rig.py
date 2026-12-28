@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..calibration.pitch import period_cents
+from ..calibration.pitch import heard_cents
 from ..electric.circuit import Electronics
 from ..exciters.bow import Bow
 from ..instruments.grand_piano import Piano
@@ -121,36 +121,61 @@ def sound(block):
     return block.T
 
 
-def _listen(job):
-    """How far from its pitch the bow leaves a stop: cents, and the RMS of the sound."""
-    kit, s, stop = job
+HEARD = np.arange(1, 7)  # partials that make the pitch of a note
+IN_TUNE = 0.5            # cents, good enough
+FARTHEST = 60.0          # cents, the finger does not look for a note beyond
+
+
+def take(kit, s, stop, velocity=80):
+    """One note of an instrument with a neck, on string s: how far it is heard from its pitch in cents, and its RMS."""
     clock = Clock(kit, 256)
-    voice, player = clock.voice, kit.parts["style"].player
+    voice, bow = clock.voice, kit.kind == "bowed"
+    open_note = kit.parts["style"].player.open[s] if bow else kit.parts["plucked"].tuning[s]
     voice.depth = 0.0
-    note = player.open[s] + stop
-    voice.hand.place = lambda pitch, **kw: (voice.hand.take(s, pitch), s)[1]
-    voice.note_on(note, 80)
-    x = clock.run(0.9)[0]
-    part = x[int(0.45 * kit.fs):]
-    off, _ = period_cents(part, kit.fs, 440 * 2 ** ((note - 69) / 12))
-    return off, float(np.sqrt(np.mean(part**2)))
+    voice.hand.place = lambda pitch, *_, **__: (voice.hand.take(s, pitch), s)[1]
+    voice.note_on(open_note + stop, velocity)
+    f0 = 440 * 2 ** ((open_note + stop - 69) / 12)
+    if bow:                                          # its partials are exact multiples, once the note is formed
+        x = clock.run(0.9)[0, int(0.45 * kit.fs):]
+        partials = HEARD * f0
+    else:                                            # after the pluck, before the note is gone
+        x, circuit = clock.run(0.6), kit.electronics()
+        x = (circuit.process(x) if circuit else x.mean(0))[int(0.08 * kit.fs):]
+        string = kit.parts["plucked"].strings[s]
+        string = string.stopped(f0, by=kit.parts["plucked"].by) if stop else string
+        partials = string.partial_frequency(HEARD) * f0 / string.f0
+    return heard_cents(x, kit.fs, partials), float(np.sqrt(np.mean(x**2)))
 
 
-def _tune_bow(kit, work, told):
-    """The finger makes up for the bow, which flattens the notes: two takes of a few stops of each string."""
+def _takes(job):
+    kit, stops = job
+    return [take(kit, s, stop) for s, stop in stops]
+
+
+def _tune(kit, work, told, takes=5):
+    """The finger puts every stop in tune by ear, and the pegs the open strings: each note is played, heard and corrected.
+
+    What is computed beforehand cannot do it alone. The bow flattens the notes, the bridge moves the partials that are near a resonance
+    of the body, and a hard pluck stretches the string. A note that is in tune is not played again; one that never settles keeps the
+    best of its takes. Returns the median RMS of the notes.
+    """
     bank = kit.parts["bank"]
-    jobs = [(s, stop) for s in range(4) for stop in sorted({1, 3, 5, 7, 9, 12, 16, 19, 23, 27} | {bank.reach[s]}) if stop <= bank.reach[s]]
-    levels = []
-    for take in range(2):
-        told(f"intonation, take {take + 1} of 2")
-        found = list(work(_listen, [(kit, s, stop) for s, stop in jobs]))
-        for s in range(4):
-            stops = [stop for (t, stop) in jobs if t == s]
-            off = [min(40.0, max(-40.0, f[0])) for (t, _), f in zip(jobs, found) if t == s]
-            bank.cents[s] -= np.interp(np.arange(bank.cents.shape[1]), [0, *stops], [0.0, *off])
-            bank.cents[s, 0] = 0.0
-        levels = [f[1] for f in found]
-    return float(np.median(levels))
+    left = [(s, stop) for s, reach in enumerate(bank.reach) for stop in range(reach + 1)]
+    best, levels = {}, {}                            # stop: (cents that were left, move of the finger)
+    for k in range(takes):
+        told(f"intonation, take {k + 1} of {takes} at most")
+        parts = [part for part in (left[j::16] for j in range(16)) if part]
+        for part, heard in zip(parts, list(work(_takes, [(kit, part) for part in parts]))):
+            for at, (off, level) in zip(part, heard):
+                levels[at] = level
+                best[at] = min(best.get(at, (np.inf, 0.0)), (abs(off), bank.cents[at]))
+                bank.cents[at] = np.clip(bank.cents[at] - off, -FARTHEST, FARTHEST)
+        left = [at for at in left if best[at][0] > IN_TUNE]
+        if not left:
+            break
+    for at, (_, cents) in best.items():
+        bank.cents[at] = cents
+    return float(np.median(list(levels.values())))
 
 
 def _loudness(kit):
@@ -188,13 +213,14 @@ def prepare(made, work=map, told=lambda text: None):
         bank = _plucked_bank(p, FS_ELECTRIC if p.electric or top > 1300 else FS, work, told)
         kit = Kit("plucked", bank.fs, {"plucked": p, "bank": bank}, articulations=LivePlucked.articulations, controls=LivePlucked.controls)
     kit.lowest, kit.highest = lowest, p.tuning[-1] + bank.reach[-1]
+    _tune(kit, work, told)
     if not made.bowed:
         kit.gain = LEVEL / _loudness(kit)
         return kit
     bow = _bowed_bank(made.bowed.player, work, told)
     kit = Kit("bowed", bowed.FS, {"plucked": p, "pizzicato": bank, "style": made.bowed, "bank": bow}, lowest=lowest,
               highest=p.tuning[-1] + bow.reach[-1], articulations=LiveBowed.articulations, controls=LiveBowed.controls)
-    kit.gain = LEVEL / _tune_bow(kit, work, told)
+    kit.gain = LEVEL / _tune(kit, work, told)
     return kit
 
 
@@ -249,4 +275,4 @@ def load(instrument, strings, body, work=map, told=lambda text: None):
     return kit
 
 
-__all__ = ["Clock", "Kit", "engine_version", "key_of", "load", "prepare", "sound"]
+__all__ = ["Clock", "Kit", "engine_version", "key_of", "load", "prepare", "sound", "take"]

@@ -17,6 +17,9 @@ namespace vibestrings {
 inline constexpr int kMostStrings = 8;       // of an instrument with a neck
 inline constexpr double kLandingTime = 0.008;      // s, a finger that lands or leaves
 
+/// A value of a table [string, stop], between two stops too.
+double between(const ArrayView<double>& table, int string, double stop);
+
 /// Coefficients of every stop of every string, as they are in the file under a prefix.
 struct StringBank {
   StringBank(const InstrumentFile& file, const std::string& prefix);
@@ -93,15 +96,15 @@ protected:
 double node(double length, int partial, double nearest);
 
 /// A string leaves the finger, pick or quill that had already pulled it, `share` of its length from the bridge: a player starts to pull
-/// 20 to 80 ms before the note, a key cannot. body: at rest; port: share of each mode under the string, per axis.
-void release(StringKernel& kernel, int s, const Body& body, const double* const port[2], double force, double angle, const PluckProfile& profile,
+/// 20 to 80 ms before the note, a key cannot. port: share of each mode under the string, per axis.
+void release(StringKernel& kernel, int s, const double* const port[2], double force, double angle, const PluckProfile& profile,
              double speed, double share);
 
 /// Strings on a body, all computed together.
 class WaveStrings final : public PluckedStrings {
 public:
   /// bank must live as long as this.
-  explicit WaveStrings(const StringBank& bank);
+  explicit WaveStrings(const StringBank& bank, bool precise = false);
   void clear() override;
   double fs() const override { return bank_.layout.fs; }
   int reach(int s) const override { return bank_.reach[static_cast<std::size_t>(s)]; }
@@ -148,6 +151,9 @@ private:
 struct BoardBank {
   explicit BoardBank(const InstrumentFile& file);
   int setOf(double stop) const { return stop < 0.5 ? 0 : 1 + static_cast<int>((stop - 0.5) / step); }
+  /// Cents that put a stop in tune by ear.
+  double offset(int string, double stop) const { return cents ? between(cents, string, stop) : 0.0; }
+  ArrayView<double> cents;                   // [string, stop]; none in older files
   int step = 4;
   double fs = 0.0, pluckPlace = 0.0;
   std::vector<BoardString> strings;

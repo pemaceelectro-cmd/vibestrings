@@ -66,8 +66,8 @@ BowStyle::BowStyle(const InstrumentFile& file) : neck(file, "stroke", 4.0) {
   habit = {x[0], x[1], x[2], x[3], x[4]};
 }
 
-Bowed::Bowed(const BowStyle& style, const StringBank& bank, std::unique_ptr<Plucked> pizzicato, Schedule& schedule)
-    : Voice(schedule), style_(style), strings_(bank), pizzicato_(std::move(pizzicato)), hand_(limited(style.neck, bank)) {
+Bowed::Bowed(const BowStyle& style, const StringBank& bank, std::unique_ptr<Plucked> pizzicato, Schedule& schedule, bool precise)
+    : Voice(schedule), style_(style), strings_(bank, precise), pizzicato_(std::move(pizzicato)), hand_(limited(style.neck, bank)) {
   for (int s = 0; s < kStrings; ++s)
     sways_.emplace_back(style.habit, style.vibratoRate, style.vibratoCents, style.vibratoLife, false, static_cast<std::uint64_t>(s));
   clear();

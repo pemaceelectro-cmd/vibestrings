@@ -64,7 +64,7 @@ def violin():
         "plucked": p, "style": replace(m.bowed, player=player), "pizzicato": rig._plucked_bank(p, FS * 2, map, lambda text: None),
         "bank": rig._bowed_bank(player, map, lambda text: None)}, lowest=55, highest=81, articulations=LiveBowed.articulations,
         controls=LiveBowed.controls)
-    kit.gain = rig.LEVEL / rig._tune_bow(kit, map, lambda text: None)
+    kit.gain = rig.LEVEL / rig._tune(kit, map, lambda text: None)
     return kit
 
 
