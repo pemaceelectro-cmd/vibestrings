@@ -45,6 +45,12 @@ struct AxialRow {
   double scale = 0.0, keep = 0.0, share = 0.0, highpass = 0.0;
 };
 
+/// Strings of a keyboard that also vibrate along the plate, one row per string. The bridge is rigid for this motion, but its force still pushes the body.
+struct SidewaysRow {
+  int string = 0, place = 0;
+  double force = 0.0;                        // on the bridge, N per m/s of the wave that arrives
+};
+
 struct Rosin {
   double hairDamping = 0.0, hairStiffness = 0.0, frictionStep = 1.0, grain = 1.0;
   const double *friction = nullptr, *hair = nullptr;
@@ -138,6 +144,7 @@ public:
   const double *solve = nullptr, *drive = nullptr;      // [port, port], without MovingBridge
   MovingBridge moving;
   std::vector<AxialRow> axial;
+  std::vector<SidewaysRow> sideways;
   Rosin rosin;
   std::vector<Coil> coils;
   Sustainer sustainer;
@@ -179,6 +186,7 @@ private:
   std::vector<int> awake_;
   int awakeSlow_ = 0;
   std::vector<Now> now_;
+  std::vector<int> axes_;                    // of each string: those of `sideways` have two
   Modes<double> exact_;                      // one of the two is used
   Modes<float> light_;
   std::vector<int> struck_;                  // hammers in flight or on their strings

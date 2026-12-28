@@ -10,7 +10,8 @@ from vibestrings.dsp.string_kernel import SOLVER_STEPS, axial_step, solve_hammer
 from vibestrings.exciters.action_noise import PIANO, ActionNoise
 from vibestrings.exciters.hammer import Hammer, Strike
 from vibestrings.exciters.pluck import Damp, Pluck
-from vibestrings.instruments.simulator import AxialWaves, PreparedStrings, StringSimulator
+from vibestrings.instruments import grand_piano
+from vibestrings.instruments.simulator import AxialWaves, PreparedStrings, Sideways, StringSimulator
 from vibestrings.model import piano
 from vibestrings.resonators.modal_body import Soundboard, piano_like_body, radiated, unvoiced_piano_body
 
@@ -434,3 +435,38 @@ def test_treble_notes_fall_as_on_recorded_notes():
         x, _ = sim.render(int(0.4 * FS), [Strike(0.0, (0, 1, 2), 1.5, key.hammer, 0.1)])
         level = [20 * np.log10(np.std(x[int(t * FS):int((t + 0.06) * FS)])) for t in (0.03, 0.26)]
         assert 15 < (level[0] - level[1]) / 0.23 < 60
+
+
+@pytest.mark.parametrize("number,after_two,after_four", [(46, (-38, -18), (-46, -24)), (52, (-38, -20), (-48, -28)), (58, (-42, -22), (-52, -30))])
+def test_held_notes_have_a_slow_end(number, after_two, after_four):
+    """F#4, C5 and F#5, dB against the start: near -28 after 2 s and -37 after 4 s on the recorded notes, -44 and -57 without the vibration along the board
+    and with the losses used before."""
+    made = grand_piano.Piano({number}, ())
+    x = made.render([grand_piano.Press(0.0, 9.0, number, 1.5)], seconds=4.4, noise=0)
+    level = [20 * np.log10(np.std(x[int(t * made.fs):int((t + 0.25) * made.fs)])) for t in (0.0, 2.0, 4.0)]
+    assert after_two[0] < level[1] - level[0] < after_two[1]
+    assert after_four[0] < level[2] - level[0] < after_four[1]
+
+
+def test_the_vibration_along_the_board_lasts_and_the_damper_stops_it():
+    """It falls slower than what the three strings do together across the board, and only the first string of a key has it."""
+    made = grand_piano.Piano({52}, ())
+    assert made.prepared.string_axes.tolist() == [2, 1, 1]
+    sim = StringSimulator(made.prepared)
+
+    def waves():
+        return np.abs(sim.r1[[0, 2, 4]].sum(0)).max(), np.abs(sim.r1[1]).max()
+
+    sim.render(int(0.01 * made.fs), made.events([grand_piano.Press(0.0, 1.0, 52, 1.5)]))
+    start = waves()
+    sim.render(int(0.8 * made.fs))
+    end = waves()
+    assert end[1] / start[1] > 1.5 * end[0] / start[0] > 0
+    sim.render(int(0.4 * made.fs), made.damper(0.0, 52, True))
+    assert waves()[1] < 1e-2 * end[1]
+
+
+def test_vibration_along_the_board_needs_a_bridge_that_only_moves_across():
+    key = piano.make_key(40)
+    with pytest.raises(ValueError, match="planar"):
+        PreparedStrings(key.strings, 48000, piano_like_body([40] * 3), key.strike, sideways=Sideways((0,), 0.3, (1.0,)))

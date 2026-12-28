@@ -101,6 +101,8 @@ def _keyboard(p):
     out = dict(fs=p.fs, axes=p.axes, first_fast=p.first_fast, name="\n".join(s.id for s in p.strings), physics=table(p.strings, PHYSICS), **_sizes(p))
     out |= {name: getattr(p, name) for name in (*ROWS, "ap_coef", "loss", "torsion")}
     out |= under("axial", dict(row=p.axial, law=p.axial_law))
+    if len(p.sideways):
+        out |= under("sideways", dict(string=p.sideways[:, 0], force=p.sideways_law, angle=reals(p.sideways_angle)))
     place = place.reshape(-1)
     out |= {**_body(p), "body/place": place, "body/place_ports": columns, "body/place_load": np.bincount(place, p.z0, columns.shape[1])}
     return under("strings", out)

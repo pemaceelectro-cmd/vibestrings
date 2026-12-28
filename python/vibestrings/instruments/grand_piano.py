@@ -12,7 +12,7 @@ from ..exciters.hammer import Strike
 from ..exciters.pluck import Damp
 from ..model.piano import LAST_WOUND, make_key
 from ..resonators.modal_body import Soundboard, piano_body
-from .simulator import AxialWaves, PreparedStrings, StringSimulator
+from .simulator import AxialWaves, PreparedStrings, Sideways, StringSimulator
 
 FS, FS_OUT = 48000, 48000
 FIRST_FAST = 65          # keys from here on are computed at 2 FS, their strings are short
@@ -20,6 +20,10 @@ LAST_AXIAL = 45          # F4: higher up, the waves along the strings are too sh
 # Share of the change of tension that pushes the bridge across the board, wound strings (on
 # the bass bridge) and plain ones: set on the phantom partials of recorded notes.
 AXIAL_SHARE = (0.8, 0.15)
+# The hammer does not strike quite square, and the bridge rocks a little when it is pushed along the board. The strings of a key do
+# this together: it is computed on the first, for all. Only the product counts; set on the slow end of recorded notes.
+ASKEW = 0.3                  # rad
+ROCKING = ((1, 40, 46, 61, 67, 70), (0.8, 0.8, 1.35, 1.35, 0.2, 0.0))        # key, force across the board / force along it
 SUSTAIN, SOSTENUTO, UNA_CORDA = 64, 66, 67
 
 
@@ -35,12 +39,13 @@ class Press:
 @dataclass(frozen=True)
 class PianoSettings:
     a4: float = 440.0
-    detune: float = 0.35           # cents, between the strings of a key
+    detune: float = 0.5            # cents, between the strings of a key
     felt: float = 1.0              # stiffness of the hammers, factor
     felt_damping: float = 0.10     # s/m
     axial_share: tuple = AXIAL_SHARE       # wound strings, plain strings
     noise: float = 1.0             # level of the noise of the keys
     board: Soundboard = Soundboard()
+    rocking: float = 1.0           # level of the slow end of the notes, factor
 
 
 def hammer_speed(velocity):
@@ -70,9 +75,12 @@ class Piano:
         if rung and any(settings.axial_share):
             rung = tuple(sorted(rung))
             axial = AxialWaves(rung, tuple(settings.axial_share[numbers[i] > LAST_WOUND] for i in rung))
+        rocking = {n: settings.rocking * np.interp(n, *ROCKING) * len(self.groups[n]) for n in sorted(set(keys))}
+        rocking = {self.groups[n][0]: share for n, share in rocking.items() if share}
+        sideways = Sideways(tuple(rocking), ASKEW, tuple(rocking.values())) if rocking else None
         self.noise = ActionNoise(fs)
         self.prepared = PreparedStrings(self.strings, fs, body, position, tuning_cents=offsets,
-                                        fast=len(numbers) - first_fast, planar=True, axial=axial)
+                                        fast=len(numbers) - first_fast, planar=True, axial=axial, sideways=sideways)
 
     def damper(self, time, key, down):
         """Events that lay the damper of a key on its strings, or lift it."""

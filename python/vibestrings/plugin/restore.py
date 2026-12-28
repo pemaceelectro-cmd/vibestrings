@@ -70,6 +70,8 @@ def _prepared(e):
     p.move_ports, p.move_ports_t, p.move_solve, p.move_mobility = (np.zeros((0, 0)) for _ in range(4))
     p.solve = p.drive = np.zeros((0, 0))
     p.axial, p.axial_law = np.zeros((0, 4), np.int64), np.zeros((0, 4))
+    p.string_axes = np.full(count, p.axes)
+    p.sideways, p.sideways_law, p.sideways_angle = np.zeros((0, 2), np.int64), np.zeros(0), 0.0
     p.sus, p.sus_weight, p.sus_law = np.zeros((0, 3), np.int64), np.zeros((0, 2, 0)), np.zeros((0, 5))
     p.read_string = p.read_first = p.read_owner = np.zeros(0, np.int64)
     p.read_weight, p.read_law = np.zeros((0, 0)), np.zeros((0, 5))
@@ -116,6 +118,11 @@ def _keyboard(e):
     for name in (*ROWS, "ap_coef", "loss", "torsion"):
         setattr(p, name, s[name])
     p.axial, p.axial_law = s["axial/row"], s["axial/law"]
+    if "sideways/string" in s:           # not in the files of the harpsichord, nor in older ones; `LiveBoard` gives the places
+        on = s["sideways/string"]
+        p.sideways, p.sideways_law = np.stack([on, np.zeros_like(on)], 1), s["sideways/force"]
+        p.sideways_angle = s["sideways/angle"].item()
+        p.string_axes[on] = 2
     ports = np.zeros((len(p.cv), 2 * len(p.strings)))
     ports[:, 0::2] = s["body/place_ports"][:, s["body/place"]]
     p.body.ports = ports

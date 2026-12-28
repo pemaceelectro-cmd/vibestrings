@@ -29,6 +29,14 @@ class AxialWaves:
     corner: float = 1000.0    # Hz: lower down, the bridge rocks but hardly moves the board
 
 
+@dataclass(frozen=True)
+class Sideways:
+    """Vibration of struck strings along the plate, on a body that only moves across it (`planar`)."""
+    strings: tuple            # indices
+    angle: float              # rad, between the blow of the hammer and the normal to the plate
+    share: tuple              # per string, force across the plate / force along it at the bridge
+
+
 class PreparedStrings:
     """Rate-specific coefficients. Not modified while rendering.
 
@@ -38,7 +46,7 @@ class PreparedStrings:
     bridge with matrix products, faster above a dozen strings; the result is the same.
     fast: number of strings, the last ones, computed at 2 fs on a body at fs. For high
     strings, whose loops are too short at fs. planar: leave out the vibration along the
-    plate, for a body that does not feel it. axial: `AxialWaves`, or None.
+    plate, for a body that does not feel it. axial: `AxialWaves`, or None. sideways: `Sideways`, or None.
     bow_range: (nearest, farthest) places of the middle of the bow, m from the bridge, for
     strokes that say where they are; one pair, or one per string. touch_range: farthest place of a
     `Touch`, as a share of the string from the bridge, one value or one per string; it takes room from the highest notes.
@@ -54,7 +62,7 @@ class PreparedStrings:
     def __init__(self, strings, fs, body=None, pluck_position=0.2,
                  loss_half_order=None, tuning_cents=None,
                  tension_variation=True, tuning_axis=0, bow=None, matrix=None, fast=0,
-                 planar=False, pickups=(), axial=None,
+                 planar=False, pickups=(), axial=None, sideways=None,
                  sustainer: Sustainer | None = None, bow_range=None, touch_range=0.0, highest=0.0, partials=60):
         self.strings = list(strings)
         self.fs = float(fs)
@@ -125,7 +133,7 @@ class PreparedStrings:
         self.drive = 2.0 * self.solve @ (g * z)
         # Many strings: the same solution with matrix products, on the places that can move.
         if matrix is None:
-            matrix = ns > 12 or axial is not None
+            matrix = ns > 12 or axial is not None or sideways is not None
         ports = self.body.ports
         self.moving = np.flatnonzero(np.any(ports != 0.0, axis=0)) if matrix else np.zeros(0, np.int64)
         columns, self.place = np.unique(ports[:, self.moving], axis=1, return_inverse=True)
@@ -139,6 +147,7 @@ class PreparedStrings:
         self.move_solve = np.linalg.inv(np.eye(len(self.place_z)) + g * self.place_z)
         self.move_mobility = g
         self._prepare_axial(axial, matrix)
+        self._prepare_sideways(sideways, matrix)
 
     def _loss_half_order(self, f0, fs):
         """Long loops need, and have room for, a finer loss filter."""
@@ -292,6 +301,22 @@ class PreparedStrings:
                         1 - np.exp(-2 * np.pi * axial.corner / self.fs)))
         self.axial = np.array(rows, np.int64).reshape(-1, 4)
         self.axial_law = np.array(law, float).reshape(-1, 4)
+
+    def _prepare_sideways(self, sideways, matrix):
+        """One row per string that also vibrates along the plate."""
+        self.string_axes = np.full(len(self.strings), self.axes)
+        self.sideways, self.sideways_law = np.zeros((0, 2), np.int64), np.zeros(0)
+        self.sideways_angle = 0.0
+        if sideways is None:
+            return
+        on = np.array(sideways.strings, np.int64)
+        port = np.searchsorted(self.moving, 2 * on)
+        if self.axes != 1 or not matrix or not np.array_equal(self.moving[np.minimum(port, len(self.moving) - 1)], 2 * on):
+            raise ValueError("vibration along the plate needs planar strings, the matrix solution and a bridge that moves")
+        self.string_axes[on] = 2
+        self.sideways = np.stack([on, self.place[port]], 1)
+        self.sideways_law = 2 * self.z0[on] * np.array(sideways.share, float)     # a rigid end doubles the force of the wave
+        self.sideways_angle = float(sideways.angle)
 
     def _bridge_lag(self, i, f):
         """Phase lag (rad) of the reflection of string i at the bridge."""
@@ -529,7 +554,8 @@ class StringSimulator:
             self.stage[s] = string_kernel.IDLE
             self.damper_target[s] = self.absorb_target[s] = 0.0
             self.resting[s] = self.rest_in[s] = 0
-            self.gesture[s, :2] = np.cos(event.angle), np.sin(event.angle)
+            angle = event.angle if self.p.axes == 2 else self.p.sideways_angle if self.p.string_axes[s] == 2 else 0.0
+            self.gesture[s, :2] = np.cos(angle), np.sin(angle)
             self.ext[s] = self.u_old[s] = 0.0
             self.axial_on[self.p.axial[:, 0] == s] = 1
 
@@ -588,8 +614,8 @@ class StringSimulator:
             self.tors_lp, self.bowed, *controls[:3],
             controls[4], self.hair_half, p.bridge_gap, controls[5], self.touch_at, self.touch, self.touch_target,
             self.hammer_strings, self.hammer, self.hammer_on, self.hammer_v, self.hammer_f,
-            self.absorb, self.absorb_target, p.axes, p.first_fast, self.resting, self.rest_in,
-            p.axial, p.axial_law, p.move_mobility, self.axial_on, self.axial_at,
+            self.absorb, self.absorb_target, p.string_axes, p.first_fast, self.resting, self.rest_in,
+            p.axial, p.axial_law, p.move_mobility, p.sideways, p.sideways_law, self.axial_on, self.axial_at,
             self.axial_history, self.axial_slow, self.axial_square, self.axial_near, self.axial_away,
             p.read_string, p.read_first, p.read_weight,
             p.sus, p.sus_weight, p.sus_law, controls[3], self.sus_polarity, self.sus_state, self.sus_seed,

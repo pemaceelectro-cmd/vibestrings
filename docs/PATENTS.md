@@ -626,6 +626,14 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
 - US8391504 (reverberation with dispersive delays), named in DECISIONS.md, could not be opened either: **not checked**.
 - A screening, not an exhaustive search, and not a legal opinion.
 
+### 6.23 Vibration of the piano strings along the board (2026-12-28)
+
+- **Method:** the first string of each piano key gets a second waveguide axis, already used by the plucked and bowed strings. Its bridge end is rigid, and a share of its force is added to the force on the soundboard. Loss factors and mistuning of the strings are only other values.
+- **Origin:** G. Weinreich, Coupled piano strings, JASA 1977, and [The coupled motion of piano strings](https://www.speech.kth.se/music/5_lectures/weinreic/motion.html): two polarizations with different decays. Two coupled polarizations in waveguides: J. O. Smith, [Coupled horizontal and vertical waves](https://ccrma.stanford.edu/~jos/pasp04/Coupled_Horizontal_Vertical_Waves.html).
+- **Searched** (web, two queries on polarization, horizontal vibration and two-stage decay in piano synthesis): only patents already listed here came up, and US5286915 (hammer simulation, 1994 by its number; status not checked). US9293126B2 (section 6.3) names double decay in its text and gets it by changing the decay time of a resonator; its claim 1,
+  read through a summary, needs note modules per hammer with speed detectors. No claim on two polarizations was seen. A screening, not an exhaustive search.
+- VS-P01, VS-P02 and VS-P06 remain open: this changes nothing in how the strings and the board are coupled for them. No frequency or decay of a partial is computed in advance.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

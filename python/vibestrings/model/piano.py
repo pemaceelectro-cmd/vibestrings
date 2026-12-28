@@ -32,6 +32,7 @@ MEASURED = {
     71: (0.124, 0.794e-3, 1.0, 6.77e-3, 3.0, 2.3e11, 0.015),
 }
 TREBLE_KEYS = (52, 57, 61, 70, 74, 79, 84)     # where the hammers of the treble are corrected
+HIGH = (61, 67)              # A5 and D#6: between them the slow end of recorded notes grows weaker
 REFERENCE = 5e-4             # m, compression at which felts are compared
 
 
@@ -72,16 +73,18 @@ def _string(key, f0):
         area = math.pi / 4 * core**2
         copper = density - STEEL_DENSITY * area
         outer = core + math.sqrt(core**2 + 4 * copper / (math.pi * 8900 * math.pi / 4)) - core
-        eta, bending = 0.6e-4, 0.8e-3
+        eta, bending = 0.3e-4, 0.8e-3
+        # The two lowest notes rang twice too long. Assumed: it stands for all that a heavy string loses besides its steel.
+        air = float(np.interp(key, (1, 4, 8), (0.045, 0.020, 0.2e-3)))
     else:
         core = float(np.interp(key, (33, 53, 71, 88), np.array((1.0525, 0.921, 0.794, 0.72)) * 1e-3))
         area = math.pi / 4 * core**2
         density, outer = STEEL_DENSITY * area, core
-        eta, bending = 0.9e-4, 0.45e-3
+        eta, bending, air = 1e-4 * float(np.interp(key, HIGH, (0.3, 0.9))), 0.45e-3, 0.2e-3
     return StringDefinition(
         id=f"piano_{key}", name=f"Piano key {key}", material="steel", length=length, diameter=outer,
         linear_density=density, bending_stiffness=STEEL_MODULUS * math.pi / 64 * core**4, f0=f0,
-        eta_friction=eta, eta_bending=bending, axial_stiffness=STEEL_MODULUS * area,
+        eta_friction=eta, eta_bending=bending, axial_stiffness=STEEL_MODULUS * area, air_excess=air,
         provenance="interpolated from Chabassier, Chaigne and Joly, table III; losses assumed")
 
 
@@ -123,8 +126,8 @@ def stretch():
     return curve
 
 
-def make_key(number, a4=440.0, detune=0.35, felt_damping=0.10, felt=1.0):
-    """detune: cents between the outer strings and the middle one. felt: stiffness factor."""
+def make_key(number, a4=440.0, detune=0.5, felt_damping=0.10, felt=1.0):
+    """detune: cents between the outer strings and the middle one, less at the top. felt: stiffness factor."""
     if number not in KEYS:
         raise ValueError("piano keys go from 1 (A0) to 88 (C8)")
     f0 = frequency(number, a4) * 2 ** (stretch()[number - 1] / 1200)
@@ -133,7 +136,7 @@ def make_key(number, a4=440.0, detune=0.35, felt_damping=0.10, felt=1.0):
     # Unequal steps, different on each key but always the same: three equal steps would beat as one.
     rng = np.random.default_rng(number)
     cents = np.array({1: (0.0,), 2: (-0.5, 0.5), 3: (-0.9, 0.0, 1.0)}[count]) * detune
-    cents = cents * rng.uniform(0.6, 1.4, count)
+    cents = cents * rng.uniform(0.6, 1.4, count) * np.interp(number, HIGH, (1.0, 0.7))
     strings = tuple(replace(one, id=f"{one.id}{'abc'[i]}", f0=f0 * 2 ** (c / 1200))
                     for i, c in enumerate(cents - cents.mean()))
     hammer = _hammer(number, felt_damping)
