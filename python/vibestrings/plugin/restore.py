@@ -17,6 +17,7 @@ from ..instruments.simulator import PreparedStrings
 from ..live.bank import ROWS, StringBank
 from ..live.boards import BoardBank
 from ..live.rig import Kit
+from ..live.strings import BOWED
 from ..model.fingerboard import Fingerboard
 from ..performance.bowed import Player, Style
 from ..performance.fingering import Hand
@@ -255,7 +256,8 @@ def restore(entries):
             object.__setattr__(plucked, "strings", tuple(parts["bank"].strings))
         if kind == "bowed":
             parts |= {"pizzicato": _bank(part(e, "pizzicato/strings")), "style": _bowed(e)}
-    return Kit(kind, e["fs"].item(), parts, e["gain"].item(), e["lowest"].item(), e["highest"].item(), words(e["articulations"]),
+    articulations = tuple(x for name in words(e["articulations"]) for x in (BOWED[:2] if name == "arco" else (name,)))     # files of before the two
+    return Kit(kind, e["fs"].item(), parts, e["gain"].item(), e["lowest"].item(), e["highest"].item(), articulations,
                words(e["controls"]), e["channels"].item() == 2)
 
 

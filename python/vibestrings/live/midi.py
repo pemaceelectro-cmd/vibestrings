@@ -138,6 +138,9 @@ class Input:
 
 # --- meaning
 
+OLD = {"arco": "arco legato"}            # names of before
+
+
 @dataclass
 class Mapping:
     """What the person chose. `controls` and `switches` only hold what differs from the usual."""
@@ -169,7 +172,7 @@ class Mapping:
             table = data.get(name)
             for family, rows in (table.items() if isinstance(table, dict) else ()):
                 if family in CONTROLS and isinstance(rows, dict):
-                    getattr(out, name)[family] = {str(k): v for k, v in rows.items() if v is None or whole(v, 127)}
+                    getattr(out, name)[family] = {OLD.get(k, str(k)): v for k, v in rows.items() if v is None or whole(v, 127)}
         return out
 
 

@@ -11,7 +11,7 @@
 
 namespace vibestrings {
 
-enum class Articulation { Normal, PalmMute, Harmonic, Legato, Arco, Pizzicato, Spiccato, Tremolo, SulPonticello, SulTasto };
+enum class Articulation { Normal, PalmMute, Harmonic, Legato, ArcoLegato, Pizzicato, Spiccato, Tremolo, SulPonticello, SulTasto, ArcoSustain };
 /// What the sustainer feeds: nothing, the note, or its harmonics.
 enum class Device { Off, Note, Harmonics };
 enum class Control { Dynamics, Vibrato, VibratoRate, BowPlace, Sustain, Sostenuto, Soft };

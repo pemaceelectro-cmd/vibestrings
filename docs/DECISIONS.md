@@ -124,3 +124,15 @@ two as expired; the first was not opened. None of this is a legal opinion.
   violin and the viola, 1 to 2 % on the cello and about 4 % on the double bass, whose low strings have few periods in a contact of 90 ms. Notes are 2 to 6 dB louder.
 - **The pizzicato of a bowed instrument is computed at 96 kHz, like the bow.** On the cello and the double bass it was prepared at 48 kHz and played at 96 kHz: an octave too high.
   Their `.vsinst` files must be exported again.
+
+### Arco legato and arco sustain (2026-12-28)
+
+- **Two articulations in place of "arco"**, asked by Pierre: legato plays slurred, with a basic reading of the MIDI; sustain detaches each note and allows double stops.
+- **Legato, the reading of the MIDI:** one line. Keys that overlap, or are less than 60 ms apart, share a bow: a sequencer often ends a note where the next one starts, or a little before.
+  The bow waits these 60 ms at the end of each phrase. A key played again gets a new attack. After 60 % of the longest stroke, the bow turns with the next note rather than inside it.
+  A chord keeps its top note. A key still down comes back when the newer one is released.
+- **Sustain:** each note has its own attack. A key held sounds with the next one, on the string beside it. A third key takes the place of the oldest one, or is refused inside a chord.
+  A step of one or two semitones replaces the held note, unless both keys come together: keys of a scale often overlap a little, and the hand would jump to another string.
+- **What changes for older sessions and files:** "arco" opens as "arco legato", so its chords need "arco sustain". The files of the instruments need no new export. There is one silent key more:
+  those of the violin start an octave lower, and those after the first are one key higher on the others.
+- A key let go under the sustain pedal is forgotten at the next note; before, the bow could go back to it and never leave.

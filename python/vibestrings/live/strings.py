@@ -15,8 +15,8 @@ from .hand import FRESH, LiveHand
 from .sway import Sway
 
 PLUCKED = ("normal", "palm mute", "harmonic", "legato")
-BOWED = ("arco", "pizzicato", "spiccato", "tremolo", "sul ponticello", "sul tasto", "harmonic")
-GRIPPING = ("arco", "sul ponticello", "sul tasto")       # articulations whose loud notes catch the string
+BOWED = ("arco legato", "arco sustain", "pizzicato", "spiccato", "tremolo", "sul ponticello", "sul tasto", "harmonic")
+GRIPPING = ("arco legato", "arco sustain", "sul ponticello", "sul tasto")       # articulations whose loud notes catch the string
 PARTIALS = (2, 3, 4)
 FINGER_CENTS, FINGER_RATE = 12.0, 4.8        # vibrato of a plucked note with the wheel full up: assumed
 
@@ -203,8 +203,9 @@ class LivePlucked:
 class LiveBowed:
     """The violin family. Two strings at most sound together under the bow, neighbours.
 
-    Keys that overlap are slurred: the same bow goes on, and the finger moves. Keys pressed within FRESH
-    seconds are a double stop. Detached keys change the direction of the bow, except on a string
+    "arco legato" plays one line: notes that touch or overlap share a bow, a chord keeps its top note, and a key played again or a
+    long phrase changes the bow. "arco sustain" gives each note its own stroke, and keys held together are a double stop. In the
+    other articulations, keys that overlap are slurred, and keys pressed within FRESH seconds are a double stop. Detached keys change the direction of the bow, except on a string
     that it has just left. The level follows the velocity until the
     dynamics control moves; from then on the control sets the level, and the velocity the attack.
     An open string has its vibrato from a finger on the string beside it, see `beside_open`.
@@ -218,6 +219,9 @@ class LiveBowed:
     BESIDE = 0.08                                    # s, before a finger comes beside an open string
     RINGING = 0.08                                   # s, time constant of the speed at which the bow comes back to a string that it left
     BACK = 0.7                                       # share of the speed when it comes back at once
+    BRIDGE = 0.06                                    # s, legato: silence between two keys that the bow does not hear
+    PHRASE = 0.6                                     # legato: share of the longest stroke after which the bow turns with the next note
+    LEAP = 3                                         # semitones: the least interval of a double stop whose keys do not come together
     RETAKEN = 0.2                                    # s, silence under which the bow goes on in the same direction
 
     def __init__(self, style, strings, pizzicato, now):
@@ -238,6 +242,9 @@ class LiveBowed:
         self.at_place = self.usual.copy()            # m, where the bow is on each string
         self.touched, self.harmonics = [False] * 4, [0] * 4
         self.left = [-math.inf] * 4                  # when the bow last left each string
+        self.taken = [-math.inf] * 4                 # when it last took it
+        self.lifted, self.lifts = None, 0            # legato: the key just released, whose bow waits for the next note
+        self.returned = -1.0                         # when a slur last went back to a key still down
         self.beside = [None] * 4                     # the open string under the bow for which a finger vibrates on this one
         self.fingered = [0] * 4                      # times that a finger came or left, to know an old reminder
         self.kept = set()                            # keys up, held by the pedal
@@ -294,6 +301,7 @@ class LiveBowed:
         fresh = s not in self.under
         self.strings.damp(s, 0.0)                    # the hand that stopped the string leaves it
         self.under[s] = kind
+        self.taken[s] = t
         self.serial += 1
         serial = self.serial
         if kind == "spiccato":                       # lands moving slowly, leaves before the end: a bounce
@@ -332,12 +340,16 @@ class LiveBowed:
 
     def _turn(self):
         """The bow comes to its end and goes back, under the same notes."""
-        self.direction, self.since, t = -self.direction, self.now(), self.now()
+        self.direction, self.since = -self.direction, self.now()
         for s, kind in self.under.items():
-            if kind in ("spiccato", "tremolo"):
-                continue
-            fast, v, w = self.player.attack_on(s, 1.5), self.direction * self._pace(s, kind), self._weight(s, self.strings.stop_at[s], kind)
-            self._set(s, [(t + 0.35 * fast, 0.0, 0.7 * w), (t + fast, 0.9 * v, w), (t + fast + 0.1, v, 1.05 * w)])
+            if kind not in ("spiccato", "tremolo"):
+                self._reverse(s)
+
+    def _reverse(self, s):
+        """The bow stops on a string and goes on in the present direction, as softly as it can."""
+        t, kind = self.now(), self.under[s]
+        fast, v, w = self.player.attack_on(s, 1.5), self.direction * self._pace(s, kind), self._weight(s, self.strings.stop_at[s], kind)
+        self._set(s, [(t + 0.35 * fast, 0.0, 0.7 * w), (t + fast, 0.9 * v, w), (t + fast + 0.1, v, 1.05 * w)])
 
     # --- notes
     def _finger(self, s, stop, seconds=0.008):
@@ -379,36 +391,51 @@ class LiveBowed:
                 self._leave(s)
             self.held.clear()
             self.hand.clear()
+            self.lifted, self.lifts = None, self.lifts + 1
             self.pizz.note_on(note, velocity)
             self.refused, self.pizz.refused = self.refused + self.pizz.refused, 0
             return
+        legato = kind == "arco legato"
+        self.lifts += 1                              # the bow that waited has its note
+        lifted, self.lifted = self.lifted, None
+        waiting = next((h for h in self.held if h[0] == lifted), None)
+        if waiting and (not legato or lifted == note):       # the same note again: only a new attack tells it
+            self._release(waiting)
         self._drop(note)
-        chord = t - self.latest < FRESH and kind != "spiccato"
+        chord = t - self.latest < FRESH and kind != "spiccato" and lifted is None
         others = [h for h in self.held if h[2] in self.under]
-        if chord and len(others) == 2:               # the bow has no third string
-            self.refused += 1
-            return
-        if chord and others:
-            s = self.hand.place(note, near=others[-1][2])
-            if s is None:
-                found = self.hand.exchange(note, [others[-1][2]], near=True)
-                if found is None:                    # nor a second one farther away
+        if kind == "arco sustain":
+            others = [h for h in others if h[2] in self.hand.held and self.hand.held[h[2]].pitch == h[0] and h[0] not in self.kept]
+            fresh = [h for h in others if t - self.taken[h[2]] < FRESH]
+            if len(fresh) >= 2:                      # the bow has no third string
+                self.refused += 1
+                return
+            first = (fresh or others or [None])[-1]
+            # A key held is a double stop with this one, whenever it was pressed. A step above or below, it is more likely the
+            # end of a line whose keys overlap a little: the hand would jump to another string for nothing.
+            if first and (fresh or abs(first[0] - note) >= self.LEAP):
+                for x in [x for x in self.under if x != first[2]]:
+                    self.hand.leave(x)
+                    self._leave(x)
+                if self._join(note, velocity, kind, first, bool(fresh)):
+                    return
+                if fresh:
                     self.refused += 1
                     return
-                s, to = found
-                first = others[-1]
-                self.hand.leave(s)
-                self.hand.take(to, first[0])
-                self._leave(s)
-                first[2], self.harmonics[to] = to, 0
-                self._finger(to, first[0] - self.player.open[to])
-                self._attack(to, first[0] - self.player.open[to], first[1], kind, False)
-                self.hand.take(s, note)
-            self.harmonics[s] = 0
-            self._finger(s, note - self.player.open[s])
-            self.held.append([note, velocity, s])
-            self._attack(s, note - self.player.open[s], velocity, kind, False)
+            others = []                              # alone, with its own stroke
+            for x in list(self.under):
+                self._leave(x)
+        elif chord and others and legato:            # one line: the top of a chord
+            if note < others[-1][0]:
+                return
+            self.held.remove(others[-1])
+            others = []
+        elif chord and others:
+            if len(others) == 2 or not self._join(note, velocity, kind, others[-1], True):
+                self.refused += 1
             return
+        else:
+            chord = False
         slurred = bool(others) and kind not in ("spiccato", "tremolo")
         before = others[-1][2] if others else None
         self.hand.clear()
@@ -425,7 +452,10 @@ class LiveBowed:
         self.latest = t
         for other in [x for x in self.under if x != s]:
             self._leave(other)
-        if not slurred:
+        turns = slurred and legato and t - self.since > self.PHRASE * self.style.stroke      # better with a note than inside the next one
+        if turns:
+            self.direction, self.since = -self.direction, t
+        elif not slurred and not (legato and chord):                     # the rest of a chord does not turn the bow again
             if s in self.under or t - self.left[s] > self.RETAKEN:       # else the string still moves with the last stroke
                 self.direction = -self.direction
             self.since = t
@@ -441,12 +471,38 @@ class LiveBowed:
         for h in self.held:                          # slurred notes come back to the string they left
             if h[2] is not s and h[0] == note:
                 h[2] = s
-        if slurred and s in self.under and self.under[s] == kind:
+        if turns and self.under.get(s) == kind:
+            self._reverse(s)
+        elif slurred and self.under.get(s) == kind:
             w, v = self._weight(s, stop, kind), self.direction * self._pace(s, kind)
             self._set(s, [(t + 0.03, v, 1.05 * w)])
         else:
             self._attack(s, stop, velocity, kind, slurred)
+        gone = self.kept | {lifted} - {note}         # their keys are up: no slur goes back to them
+        self.held = [h for h in self.held if h[0] not in gone]
         self.kept.clear()
+
+    def _join(self, note, velocity, kind, first, exchange):
+        """A second note under the bow, on a string beside the first. exchange: the first one may move to make room.
+        False if there is no place."""
+        s = self.hand.place(note, near=first[2])
+        if s is None:
+            found = self.hand.exchange(note, [first[2]], near=True) if exchange else None
+            if found is None:                        # nor a second one farther away
+                return False
+            s, to = found
+            self.hand.leave(s)
+            self.hand.take(to, first[0])
+            self._leave(s)
+            first[2], self.harmonics[to] = to, 0
+            self._finger(to, first[0] - self.player.open[to])
+            self._attack(to, first[0] - self.player.open[to], first[1], kind, False)
+            self.hand.take(s, note)
+        self.harmonics[s] = 0
+        self._finger(s, note - self.player.open[s])
+        self.held.append([note, velocity, s])
+        self._attack(s, note - self.player.open[s], velocity, kind, False)
+        return True
 
     def _harmonic(self, note):
         found = []
@@ -479,6 +535,18 @@ class LiveBowed:
         if self.pedal:                               # the bow goes on until the next note
             self.kept.add(note)
             return
+        s = mine[2]
+        waits = self.under.get(s) == "arco legato" and s in self.hand.held and self.hand.held[s].pitch == note and len(self.held) == 1
+        if waits and self.now() - self.returned > self.BRIDGE:
+            # The end of a phrase, or only of a key: the bow waits a little for the next one.
+            self.lifted, self.lifts = note, self.lifts + 1
+            mark = self.lifts
+            self.later(self.BRIDGE, lambda: self.lifts == mark and self._lift(mine))
+            return
+        self._release(mine)
+
+    def _lift(self, mine):
+        self.lifted = None
         self._release(mine)
 
     def _release(self, mine):
@@ -490,7 +558,8 @@ class LiveBowed:
         if playing is None or self.harmonics[s] == 0 and playing.pitch != mine[0]:
             return                                   # another key already moved this finger
         left = [h for h in self.held if h[2] not in self.under or h[2] == s]
-        if left and self.under[s] != "harmonic":     # back to a key that is still down, in the same bow
+        if left and self.under[s] not in ("harmonic", "arco sustain"):       # back to a key that is still down, in the same bow
+            self.returned = self.now()
             note, velocity, _ = left[-1]
             kind = self.under[s]
             self.hand.leave(s)
@@ -540,6 +609,7 @@ class LiveBowed:
         self.held.clear()
         self.kept.clear()
         self.hand.clear()
+        self.lifted, self.lifts = None, self.lifts + 1
         self.pedal = False
         for s in list(self.under):
             self._leave(s)

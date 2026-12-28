@@ -40,7 +40,7 @@ std::string capital(std::string x) {
 VibeStrings::VibeStrings(const InstanceInfo& info) : iplug::Plugin(info, MakeConfig(kNumParams, kNumPresets)) {
   GetParam(kVolume)->InitDouble("Volume", 0.0, vs::Player::kLowest, vs::Player::kHighest, 0.1, "dB");
   GetParam(kArticulation)
-      ->InitEnum("Articulation", 0, {"Normal", "Palm mute", "Harmonic", "Legato", "Arco", "Pizzicato", "Spiccato", "Tremolo", "Sul ponticello", "Sul tasto"});
+      ->InitEnum("Articulation", 0, {"Normal", "Palm mute", "Harmonic", "Legato", "Arco legato", "Pizzicato", "Spiccato", "Tremolo", "Sul ponticello", "Sul tasto", "Arco sustain"});
   GetParam(kDynamics)->InitDouble("Dynamics", kVelocity, kVelocity, 100.0, 1.0, "%");
   GetParam(kDynamics)->SetDisplayText(kVelocity, "velocity");
   GetParam(kVibrato)->InitDouble("Vibrato", 0.0, 0.0, 100.0, 1.0, "%");

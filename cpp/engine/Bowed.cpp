@@ -15,6 +15,9 @@ constexpr double kBeside = 0.08;                       // s, before a finger com
 constexpr double kRinging = 0.08;                      // s, time constant of the speed at which the bow comes back to a string that it left
 constexpr double kBack = 0.7;                          // share of the speed when it comes back at once
 constexpr double kRetaken = 0.2;                       // s, silence under which the bow goes on in the same direction
+constexpr double kBridge = 0.06;                       // s, legato: silence between two keys that the bow does not hear
+constexpr double kPhrase = 0.6;                        // legato: share of the longest stroke after which the bow turns with the next note
+constexpr int kLeap = 3;                               // semitones: the least interval of a double stop whose keys do not come together
 constexpr double kTravel = 0.03;                       // s, time constant of the place of the bow
 constexpr double kDrift = 4.0;                         // s, memory of the pitch and of the level of a musician
 constexpr double kPitchDrift = 3.0, kPitchNote = 4.0, kLevelDrift = 0.08;             // cents, cents, share: standard deviations
@@ -26,6 +29,8 @@ constexpr double kForceSpread = 0.08, kSpeedSpread = 0.05, kPlaceSpread = 0.08, 
 constexpr double kGripFrom = 96.0, kGripFull = 127.0;
 constexpr double kGripHaste = 0.5;                     // the bow then reaches its speed in this share of the usual time
 constexpr double kGripRelease = 0.03;                  // s, to let go of the extra force
+
+bool isArco(Articulation x) { return x == Articulation::ArcoLegato || x == Articulation::ArcoSustain; }
 
 double usualPlace(Articulation kind) { return kind == Articulation::SulPonticello ? 0.45 : kind == Articulation::SulTasto ? 1.6 : 1.0; }
 
@@ -94,9 +99,12 @@ void Bowed::clear() {
   moved_ = pedal_ = false;
   refused = 0;
   ++serial_;
+  ++lifts_;
+  lifted_ = -1;
+  returned_ = now() - 1.0;
   for (int s = 0; s < kStrings; ++s) {
     under_[s] = touched_[s] = false;
-    left_[s] = -1e9;
+    left_[s] = taken_[s] = -1e9;
     beside_[s] = -1;
     ++fingered_[s];
     tracks_[s].count = harmonics_[s] = 0;
@@ -180,7 +188,7 @@ void Bowed::leave(int s) {
 /// The bow takes a string, or turns on it.
 void Bowed::attack(int s, int stop, int velocity, Articulation kind, bool slurred) {
   const double t = now(), w = weight(s, stop, kind), v = direction_ * pace(kind);
-  const bool grips = !slurred && (kind == Articulation::Arco || kind == Articulation::SulPonticello || kind == Articulation::SulTasto);
+  const bool grips = !slurred && (isArco(kind) || kind == Articulation::SulPonticello || kind == Articulation::SulTasto);
   const double most = grips ? style_.grip[static_cast<std::size_t>(s)] : 0.0;
   const double amount = most > 0.0 ? std::min(1.0, std::max(0.0, (velocity - kGripFrom) / (kGripFull - kGripFrom))) : 0.0;
   const double grip = amount * most;                   // a loud note: the bow catches the string, then lets go
@@ -188,6 +196,7 @@ void Bowed::attack(int s, int stop, int velocity, Articulation kind, bool slurre
   const bool fresh = !under_[s];
   strings_.damp(s, 0.0);                               // the hand that stopped the string leaves it
   under_[s] = true;
+  taken_[s] = t;
   kind_[s] = kind;
   ++serial_;
   if (kind == Articulation::Spiccato) {
@@ -217,6 +226,11 @@ void Bowed::remind(const Reminder& what) {
     if (!under_[s]) strings_.damp(s, style_.damping);
   } else if (what.what == Beside) {
     if (fingered_[s] == what.b) beside(s);
+  } else if (what.what == Lift) {
+    if (lifts_ == what.b) {
+      lifted_ = -1;
+      letGo(what.a);
+    }
   } else if (what.what == Bounced) {
     if (serial_ == what.b) under_[s] = false;
   } else if (serial_ == what.b && under_[s] && kind_[s] == Articulation::Tremolo) {
@@ -230,14 +244,16 @@ void Bowed::remind(const Reminder& what) {
 
 /// The bow comes to its end and goes back, under the same notes.
 void Bowed::turn() {
-  const double t = now();
   direction_ = -direction_;
-  since_ = t;
-  for (int s = 0; s < kStrings; ++s) {
-    if (!under_[s] || kind_[s] == Articulation::Spiccato || kind_[s] == Articulation::Tremolo) continue;
-    const double fast = rise(s, 1.5), v = direction_ * pace(kind_[s]), w = weight(s, strings_.stopAt[s], kind_[s]);
-    set(s, {{t + 0.35 * fast, 0.0, 0.7 * w}, {t + fast, 0.9 * v, w}, {t + fast + 0.1, v, 1.05 * w}});
-  }
+  since_ = now();
+  for (int s = 0; s < kStrings; ++s)
+    if (under_[s] && kind_[s] != Articulation::Spiccato && kind_[s] != Articulation::Tremolo) reverse(s);
+}
+
+/// The bow stops on a string and goes on in the present direction, as softly as it can.
+void Bowed::reverse(int s) {
+  const double t = now(), fast = rise(s, 1.5), v = direction_ * pace(kind_[s]), w = weight(s, strings_.stopAt[s], kind_[s]);
+  set(s, {{t + 0.35 * fast, 0.0, 0.7 * w}, {t + fast, 0.9 * v, w}, {t + fast + 0.1, v, 1.05 * w}});
 }
 
 // --- notes
@@ -299,48 +315,64 @@ void Bowed::noteOn(int note, int velocity) {
       if (under_[s]) leave(s);
     held_.keys.clear();
     hand_.clear();
+    ++lifts_;
+    lifted_ = -1;
     pizzicato_->noteOn(note, velocity);
     refused += pizzicato_->refused;
     pizzicato_->refused = 0;
     return;
   }
+  const bool legato = kind == Articulation::ArcoLegato, sustain = kind == Articulation::ArcoSustain;
+  ++lifts_;                                            // the bow that waited has its note
+  const int lifted = lifted_;
+  lifted_ = -1;
+  if (lifted >= 0 && (!legato || lifted == note) && held_.find(lifted)) letGo(lifted);      // the same note again: only a new attack tells it
   held_.remove(note);
   kept_.remove(note);
-  const bool chord = t - latest_ < kFresh && kind != Articulation::Spiccato;
+  bool chord = t - latest_ < kFresh && kind != Articulation::Spiccato && lifted < 0;
   KeyList::Key* last = nullptr;                        // the newest of the other notes under the bow
   int others = 0;
-  for (auto& key : held_.keys)
-    if (under_[key.string]) last = &key, ++others;
-  if (chord && others == 2) {                          // the bow has no third string
-    ++refused;
-    return;
-  }
-  if (chord && others) {
-    int s = hand_.place(note, nullptr, last->string);
-    if (s < 0) {
-      bool fresh[Hand::kMost] = {};
-      fresh[last->string] = true;
-      const Hand::Move move = hand_.exchange(note, fresh, true);
-      if (move.from < 0) {                             // nor a second one farther away
+  if (sustain) {
+    int fresh = 0;
+    for (auto& key : held_.keys) {
+      if (!under_[key.string] || hand_.held(key.string) != key.note || kept_.find(key.note)) continue;
+      const bool now = t - taken_[key.string] < kFresh;
+      if (now || !fresh) last = &key;
+      fresh += now;
+    }
+    if (fresh >= 2) {                                  // the bow has no third string
+      ++refused;
+      return;
+    }
+    // A key held is a double stop with this one, whenever it was pressed. A step above or below, it is more likely the end of a line whose
+    // keys overlap a little: the hand would jump to another string for nothing.
+    if (last && !fresh && std::abs(last->note - note) < kLeap) last = nullptr;
+    if (last) {
+      for (int k = 0; k < kStrings; ++k)
+        if (under_[k] && k != last->string) {
+          hand_.leave(k);
+          leave(k);
+        }
+      if (join(note, velocity, kind, last, fresh > 0)) return;
+      if (fresh) {
         ++refused;
         return;
       }
-      s = move.from;
-      const int to = move.to, stop = last->note - open(to);
-      hand_.leave(s);
-      hand_.take(to, last->note);
-      leave(s);
-      last->string = to;
-      harmonics_[to] = 0;
-      finger(to, stop);
-      attack(to, stop, last->velocity, kind, false);
-      hand_.take(s, note);
     }
-    harmonics_[s] = 0;
-    finger(s, note - open(s));
-    held_.set(note, s, velocity);
-    attack(s, note - open(s), velocity, kind, false);
-    return;
+    last = nullptr;                                    // alone, with its own stroke
+    for (int k = 0; k < kStrings; ++k)
+      if (under_[k]) leave(k);
+  } else {
+    for (auto& key : held_.keys)
+      if (under_[key.string]) last = &key, ++others;
+    if (chord && others && legato) {                   // one line: the top of a chord
+      if (note < last->note) return;
+      held_.remove(last->note);
+      others = 0;
+    } else if (chord && others) {
+      if (others == 2 || !join(note, velocity, kind, last, true)) ++refused;
+      return;
+    } else chord = false;
   }
   const bool slurred = others && kind != Articulation::Spiccato && kind != Articulation::Tremolo;
   const int before = others ? last->string : -1;
@@ -359,7 +391,11 @@ void Bowed::noteOn(int note, int velocity) {
   deviate();
   for (int k = 0; k < kStrings; ++k)
     if (under_[k] && k != s) leave(k);
-  if (!slurred) {
+  const bool turns = slurred && legato && t - since_ > kPhrase * style_.longest;      // better with a note than inside the next one
+  if (turns) {
+    direction_ = -direction_;
+    since_ = t;
+  } else if (!slurred && !(legato && chord)) {         // the rest of a chord does not turn the bow again
     if (under_[s] || t - left_[s] > kRetaken) direction_ = -direction_;      // else the string still moves with the last stroke
     since_ = t;
   }
@@ -373,9 +409,39 @@ void Bowed::noteOn(int note, int velocity) {
     touched_[s] = place > 0.0 && strings_.touch(s, place, 0.5);
   }
   held_.set(note, s, velocity);
-  if (slurred && under_[s] && kind_[s] == kind) set(s, {{t + 0.03, direction_ * pace(kind), 1.05 * weight(s, stop, kind)}});
+  if (turns && under_[s] && kind_[s] == kind) reverse(s);
+  else if (slurred && under_[s] && kind_[s] == kind) set(s, {{t + 0.03, direction_ * pace(kind), 1.05 * weight(s, stop, kind)}});
   else attack(s, stop, velocity, kind, slurred);
+  for (const auto& key : kept_.keys) held_.remove(key.note);                          // their keys are up: no slur goes back to them
+  if (lifted >= 0 && lifted != note) held_.remove(lifted);
   kept_.keys.clear();
+}
+
+/// A second note under the bow, on a string beside the first. exchange: the first one may move to make room. False if there is no place.
+bool Bowed::join(int note, int velocity, Articulation kind, KeyList::Key* with, bool exchange) {
+  int s = hand_.place(note, nullptr, with->string);
+  if (s < 0) {
+    if (!exchange) return false;
+    bool fresh[Hand::kMost] = {};
+    fresh[with->string] = true;
+    const Hand::Move move = hand_.exchange(note, fresh, true);
+    if (move.from < 0) return false;                   // nor a second one farther away
+    s = move.from;
+    const int to = move.to, stop = with->note - open(to);
+    hand_.leave(s);
+    hand_.take(to, with->note);
+    leave(s);
+    with->string = to;
+    harmonics_[to] = 0;
+    finger(to, stop);
+    attack(to, stop, with->velocity, kind, false);
+    hand_.take(s, note);
+  }
+  harmonics_[s] = 0;
+  finger(s, note - open(s));
+  held_.set(note, s, velocity);
+  attack(s, note - open(s), velocity, kind, false);
+  return true;
 }
 
 /// String and stop of a harmonic that sounds at this note, or -1: natural ones first.
@@ -404,8 +470,17 @@ int Bowed::harmonic(int note, int& stop) {
 void Bowed::noteOff(int note) {
   pizzicato_->noteOff(note);
   if (!held_.find(note)) return;
-  if (pedal_) kept_.set(note, 0);                      // the bow goes on until the next note
-  else letGo(note);
+  if (pedal_) {                                        // the bow goes on until the next note
+    kept_.set(note, 0);
+    return;
+  }
+  const int s = held_.find(note)->string;
+  if (under_[s] && kind_[s] == Articulation::ArcoLegato && hand_.held(s) == note && held_.keys.size() == 1 && now() - returned_ > kBridge) {
+    lifted_ = note;                                    // the end of a phrase, or only of a key: the bow waits a little for the next one
+    later(kBridge, Lift, note, ++lifts_);
+    return;
+  }
+  letGo(note);
 }
 
 void Bowed::letGo(int note) {
@@ -417,7 +492,8 @@ void Bowed::letGo(int note) {
   KeyList::Key* left = nullptr;
   for (auto& key : held_.keys)
     if (!under_[key.string] || key.string == s) left = &key;
-  if (left && kind != Articulation::Harmonic) {        // back to a key that is still down, in the same bow
+  if (left && kind != Articulation::Harmonic && kind != Articulation::ArcoSustain) {      // back to a key that is still down, in the same bow
+    returned_ = now();
     hand_.leave(s);
     int near = -1;
     for (int k = 0; k < kStrings; ++k)
@@ -480,6 +556,8 @@ void Bowed::panic() {
   held_.keys.clear();
   kept_.keys.clear();
   hand_.clear();
+  ++lifts_;
+  lifted_ = -1;
   pedal_ = false;
   for (int s = 0; s < kStrings; ++s) {
     if (under_[s]) leave(s);

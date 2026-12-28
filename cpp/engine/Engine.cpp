@@ -15,7 +15,7 @@ constexpr int kGrid = 16;                    // samples of the strings: smallest
 constexpr double kKnee = 0.7;                // of full scale: above it the output bends instead of being cut
 constexpr double kHalf = 24.0;               // coefficients on each side of the resampler, at the lower rate
 
-constexpr const char* kArticulations[] = {"normal", "palm mute", "harmonic", "legato", "arco", "pizzicato", "spiccato", "tremolo", "sul ponticello", "sul tasto"};
+constexpr const char* kArticulations[] = {"normal", "palm mute", "harmonic", "legato", "arco legato", "pizzicato", "spiccato", "tremolo", "sul ponticello", "sul tasto", "arco sustain"};
 constexpr const char* kControls[] = {"dynamics", "vibrato", "vibrato rate", "bow place", "sustain", "sostenuto", "soft"};
 
 template <class F>
@@ -98,6 +98,7 @@ Instrument::Instrument(std::shared_ptr<const InstrumentFile> file) : file_(std::
   lines(f.text("articulations"), [&](std::string_view x) {
     for (int k = 0; k < static_cast<int>(std::size(kArticulations)); ++k)
       if (x == kArticulations[k]) articulations.push_back(static_cast<Articulation>(k));
+    if (x == "arco") articulations.insert(articulations.end(), {Articulation::ArcoLegato, Articulation::ArcoSustain});      // files of before the two
   });
   lines(f.text("controls"), [&](std::string_view x) {
     for (int k = 0; k < static_cast<int>(std::size(kControls)); ++k)
