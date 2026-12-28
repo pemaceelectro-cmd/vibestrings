@@ -120,6 +120,7 @@ The "Score" tab plays a staff of a MusicXML file and writes it to a WAV file, 48
 - "Play with" is how a bowed instrument starts: bow, pizzicato, or the wood of the bow, struck or drawn. "Mute" follows the score, or is on or off for the whole staff.
 - "Listen" computes and plays, "Create WAV…" writes the file; the same request is not computed twice. Try a few bars first, for example 1 to 8: on 4 cores a staff takes from half its length to several times its length.
 - The files of the staves of a score start together, with or without a room, so that they can be put side by side in a sequencer.
+- The tempo that was understood is shown when the score opens and after the computation. If the score has none, 100 quarter notes a minute are played: change "Speed".
 - The line at the bottom says what was left out: notes out of range, signs that are not played.
 
 What is followed in the score: ALGORITHMS.md, "MusicXML".

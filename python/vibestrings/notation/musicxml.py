@@ -11,13 +11,15 @@ from fractions import Fraction
 from pathlib import Path
 from xml.etree import ElementTree
 
+from .tempi import figure
+
 QUARTER = 10080                  # ticks: whole triplets, quintuplets and septuplets down to the 128th note
 LARGEST = 100_000_000            # bytes once uncompressed; an opera takes less
 LONGEST = 20_000                 # bars as played, repeats included
 STEPS = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 SHARPS = "FCGDAEB"
 TYPES = {"whole": 4, "half": 2, "quarter": 1, "eighth": Fraction(1, 2), "16th": Fraction(1, 4), "32nd": Fraction(1, 8), "64th": Fraction(1, 16),
-         "128th": Fraction(1, 32), "breve": 8}
+         "128th": Fraction(1, 32), "256th": Fraction(1, 64), "breve": 8, "long": 16}
 ACCIDENTALS = {"sharp": 1, "natural": 0, "flat": -1, "double-sharp": 2, "sharp-sharp": 2, "flat-flat": -2, "double-flat": -2}
 PIZZICATO, BOWED = 46, (41, 42, 43, 44, 45, 49, 50)                 # General MIDI programs, from 1
 ORNAMENTS = {"trill-mark": "trill", "mordent": "mordent", "inverted-mordent": "inverted mordent", "turn": "turn", "delayed-turn": "delayed turn",
@@ -57,7 +59,8 @@ class Direction:
     """A sign written over or under the staff."""
     at: int
     staff: int | None
-    kind: str                    # dynamic, wedge, words, tempo, pedal, pizzicato (yes or no, a playback hint)
+    kind: str                    # dynamic, wedge, words, pedal, dashes, pizzicato (yes or no, a playback hint), and quarter notes a minute: tempo if it is
+                                 # printed, playback tempo if it is not; relation: the tempo is multiplied, as by "quarter = dotted quarter"
     value: object
 
 
@@ -157,6 +160,23 @@ def _number(text, default=None):
     except (TypeError, ValueError):
         return default
     return value if abs(value) < 1e9 else default           # also refuses nan and inf
+
+
+def _units(metronome):
+    """Lengths of the notes of a metronome mark, in quarter notes: one, or two in "quarter = dotted quarter". Empty for others, such as swing."""
+    out = []
+    for node in metronome:
+        if node.tag in ("beat-unit", "metronome-note"):
+            name = (node.text or "").strip() if node.tag == "beat-unit" else _text(node, "metronome-type")
+            if name not in TYPES:
+                return []
+            out.append(TYPES[name] * (2 - Fraction(1, 2 ** min(4, len(node.findall("metronome-dot"))))))
+        elif node.tag == "beat-unit-dot" and out:
+            # Each dot adds half of the one before.
+            whole = Fraction(out[-1])
+            base = next(Fraction(t) for t in TYPES.values() if t <= whole < 2 * t)
+            out[-1] = whole + (2 * base - whole) / 2
+    return out if len(out) <= 2 else []
 
 
 def _load(path):
@@ -430,12 +450,16 @@ class _Reader:
                 add("pedal", kind.get("type"))
             elif kind.tag in ("segno", "coda"):
                 self.bar.jumps.add(kind.tag)
+            elif kind.tag in ("dashes", "bracket"):
+                add("dashes", (kind.get("type"), (kind.tag, kind.get("number", "1"))))
             elif kind.tag == "metronome":
-                value = _number(_text(kind, "per-minute").lower().replace("ca.", "").replace("c.", "").strip(" =~"))
-                unit = TYPES.get(_text(kind, "beat-unit"))
-                if value and value > 0 and unit and node.find("sound[@tempo]") is None:
-                    dots = len(kind.findall("beat-unit-dot"))
-                    add("tempo", value * float(unit * (2 - Fraction(1, 2**dots))))
+                value, units = figure(_text(kind, "per-minute")), _units(kind)
+                heard = next((t for t in (_number(x.get("tempo")) for x in node.findall("sound")) if t and t > 0), None)
+                if heard or value and len(units) == 1:
+                    add("tempo", heard or value * float(units[0]))
+                elif len(units) == 2:
+                    # The note before the sign lasts as long as the one after it.
+                    add("relation", float(units[1] / units[0]))
         for sound in node.findall("sound"):
             self._sound(sound, at, staff)
 
@@ -443,7 +467,7 @@ class _Reader:
         at = self.now if at is None else at
         tempo = _number(node.get("tempo"))
         if tempo and tempo > 0:
-            self.directions.append(Direction(at, staff, "tempo", tempo))
+            self.directions.append(Direction(at, staff, "playback tempo", tempo))
         if node.get("pizzicato") in ("yes", "no"):
             self.directions.append(Direction(at, staff, "pizzicato", node.get("pizzicato") == "yes"))
         for change in node.findall("midi-instrument"):

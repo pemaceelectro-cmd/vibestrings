@@ -576,6 +576,8 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
     should be over, which was not checked in a register.
   - US5466884 (string struck by a felt hammer, digital waveguide) and US5777255 (nonlinear excitations): 1995 and 1998 by their numbers. Seen by their titles only, terms not checked. Nothing of their commuted excitation is used.
   - JP2991037 and KR0142008 (pitch adjustment of a synthesis device): titles only.
+- **Tempo words and marks** (one web query, titles only): a list of usual words looked up in the text, no learning and no image recognition. The query gave US7105733 (above), score scrolling (EP2919228, EP3117427) and score displays
+  (US7649134, US8445766); claims not read. This adds nothing to the question of the tempo map in US11922911, which stays open.
 - A screening, not an exhaustive search, and not a legal opinion. VS-P06 remains open for the engine.
 
 ### 6.19 Ensembles, room and sustainer in the plug-in (2026-12-28)

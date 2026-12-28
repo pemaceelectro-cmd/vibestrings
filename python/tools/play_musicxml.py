@@ -21,7 +21,7 @@ from pathlib import Path
 
 from vibestrings.audition import note_name
 from vibestrings.notation import musicxml, render
-from vibestrings.notation.interpret import TECHNIQUES, Reading
+from vibestrings.notation.interpret import TECHNIQUES, Reading, tempo_of
 from vibestrings.notation.musicxml import ScoreError
 from vibestrings.presets.fields import PresetError
 from vibestrings.presets.library import Library, slug
@@ -29,7 +29,7 @@ from vibestrings.presets.library import Library, slug
 
 def show(score, library):
     print(" - ".join(x for x in (score.title, score.composer) if x) or "Untitled")
-    print(f"{len(score.bars)} bars, {len(score.order())} with the repeats")
+    print(f"{len(score.bars)} bars, {len(score.order())} with the repeats; {tempo_of(score)}")
     for s in score.staves:
         print(f"{s.number:4d}  {s.name:32.32s} {s.notes:5d} notes, {note_name(s.lowest)} to {note_name(s.highest)}   {library.entries['instrument'][render.suggest(s)].name}")
 

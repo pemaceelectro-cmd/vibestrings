@@ -6,7 +6,7 @@ from tkinter import filedialog, ttk
 
 from ..audition import note_name
 from ..notation import musicxml, render
-from ..notation.interpret import Reading
+from ..notation.interpret import Reading, tempo_of
 from ..presets.fields import PresetError
 from ..presets.library import slug
 from .widgets import Flow, Tip
@@ -52,7 +52,7 @@ class ScoreTab(ttk.Frame):
         self.room.current(0)
         self.first = self._entry("Bars", 5, "", "Numbers printed in the score. Empty: the whole piece.")
         self.last = self._entry("to", 5, "", "Numbers printed in the score. Empty: the whole piece.")
-        self.speed = self._entry("Speed, %", 5, "100", "100 % is the tempo of the score. 10 to 1000.")
+        self.speed = self._entry("Speed, %", 5, "100", "100 % is the tempo of the score, or 100 quarter notes a minute if it has none. 10 to 1000.")
         self.expression = self._entry("Expression, %", 5, "100", "Accents of the bar, shape of the slurs, last bar that slows down. 0: only what is written. Up to 200.")
         self.transpose = self._entry("Transpose, semitones", 5, "", "Empty: by octaves, only if the staff is out of the range of the instrument.")
         self.way = self._combo("Play with", 17, "How a bowed instrument starts, until the staff says something else, such as « arco » or « pizz. ». Col legno: with the wood of the bow.", list(WAYS))
@@ -130,7 +130,7 @@ class ScoreTab(ttk.Frame):
         for s in score.staves:
             self.tree.insert("", "end", iid=str(s.number), values=(s.number, s.name, s.notes, f"{note_name(s.lowest)} to {note_name(s.highest)}"))
         self.tree.selection_set("1")
-        self.app.say(f"{len(score.bars)} bars, {len(score.order())} with the repeats. Choose a staff.")
+        self.app.say(f"{len(score.bars)} bars, {len(score.order())} with the repeats; {tempo_of(score)}. Choose a staff.")
 
     def _selected(self):
         """Another staff: the instrument follows, unless one was chosen by hand."""
