@@ -372,6 +372,15 @@ def test_words_for_the_techniques(text, technique):
     assert reading.technique_of(reading.plain(text)) == technique
 
 
+@pytest.mark.parametrize("text, mute", [
+    ("con sordino", True), ("con sord.", True), ("Con Sordini", True), ("con sordina", True), ("col sordino", True), ("sord.", True), ("avec sourdine", True), ("mettez la sourdine", True),
+    ("mit Dämpfer", True), ("muted", True), ("senza sordino", False), ("senza sord.", False), ("via sordini", False), ("ôtez la sourdine", False), ("ohne Dämpfer", False),
+    ("mute off", False)])
+def test_words_for_the_mute(tmp_path, text, mute):
+    before = words("senza sord." if mute else "con sord.")
+    assert [x.mute for x in played(tmp_path, before + n("G4", 8) + words(text) + n("G4", 8)).notes] == [not mute, mute]
+
+
 def test_techniques_told_by_other_signs_than_words(tmp_path):
     def ways(*bars, **kw):
         return [x.technique for x in played(tmp_path, *bars, **kw).notes]

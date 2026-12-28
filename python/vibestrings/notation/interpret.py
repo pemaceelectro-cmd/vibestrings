@@ -27,8 +27,9 @@ TEMPI = (("grave", 40), ("largo", 48), ("larghetto", 60), ("lento", 52), ("langs
 SLOWER = re.compile(r"\b(rit|ritard|ritardando|riten|ritenuto|rall|rallent|rallentando|allarg|allargando|slentando|calando|morendo|smorz|smorzando|cedez|cédez|retenu)\b")
 FASTER = re.compile(r"\b(accel|accelerando|string|stringendo|stretto|pressez|serrez)\b")
 LOUDER = re.compile(r"\b(cresc|crescendo)\b")
-MUTED = re.compile(r"\b((con|with|avec|mit) (la |the )?(sord|sordin|sordino|sordini|mute|mutes|sourdine|sourdines|dämpfer)|mettez l\w+ sourdines?|mute on)\b")
-BARE = re.compile(r"\b((senza|via|without|sans|ohne|levare|togliere|ôtez|otez|enlevez|retirez) (il |la |les? )?(sord|sordin|sordino|sordini|mute|mutes|sourdine|sourdines|dämpfer)|mute off)\b")
+_MUTE = r"(sord|sord[io]n\w*|surdin\w*|sourdin\w*|mutes?|muted|(ge)?dämpf\w*)\b"
+MUTED = re.compile(rf"\b{_MUTE}")
+BARE = re.compile(rf"\b(senza|via|without|no|non|sans|ohne|levare|leva|togliere|ôter|oter|ôtez|otez|enlever|enlevez|retirer|retirez) (il |la |le |les |the )?{_MUTE}|\b{_MUTE}\.? (off|weg|ab)\b|\bunmuted?\b")
 # Spellings vary, and so do mistakes: "con legno" is as frequent as "col legno".
 PLUCK = re.compile(r"\b(pizz|pizi|pizz?ic|piz\b|pincé|pince\b|pincez|gezupft|gez\b)")
 LEGNO = re.compile(r"\blegn[oi]\b|\blengo\b|\bcollegno|\bc\. ?l\b|\bcol\.? l\b|\b(mit|am|with|avec|on)( the| dem| le)? (holz|wood|bois)\b")
