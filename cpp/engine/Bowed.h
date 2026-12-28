@@ -1,7 +1,9 @@
 // The violin family under the keys. Port of LiveBowed, python/vibestrings/live/strings.py.
 //
-// Two strings at most sound together under the bow, neighbours. Keys that overlap are slurred: the same bow goes on, and the finger moves.
-// Keys pressed within kFresh seconds are a double stop. Detached keys change the direction of the bow. The level follows the velocity until
+// Two strings at most sound together under the bow, neighbours. "Arco legato" plays one line: notes that touch or overlap share a bow, a
+// chord keeps its top note, and a key played again or a long phrase starts again. "Arco sustain" gives each note its own stroke, and keys
+// held together are a double stop. In the other articulations, keys that overlap are slurred, and keys pressed within kFresh seconds are a
+// double stop. Detached keys change the direction of the bow. The level follows the velocity until
 // the dynamics control moves; from then on the control sets the level, and the velocity the attack. An open string has its vibrato from a
 // finger on the string beside it.
 
@@ -53,7 +55,7 @@ public:
 
 private:
   static constexpr int kStrings = 4;
-  enum { Damp, Bounced, Shake, Beside };
+  enum { Damp, Bounced, Shake, Beside, Lift };
   struct Point { double time, speed, force; };         // shares of the speed, and newtons
   struct Track {
     Point points[8];
@@ -69,11 +71,13 @@ private:
   void leave(int s);
   void attack(int s, int stop, int velocity, Articulation kind, bool slurred);
   void turn();
+  void reverse(int s);
   void finger(int s, int stop);
   void beside(int s);
   void alone(int s);
   int harmonic(int note, int& stop);
   void letGo(int note);
+  bool join(int note, int velocity, Articulation kind, KeyList::Key* with, bool exchange);
   int open(int s) const { return hand_.neck().tuning[static_cast<std::size_t>(s)]; }
   bool under(int s) const { return under_[s]; }
   double closer(double stop) const;
@@ -84,12 +88,14 @@ private:
   WaveStrings strings_;
   std::unique_ptr<Plucked> pizzicato_;
   Hand hand_;
-  Articulation articulation_ = Articulation::Arco;
+  Articulation articulation_ = Articulation::ArcoLegato;
   KeyList held_, kept_;                                // keys down; keys up, held by the pedal
   bool under_[kStrings] = {}, touched_[kStrings] = {};
   Articulation kind_[kStrings] = {};
   Track tracks_[kStrings];
-  double left_[kStrings] = {};                          // when the bow last left the string
+  double left_[kStrings] = {}, taken_[kStrings] = {};   // when the bow last left the string, and took it
+  int lifted_ = -1, lifts_ = 0;                         // legato: the key just released, whose bow waits for the next note; to know an old reminder
+  double returned_ = -1.0;                              // when a slur last went back to a key still down
   int harmonics_[kStrings] = {}, serial_ = 0;
   double direction_ = 1.0, since_ = 0.0, latest_ = -1.0, level_ = 0.8, goal_ = 0.8;
   double wheel_ = 0.0, depth_ = 1.0, faster_ = 1.0, place_ = 1.0, atPlace_[kStrings] = {};

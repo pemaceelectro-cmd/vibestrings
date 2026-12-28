@@ -288,6 +288,7 @@ def test_an_open_string_vibrates_through_the_string_beside_it(violin):
         assert voice.strings.stop_at[2] == 7
     voice.panic()
     clock.run(0.2)
+    voice.articulation = "arco sustain"
     voice.note_on(55, 90)                            # both strings are taken
     voice.note_on(62, 90)
     clock.run(0.3)
@@ -316,6 +317,7 @@ def test_detached_notes_turn_the_bow_and_overlapping_ones_do_not(violin):
     x = clock.run(0.5)[0][int(0.2 * violin.fs):]
     assert voice.direction == first and list(voice.under) == [2] and abs(period_cents(x, violin.fs, hertz(71))[0]) < 15
     voice.note_off(71)
+    clock.run(voice.BRIDGE + 0.01)                   # the bow waits a little for a next note
     assert not voice.under
     clock.run(0.05)
     voice.note_on(71, 80)
@@ -326,6 +328,77 @@ def test_detached_notes_turn_the_bow_and_overlapping_ones_do_not(violin):
     assert voice.direction == -first
     clock.run(violin.parts["style"].stroke + 0.2)   # the bow has an end
     assert voice.direction == first
+
+
+def test_arco_legato_is_one_line(violin):
+    clock = rig.Clock(violin)
+    voice = clock.voice
+    line = lambda: [voice.player.open[s] + voice.strings.stop_at[s] for s in voice.under]
+    for note in (62, 69, 66):                        # a chord keeps its top
+        voice.note_on(note, 80)
+    assert line() == [69] and voice.refused == 0
+    clock.run(0.3)
+    direction = voice.direction
+    for note in (62, 66):
+        voice.note_off(note)
+    voice.note_off(69)
+    clock.run(0.03)                                  # a silence that the bow does not hear
+    voice.note_on(71, 80)
+    assert line() == [71] and voice.direction == direction
+    clock.run(0.2)
+    voice.note_off(71)
+    voice.note_on(71, 80)                            # the same key again: only the bow can tell
+    assert line() == [71] and voice.taken[2] == voice.now()
+    direction = voice.direction
+    clock.run(0.7 * violin.parts["style"].stroke)    # a long phrase turns with a note
+    voice.note_on(72, 80)
+    voice.note_off(71)
+    assert line() == [72] and voice.direction == -direction
+    voice.note_off(72)
+    assert voice.under
+    clock.run(0.1)
+    assert not voice.under and not voice.held
+
+
+def test_arco_sustain_detaches_each_note_and_holds_two(violin):
+    clock = rig.Clock(violin)
+    voice = clock.voice
+    voice.articulation = "arco sustain"
+    voice.note_on(69, 80)
+    clock.run(0.3)
+    direction = voice.direction
+    voice.note_off(69)
+    assert not voice.under                           # at once
+    voice.note_on(71, 80)
+    clock.run(0.3)
+    voice.note_off(71)
+    clock.run(0.3)
+    voice.note_on(62, 80)
+    assert voice.direction == -direction
+    clock.run(0.2)
+    voice.note_on(69, 80)                            # later than the first, and with it
+    assert sorted(voice.under) == [1, 2] and voice.direction == -direction
+    clock.run(0.2)
+    voice.note_on(76, 80)                            # the bow leaves the oldest
+    assert sorted(voice.under) == [2, 3] and voice.refused == 0
+    for note in (62, 69, 76):
+        voice.note_off(note)
+    assert not voice.under and not voice.held
+
+
+def test_a_slur_does_not_go_back_to_a_key_that_the_pedal_held(violin):
+    clock = rig.Clock(violin)
+    voice = clock.voice
+    voice.control("sustain", 1.0)
+    for note in (69, 71):
+        voice.note_on(note, 80)
+        clock.run(0.2)
+        voice.note_off(note)
+    voice.note_on(72, 80)
+    voice.control("sustain", 0.0)
+    voice.note_off(72)
+    clock.run(0.1)
+    assert not voice.under and not voice.held
 
 
 def test_a_stopped_string_is_free_again_for_the_next_note(violin):
@@ -344,6 +417,7 @@ def test_a_stopped_string_is_free_again_for_the_next_note(violin):
 def test_double_stops_are_neighbours_and_a_third_note_is_refused(violin):
     clock = rig.Clock(violin)
     voice = clock.voice
+    voice.articulation = "arco sustain"
     voice.note_on(62, 80)
     voice.note_on(69, 80)
     assert sorted(voice.under) == [1, 2] and voice.refused == 0

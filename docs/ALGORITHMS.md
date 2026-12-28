@@ -799,8 +799,10 @@ the score is not known.
   prepare the violins again.
 - **Plucks.** Offline, the finger pulls the string for 20 to 80 ms before it lets go. A key cannot announce its note, so the string starts from the static
   shape of that slow pull: two straight lines, plus the stretch. Piano hammers and harpsichord jacks keep their own travel.
-- **Bow.** Speed and force follow the controls during the stroke. Overlapping keys are slurred, detached keys change the direction, keys pressed within 35 ms make a
-  double stop. A third key is refused.
+- **Bow.** Speed and force follow the controls during the stroke. "Arco legato" plays one line: keys that overlap, or are less than
+  60 ms apart, share a bow; the same key again gets a new attack; after 60 % of the longest stroke the bow turns with the next note; a chord keeps its top note. "Arco sustain" gives each
+  note its own attack, and keys held together sound on two neighbouring strings; a third one takes the place of the oldest, and a step of one or two semitones replaces the held note unless both
+  keys come together. In the other articulations, overlapping keys are slurred, detached keys change the direction, keys pressed within 35 ms make a double stop, and a third key is refused.
 - **Tuning by ear** (`rig._tune`). During the preparation every stop of every string is played at velocity 80, without vibrato, and the finger is moved by what is heard, up to five times; an open string is
   corrected by its peg. The bow flattens the notes, a pluck stretches the string, and near a resonance of the body the bridge moves some partials and not others: no filter computed
   beforehand makes up for all that. The pitch heard is the mean of the first six partials, each with the weight of its amplitude (`calibration.pitch.heard_cents`). See the table below.

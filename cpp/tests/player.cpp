@@ -217,7 +217,7 @@ int main(int count, char** arguments) {
     ++changes;
     for (int k = 0; k < 5; ++k) {
       player.setControl(static_cast<vs::Control>(static_cast<int>(random.uniform() * 4)), random.uniform());
-      player.setArticulation(static_cast<vs::Articulation>(static_cast<int>(random.uniform() * 10)));
+      player.setArticulation(static_cast<vs::Articulation>(static_cast<int>(random.uniform() * 11)));
       player.setTone(random.uniform());
       player.setPosition(static_cast<int>(random.uniform() * 5) - 1);
       player.setLevel(0, random.uniform());

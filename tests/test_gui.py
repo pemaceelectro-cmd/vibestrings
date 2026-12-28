@@ -68,9 +68,9 @@ class FakeRemote:
 
     def ready(self, kind="bowed", controls=("dynamics", "vibrato", "sustain")):
         table = {"what": "table", "mapping": {"channel": 0, "bend": 2.0, "controls": {}, "switches": {}},
-                 "controls": {**dict.fromkeys(controls, 1), "volume": 7}, "switches": {"arco": 48, "pizzicato": 49}}
+                 "controls": {**dict.fromkeys(controls, 1), "volume": 7}, "switches": {"arco legato": 48, "pizzicato": 49}}
         self.pending += [table, {"what": "loaded", "error": "", "id": "violin", "kind": kind, "lowest": 55, "highest": 103, "electric": False,
-                                 "articulations": ("arco", "pizzicato"), "controls": controls, "tone": 1.0},
+                                 "articulations": ("arco legato", "pizzicato"), "controls": controls, "tone": 1.0},
                          {"what": "audio", "error": "", "device": "Speakers", "rate": 48000, "block": 256, "output_latency": 0.01, "latency": 0.016}]
 
     def last(self, name):
