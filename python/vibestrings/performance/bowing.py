@@ -9,6 +9,8 @@ A written score has slurs and techniques (`notation.interpret`): its notes come 
 """
 from __future__ import annotations
 
+from collections import Counter
+from concurrent.futures import as_completed
 from dataclasses import dataclass
 
 import numpy as np
@@ -24,6 +26,10 @@ from .score import Sound
 
 RING = 1.5                # s, kept after each part
 TAKES = 4
+NEAR = 5.0                # cents: with no note further than this, the take is kept
+SHORT = 0.25              # s: the pitch of a shorter note is less certain, for the measurement and for the ear
+SCOUTS = 3                # one passage out of 3 at most is played before the others, which then start with the corrections found
+PASSAGE = 16              # notes in a passage, about: short ones share the cores better and are rehearsed less
 
 
 @dataclass
@@ -258,8 +264,10 @@ def tuning_errors(player, x, notes):
 
 
 def play_part(job):
-    """One part, rehearsed: (start, best take, its tuning errors, cents that the finger added in it)."""
-    style, notes, start, seed = job
+    """One part, rehearsed: (start, best take, its tuning errors, cents that the finger added in it).
+
+    job: (style, notes, start, seed), and the corrections to begin with if some are known, {(string, pitch): cents}."""
+    style, notes, start, seed, *known = job
     player = style.player
     for n in notes:
         n.start, n.end, n.release = n.start - start, n.end - start, n.release - start
@@ -267,6 +275,11 @@ def play_part(job):
         n.swell = tuple((t - start, x) for t, x in n.swell)
     end = max(n.end for n in notes) + RING
     fixes, best = np.zeros(len(notes)), (np.inf, None, None, None)
+    if known:
+        fixes = np.array([0.0 if n.harmonic else known[0].get((n.string, n.pitch), 0.0) for n in notes])
+    length = np.array([n.end - n.start for n in notes])
+    # A short note answers to a full correction by an error the other way.
+    near, share = NEAR * np.clip(SHORT / length, 1.0, 2.0), np.where(length < 0.8 * SHORT, 0.5, 1.0)
     for _ in range(TAKES):
         try:
             x = player.play(gestures(style, notes, fixes, seed), end)
@@ -281,14 +294,15 @@ def play_part(job):
         score = np.mean(off[heard] ** 2) if heard.any() else 0.0
         if score < best[0] or best[1] is None:
             best = score, x, off, fixes
-        off = np.where(heard & (np.abs(off) > 3), off, 0.0)
-        fixes = np.clip(fixes + off, -35, 35)
+        if not np.any(np.abs(off[heard]) > near[heard]):
+            break
+        fixes = np.clip(fixes + np.where(heard & (np.abs(off) > 3), share * off, 0.0), -35, 35)
     return start, *best[1:]
 
 
 def cut(groups, bar, workers):
     """Parts that can be computed apart: they start with a bar where no note is held over and no slur goes on."""
-    out, now, size = [], [], min(sum(map(len, groups)) / (2 * workers), 40)
+    out, now, size = [], [], min(sum(map(len, groups)) / (2 * workers), PASSAGE)
     for g in groups:
         free = all(n.off <= g[0].on for n in now)
         slurred = now and any(n.bow is not None and n.bow >= 0 and n.bow == m.bow for n in g for m in now[-4:])
@@ -314,7 +328,22 @@ def apart(part):
     return out
 
 
-def perform(groups, seconds, bar, style, pool, workers, told=lambda done, count: None):
+def scouts(parts):
+    """Indexes of the few passages that have the most different notes: what they teach serves the others."""
+    asked = Counter((n.string, n.pitch) for part in parts for n in part)
+    out, left = [], set(range(len(parts)))
+    while left and len(out) < len(parts) // SCOUTS:
+        best = max(left, key=lambda k: (sum(max(0, asked[at] - 1) for at in {(n.string, n.pitch) for n in parts[k]}), -k))
+        if not any(asked[n.string, n.pitch] > 1 for n in parts[best]):
+            break
+        out.append(best)
+        left.discard(best)
+        for n in parts[best]:
+            asked[n.string, n.pitch] = 0
+    return out
+
+
+def perform(groups, seconds, bar, style, pool, workers, told=lambda done, count, share: None):
     """(sound, its first instant in s, notes of each part, their tuning errors) of notes that have a schedule."""
     for g in groups:
         for n in g:
@@ -322,10 +351,25 @@ def perform(groups, seconds, bar, style, pool, workers, told=lambda done, count:
             n.swell = tuple((seconds(t), x) for t, x in n.swell)
     jobs = [(style, part, min(n.start for n in part) - 0.05, k) for k, part in enumerate(cut(groups, bar, workers))]
     first = jobs[0][2]
-    out, errors = np.zeros(int((max(n.end for g in groups for n in g) + RING - first) * FS_OUT) + 2), []
-    for k, (start, x, off, _) in enumerate(pool.map(play_part, jobs), 1):
-        i = round((start - first) * FS_OUT)
-        out[i:i + len(x)] += x[:max(0, len(out) - i)]
-        errors.append(off)
-        told(k, len(jobs))
+    out, errors = np.zeros(int((max(n.end for g in groups for n in g) + RING - first) * FS_OUT) + 2), [None] * len(jobs)
+    before = scouts([j[1] for j in jobs])
+    length = [max(n.end for n in j[1]) - j[2] + RING for j in jobs]
+    # The longest first, so that the cores finish together.
+    order = sorted(range(len(jobs)), key=lambda k: -length[k])
+    found, done, played = {}, 0, 0.0
+    for wave in ([k for k in order if k in before], [k for k in order if k not in before]):
+        known = {at: float(np.median(x)) for at, x in found.items()}
+        asked = {pool.submit(play_part, (*jobs[k], known)): k for k in wave}
+        for task in as_completed(asked):
+            k = asked[task]
+            start, x, off, fixes = task.result()
+            i = round((start - first) * FS_OUT)
+            out[i:i + len(x)] += x[:max(0, len(out) - i)]
+            errors[k] = off
+            for n, miss, fix in zip(jobs[k][1], off, fixes):
+                if np.isfinite(miss):
+                    found.setdefault((n.string, n.pitch), []).append(fix + miss)
+            done += 1
+            played += length[k]
+            told(done, len(jobs), played / sum(length))
     return out, first, [j[1] for j in jobs], errors

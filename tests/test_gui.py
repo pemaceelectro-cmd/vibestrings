@@ -814,6 +814,27 @@ def test_score_tab_writes_a_24_bit_file(app, score, monkeypatch, tmp_path):
     assert len(score.worker.requests) == 1 and len(app.output.played) == 1
 
 
+def test_a_bar_shows_how_far_the_work_is(app, score):
+    from vibestrings.progress import Step
+    assert not app.bar.winfo_manager()
+    score.listen.invoke()
+    assert app.bar.winfo_manager() and str(app.bar.cget("mode")) == "indeterminate"
+    score.worker.news = Step("Passage 2 of 5 played", 0.4)
+    settle(app)
+    assert str(app.bar.cget("mode")) == "determinate" and app.bar.cget("value") == pytest.approx(40) and app.percent.cget("text") == "40 %"
+    assert app.status.cget("text") == "Passage 2 of 5 played…"
+    app.stop()
+    assert not app.bar.winfo_manager() and not app.percent.winfo_manager()
+    app.live.wanted = "x"                            # an instrument being prepared
+    app.live._on_progress({"what": "progress", "text": "strings, 1 of 6", "share": 0.1})
+    assert app.bar.cget("value") == pytest.approx(10) and "strings, 1 of 6" in app.status.cget("text")
+    app.live.wanted = None
+    app.error("No room")
+    assert not app.bar.winfo_manager()
+    app.live._on_progress({"what": "progress", "text": "late", "share": 0.2})
+    assert app.status.cget("text") == "No room"
+
+
 def test_score_tab_says_what_went_wrong(app, score, monkeypatch, tmp_path):
     score.speed.delete(0, "end")
     score.speed.insert(0, "fast")

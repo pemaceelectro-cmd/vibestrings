@@ -194,7 +194,7 @@ class ScoreTab(ttk.Frame):
             return
         self.asked = stamp
         self.worker.ask(request)
-        self.app.say("Reading the score…")
+        self.app.working("Reading the score…")
         self._buttons()
         self.after(POLL, self._wait)
 
@@ -204,7 +204,7 @@ class ScoreTab(ttk.Frame):
         answer = self.worker.answer()
         if answer is None:
             if getattr(self.worker, "news", ""):
-                self.app.say(f"{self.worker.news}…")
+                self.app.working(self.worker.news)
             self.after(POLL, self._wait)
             return
         stamp, self.asked = self.asked, None

@@ -61,6 +61,7 @@ class Theme:
         s.configure("Panel.TRadiobutton", background=PANEL)
         s.map("Panel.TRadiobutton", background=[("active", PANEL)])
         s.configure("Horizontal.TScale", background=ACCENT, sliderlength=px(12), sliderthickness=px(12), gripcount=0)
+        s.configure("Horizontal.TProgressbar", background=ACCENT, troughcolor=FIELD, thickness=px(12))
         for side in ("Vertical", "Horizontal"):
             s.configure(f"{side}.TScrollbar", background=EDGE, arrowsize=px(11), gripcount=0)
             s.map(f"{side}.TScrollbar", background=[("disabled", BACK), ("active", ACCENT)])

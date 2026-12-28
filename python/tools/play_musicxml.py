@@ -25,6 +25,7 @@ from vibestrings.notation.interpret import TECHNIQUES, Reading, tempo_of
 from vibestrings.notation.musicxml import ScoreError
 from vibestrings.presets.fields import PresetError
 from vibestrings.presets.library import Library, slug
+from vibestrings.progress import shown
 
 
 def show(score, library):
@@ -76,7 +77,7 @@ def main():
             id_ = args.instrument or render.suggest(score.staves[staves[0] - 1])
             doc = library.load("instrument", id_)
             strings, body = library.parts(doc)
-            done = render.render(render.Request(args.score, staves, doc, strings, body, reading, args.room), lambda text: print(f"\r{text:70s}", end="", flush=True), args.workers)
+            done = render.render(render.Request(args.score, staves, doc, strings, body, reading, args.room), lambda text: print(f"\r{shown(text):70s}", end="", flush=True), args.workers)
             render.write(path, done.sound)
             print(f"\r{path}: {doc['name']}, {done.report()}; computed in {time.perf_counter() - begin:.0f} s")
     except (PresetError, ScoreError, OSError) as error:
