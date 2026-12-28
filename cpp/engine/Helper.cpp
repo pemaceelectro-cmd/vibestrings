@@ -47,15 +47,17 @@ private:
 
 }  // namespace
 
-Helper::Helper() : thread_([this] { live(); }) {}
+Helper::Helper(int threads) {
+  for (int k = 0; k < threads; ++k) threads_.emplace_back([this] { live(); });
+}
 
 Helper::~Helper() {
   {
     const std::lock_guard<std::mutex> lock(mutex_);
     quit_.store(true);
   }
-  wake_.notify_one();
-  thread_.join();
+  wake_.notify_all();
+  for (std::thread& t : threads_) t.join();
 }
 
 /// Takes tasks until none is left. True if there was one.
@@ -79,8 +81,8 @@ void Helper::run(int count, Task task, void* what) {
   done_.store(0, std::memory_order_relaxed);
   const std::uint64_t number = (list_.load(std::memory_order_relaxed) >> 16) + 1;
   list_.store(number << 16 | static_cast<std::uint64_t>(count) << 8);
-  // Without the mutex, the call can come just before the helper falls asleep, and be lost: this thread then does all of this list.
-  if (count > 1 && asleep_.load()) wake_.notify_one();
+  // Without the mutex, the call can come just before a helper falls asleep, and be lost: the others then do all of this list.
+  if (count > 1 && asleep_.load()) wake_.notify_all();
   work();
   for (int k = 0; done_.load(std::memory_order_acquire) < count; ++k) {
     if (k < kSpins) pause();
@@ -103,9 +105,9 @@ void Helper::live() {
       continue;
     }
     std::unique_lock<std::mutex> lock(mutex_);
-    asleep_.store(true);
+    asleep_.fetch_add(1);
     if (!quit_.load() && !left(list_.load())) wake_.wait(lock);
-    asleep_.store(false);
+    asleep_.fetch_sub(1);
     last = Clock::now();
   }
 }

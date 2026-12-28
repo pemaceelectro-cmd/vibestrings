@@ -157,6 +157,30 @@ int main(int count, char** arguments) {
   check(loudest(player, 4) == 0.0 && player.sounding() == 0, "taken away");
   player.tidy();
 
+  // The players and the room, one after the other.
+  player.setOffline(true);                             // else a slow computer keeps fewer players
+  player.use(first);
+  for (int hall = 1; hall < static_cast<int>(vs::Hall::Count); ++hall)
+    for (int array = 0; array < static_cast<int>(vs::Array::Count); ++array)
+      for (const double far : {-3.0, 20.0}) {          // clamped inside every room
+        player.set(vs::Setting::Hall, hall);
+        player.set(vs::Setting::Array, array);
+        player.set(vs::Setting::ArrayBack, far);
+        player.set(vs::Setting::ArrayHeight, far > 0.0 ? 12.0 : 0.5);
+        player.set(vs::Setting::SeatAngle, 4.5 * far);
+        player.set(vs::Setting::SeatDistance, far > 0.0 ? 10.0 : 1.0);
+        player.set(vs::Setting::Players, first->bowed() ? 1 + array : 1);
+        player.refresh();
+        loudest(player, 1);
+      }
+  loudest(player, 1);
+  check(player.playing() == (first->bowed() ? static_cast<int>(vs::Array::Count) : 1), "players");
+  player.midi(0, 0x90, note, 100);
+  check(loudest(player, 100) > 1e-3, "a note in a room");
+  for (int k = vs::kFirstNumber; k < vs::kSettings; ++k) player.set(static_cast<vs::Setting>(k), vs::kRanges[k - vs::kFirstNumber].usual);
+  player.refresh();
+  player.setOffline(false);
+
   // Now both at once.
   player.prepare(48000.0, 256);
   player.use(first);
@@ -200,6 +224,11 @@ int main(int count, char** arguments) {
       const auto setting = static_cast<vs::Setting>(static_cast<int>(random.uniform() * vs::kSettings));
       if (random.uniform() < 0.5) player.assignments().learn(setting);
       else player.assignments().assign(setting, static_cast<int>(random.uniform() * 100) - 1);
+      const auto number = static_cast<vs::Setting>(vs::kFirstNumber + static_cast<int>(random.uniform() * vs::kNumbers));
+      const vs::Range& range = vs::rangeOf(number);
+      const double high = number == vs::Setting::Players ? 4.0 : range.high, x = random.between(range.low, high + 1.0);
+      if (random.uniform() < 0.3) player.set(number, range.whole ? std::floor(x) : x);
+      player.refresh();
       if (random.uniform() < 0.05) player.stop();
       player.movedByMidi();
       player.tidy();

@@ -32,6 +32,7 @@ public:
   void bend(double semitones) override { wheel_ = 100.0 * semitones; }
   void control(Control what, double value) override;
   void articulate(Articulation what) override { articulation_ = what; }
+  void device(Device what) override;
   void panic() override;
   void remind(const Reminder& what) override;
   void clear() override;
@@ -52,6 +53,10 @@ private:
   void legato(int s, int note);
   void free(int s);
   void unTouch(int s);
+  void hold(int note, int velocity);
+  void release(int note);
+  void lift();
+  double push(double time) const;
 
   const PluckStyle& style_;
   std::unique_ptr<PluckedStrings> strings_;
@@ -60,6 +65,9 @@ private:
   bool slapped_, electric_, pedal_ = false, waiting_[kMostStrings] = {}, touched_[kMostStrings] = {};
   Articulation articulation_ = Articulation::Normal;
   double wheel_ = 0.0, depth_ = 0.0, faster_ = 1.0, struck_[kMostStrings] = {};
+  Device device_ = Device::Off;
+  int driven_ = -1;                          // string under the sustainer, or -1
+  double drive_ = 0.0, pull_ = 0.0, ease_ = 1.0, held_ = 0.0, lifted_ = 0.0;     // N; N, the pluck that it should equal; how near it is held; when the device came, and when it leaves
   int turn_[kMostStrings] = {}, velocity_[kMostStrings] = {}, count_;
   std::vector<Sway> sways_;
   Electronics electronics_;

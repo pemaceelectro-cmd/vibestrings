@@ -16,6 +16,7 @@
 #include "Bowed.h"
 #include "InstrumentFile.h"
 #include "Keyboards.h"
+#include "Person.h"
 #include "Voice.h"
 
 namespace vibestrings {
@@ -24,13 +25,18 @@ namespace vibestrings {
 class Instrument {
 public:
   explicit Instrument(std::shared_ptr<const InstrumentFile> file);
-  std::unique_ptr<Voice> voice(Schedule& schedule, int threads = 2, bool precise = false) const;
+  /// who: a musician made from this instrument, who must live as long as the voice; none: the instrument as it is in the file.
+  std::unique_ptr<Voice> voice(Schedule& schedule, int threads = 2, bool precise = false, const Musician* who = nullptr) const;
+  /// Player `rank` of an ensemble, for bowed instruments only.
+  std::unique_ptr<Musician> musician(int rank, double amount) const;
 
   const InstrumentFile& file() const { return *file_; }
   bool has(Articulation x) const { return std::find(articulations.begin(), articulations.end(), x) != articulations.end(); }
   bool has(Control x) const { return std::find(controls.begin(), controls.end(), x) != controls.end(); }
   bool bowed() const { return bow_ != nullptr; }
   bool keyboard() const { return keyboard_ != nullptr; }
+  /// The sustainer can be held over its strings.
+  bool sustained() const { return electric && !board_ && strings_; }
 
   std::string name, id;
   double fs = 48000.0, gain = 1.0;
@@ -61,6 +67,7 @@ Event bend(double semitones);
 /// value: 0 to 1. Dynamics below 0: the level follows the velocity again, as before the control was first moved.
 Event control(Control what, double value);
 Event articulation(Articulation what);
+Event device(Device what);
 Event panic();
 
 /// From the rate of the strings to the one of the host, block by block.
@@ -86,11 +93,19 @@ class Engine {
 public:
   /// threads: 2 lets the strings that are computed point by point share two cores. The sound is the same with 1.
   /// precise: bodies and soundboards in double precision, to compare with Python. It is slower and sounds the same.
-  Engine(std::shared_ptr<const Instrument> instrument, double rate, int longest, int threads = 2, bool precise = false);
+  Engine(std::shared_ptr<const Instrument> instrument, double rate, int longest, int threads = 2, bool precise = false,
+         std::unique_ptr<const Musician> who = nullptr);
   /// offset: samples of the host from the start of the next block.
   void send(int offset, Event event);
   /// Any number of frames up to `longest`. The outputs are replaced.
   void process(double* left, double* right, int frames);
+  /// The same without its last step: `channels()` outputs, which may still go over full scale.
+  void render(double* const* out, int frames);
+  /// The last step: bends the peaks instead of cutting them. Returns how many samples were over the knee.
+  static int bend(double* x, int frames);
+  int channels() const { return channels_; }
+  /// Instead of `render`, for a player who does not play: only the controls are heard. Call `reset` before the next `render`.
+  void skip(int frames);
   void setCircuit(const Circuit& circuit);
   void setVolume(double gain) { volume_ = std::max(0.0, gain); }
   /// Everything at rest, and the controls where they were.
@@ -112,6 +127,7 @@ private:
   std::shared_ptr<const Instrument> instrument_;
   double rate_;
   int longest_, channels_;
+  std::unique_ptr<const Musician> who_;
   Schedule schedule_;
   std::unique_ptr<Voice> voice_;
   Electronics* electronics_ = nullptr;
@@ -119,6 +135,7 @@ private:
   double volume_ = 1.0, reached_ = 1.0, bend_ = 0.0;
   double held_[7];                                                  // where the controls are, below 0: never moved
   Articulation articulation_;
+  Device device_ = Device::Off;
 };
 
 }  // namespace vibestrings

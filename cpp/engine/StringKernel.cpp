@@ -108,6 +108,7 @@ void StringKernel::prepare(const StringLayout& given, const Body& body, const Ta
   for (Buffer* x : {&twice_, &drop_, &moveSpeed_, &moveForce_, &pushed_}) x->assign(places, 0.0);
   for (Buffer* x : {&pull_, &mobility_, &limit_, &groupForce_}) x->assign(groups, 0.0);
   active_.assign(groups, 0);
+  sustainer = Sustainer();
   position = 0;
   diagnostics = Diagnostics();
 }
@@ -130,6 +131,7 @@ void StringKernel::clear() {
   for (Axial& w : waves_) w.slow = 0.0, w.at = 0;
   std::fill(axialOn.begin(), axialOn.end(), char(0));
   for (Hammer& h : hammers) h = Hammer();
+  sustainer = Sustainer();
   for (StringState& x : strings) {
     StringState y;
     for (int a = 0; a < 2; ++a) y.r1[a] = x.r1[a], y.l1[a] = x.l1[a], y.n2[a] = x.n2[a], y.n3[a] = x.n3[a], y.lossHistory[a] = x.lossHistory[a];
@@ -593,6 +595,37 @@ void StringKernel::rest(StringState& x) {
   empty(x.allpass, 4 * layout.sections);
 }
 
+/// The device hears one place of the string and pushes another from the next sample on.
+void StringKernel::sustain(int i, int at) {
+  Sustainer& d = sustainer;
+  StringState& x = strings[static_cast<std::size_t>(d.string)];
+  const StringSet& p = sets[static_cast<std::size_t>(d.string)];
+  const int size = layout.lineSize;
+  double in = 0.0;
+  for (int m = 0; m < d.sense.count; ++m) in += d.sense.weight[m] * heard(x, p, 0, d.sense.first + m, at);
+  d.seed = (d.seed * 1103515245 + 12345) % 2147483648;                    // even noise, the same at each run
+  in += d.noise * 3.4641 * (static_cast<double>(d.seed) / 2147483648.0 - 0.5);
+  d.slow += d.low * (in - d.slow);
+  d.heard += d.high * (in - d.slow - d.heard);
+  const double limit = sustainerLimit ? sustainerLimit[i] : 0.0;
+  d.force += d.coil * (limit * std::tanh(d.polarity * d.gain * d.heard) - d.force);
+  const double f = d.force / (2.0 * p.impedance);
+  for (int m = 0; m < d.push.count; ++m) {
+    const double y = d.push.weight[m] * f;
+    const int o = d.push.first + m;
+    if (o > 0) {
+      x.r1[0][wrap(at - o, size)] += y;
+      x.l1[0][wrap(at - p.dist + o, size)] += y;
+    } else if (o == 0) {
+      x.r1[0][at] += y;
+      x.n2[0][at] += y;
+    } else {
+      x.n2[0][wrap(at + o, size)] += y;
+      x.n3[0][wrap(at - p.nutGap - o, size)] += y;
+    }
+  }
+}
+
 void StringKernel::run(int n, const Controls* controls, double* bodyOut, double* sideOut, Table& coilOut) {
   static const Controls kNothing;
   const auto of = [&](int s) -> const Controls& { return controls ? controls[s] : kNothing; };
@@ -674,6 +707,7 @@ void StringKernel::run(int n, const Controls* controls, double* bodyOut, double*
       read(x.l1, x.r1, wrap(at - p.dist + coil.first + middle, size), wrap(at - coil.first - middle, size), middle, layout.coilWidth);
       for (int a = 0; a < 2; ++a) coilOut[static_cast<int>(2 * r) + a][i] = sum[a];
     }
+    if (sustainer.string >= 0) sustain(i, at);
     ++position;
   }
 }

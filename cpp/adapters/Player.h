@@ -41,6 +41,8 @@ public:
   int latency() const { return latency_.load(); }                    // samples of the host
   /// Gives back the memory of the engines that no longer play. Call it now and then.
   void tidy();
+  /// Brings the room and the players to what the settings ask for. Call it now and then; an offline render does it by itself.
+  void refresh();
 
   // --- any thread
 
@@ -62,6 +64,10 @@ public:
   int position() const { return position_.load(); }
   void setLevel(int pickup, double x) { levels_[static_cast<std::size_t>(pickup)].store(x); }
   double level(int pickup) const { return levels_[static_cast<std::size_t>(pickup)].load(); }
+  /// The settings from Hall on, in the units of their range.
+  void set(Setting what, double x) { numbers_[number(what)].store(std::min(rangeOf(what).high, std::max(rangeOf(what).low, x))); }
+  double get(Setting what) const { return numbers_[number(what)].load(); }
+  Scene scene() const;
   /// The controllers that the player chose.
   Assignments& assignments() { return assignments_; }
   const Assignments& assignments() const { return assignments_; }
@@ -76,6 +82,7 @@ public:
   int sounding() const { return sounding_.load(); }                  // strings
   int refused() const { return refused_.load(); }                    // notes that no hand could play
   int faults() const { return faults_.load(); }                      // restarts of the instrument
+  int playing() const { return people_.load(); }                     // players; fewer than chosen if the computer cannot follow
 
   // --- audio
 
@@ -87,19 +94,24 @@ public:
 private:
   /// An engine and what is only read by the audio thread while it plays.
   struct Seat {
-    Seat(std::shared_ptr<const Instrument> i, double rate, int longest);
+    Seat(std::shared_ptr<const Instrument> i, double rate, int longest, int players, double amount, const Scene& scene);
     std::shared_ptr<const Instrument> instrument;
     MidiMap map;
-    Engine engine;
+    int players;
+    double amount;                                                   // how different they are
+    Section section;
+    Placement placement;
     std::vector<double> left, right;                                 // to add to what fades out
     std::array<double, kControls> given;                             // controls as the engine has them; NaN: not yet
-    int articulation = -1;
+    int articulation = -1, device = 0;
   };
   struct Message {
     int offset, status, first, second;
   };
 
   static std::size_t index(Control x) { return static_cast<std::size_t>(x); }
+  static std::size_t number(Setting x) { return static_cast<std::size_t>(static_cast<int>(x) - kFirstNumber); }
+  std::unique_ptr<Seat> make(const std::shared_ptr<const Instrument>& instrument) const;
   void replace(std::unique_ptr<Seat> seat);
   void feed(Seat& seat);
   bool assigned(Seat& seat, const Message& m);
@@ -107,6 +119,7 @@ private:
   void move(Seat& seat, int offset, Setting what, double x);
   void tell(Setting x) { moved_.fetch_or(1u << static_cast<int>(x)); }
   void release();
+  void sound(Seat& seat, double* left, double* right, int frames, double from, double to);
   void render(Seat& seat, double* left, double* right, int frames);
 
   mutable std::mutex main_;                                          // never taken by the audio thread
@@ -115,6 +128,7 @@ private:
   int longest_ = 0;
   std::atomic<int> latency_{0};
 
+  Seat* newest_ = nullptr;                                           // the last one that was made: it is `next_` or `playing_`
   std::atomic<Seat*> next_{nullptr}, done_{nullptr};                 // to the audio thread, and back from it
   std::atomic<bool> silence_{false};                                 // the instrument was taken away
   Seat* playing_ = nullptr;                                          // audio
@@ -123,14 +137,15 @@ private:
   std::atomic<int> articulation_{0}, position_{-1};
   std::atomic<double> volume_{0.0}, bendRange_{kMostBend}, tone_{1.0}, knob_{1.0};
   std::array<std::atomic<double>, kMostPickups> levels_;
+  std::array<std::atomic<double>, kNumbers> numbers_;
   Assignments assignments_;
   std::atomic<unsigned> moved_{0u};
   std::atomic<bool> stop_{false}, offline_{false};
   std::atomic<double> load_{0.0};
-  std::atomic<int> sounding_{0}, refused_{0}, faults_{0};
+  std::atomic<int> sounding_{0}, refused_{0}, faults_{0}, people_{0};
 
   std::vector<Message> messages_;                                    // audio
-  double midiVolume_ = 1.0, smoothLoad_ = 0.0, bend_ = 0.0;          // audio
+  double midiVolume_ = 1.0, reached_ = -1.0, smoothLoad_ = 0.0, steadyLoad_ = 0.0, bend_ = 0.0;          // audio
 };
 
 }  // namespace vibestrings

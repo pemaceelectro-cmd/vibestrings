@@ -33,9 +33,21 @@ enum Parameters {
   kLevel3,
   kLevel4,
   kBendRange,
+  kHall,
+  kRoomLevel,
+  kArray,
+  kArrayBack,
+  kArrayHeight,
+  kSeatAngle,
+  kSeatDistance,
+  kPlayers,
+  kDifferences,
+  kTogether,
+  kSustainer,
   kNumParams
 };
-static_assert(kNumParams == vibestrings::kSettings && kBendRange == static_cast<int>(vibestrings::Setting::BendRange));
+static_assert(kNumParams == vibestrings::kSettings && kBendRange == static_cast<int>(vibestrings::Setting::BendRange) &&
+              kSustainer == static_cast<int>(vibestrings::Setting::Sustainer));
 
 enum ControlTags { kTagKeyboard = 0 };
 
@@ -73,6 +85,8 @@ private:
 #if IPLUG_EDITOR
   void Layout(IGraphics* graphics);
   void Arrange();
+  controls::Plan::Shown Look() const;
+  void Move(controls::Plan::Part part, double right, double back);
   void Step(int by);
   // The MIDI controllers, for the menus of the right click.
   int Chosen(int param) const override;
@@ -90,7 +104,9 @@ private:
   std::vector<double> left_, right_;
 #if IPLUG_EDITOR
   std::vector<std::pair<IControl*, int>> knobs_;                     // and their parameters
-  IControl *articulations_ = nullptr, *pickups_ = nullptr;
-  IRECT row_;
+  IControl *articulations_ = nullptr, *pickups_ = nullptr, *sustainer_ = nullptr;
+  std::vector<std::pair<IControl*, int>> around_;                    // the knobs of the players and of the room
+  IRECT row_, second_;
+  bool room_ = false;                                                // the window shows a room
 #endif
 };

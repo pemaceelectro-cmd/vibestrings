@@ -14,6 +14,9 @@ constexpr double kThumbSpeed = 0.6;                          // m/s per N
 constexpr double kThumbPlace = 0.255, kThumbMass = 0.030;    // of exciters/slap.py: m, kg
 const ContactLaw kThumb{1.6e6, 1.5, 0.3};
 const PluckProfile kHook{{6.0e5, 2.0, 1.0}, 0.25e-3, 0.40, 0.08};
+// The sustainer, of exciters/sustainer.py: m from the bridge to its middle, between its coils, of each coil; s/m; Hz; m/s.
+constexpr double kDevicePlace = 0.162, kDeviceSpacing = 33e-3, kDeviceAperture = 10e-3, kDeviceGain = 25.0;
+constexpr double kDeviceLow = 30.0, kDeviceHigh = 6000.0, kDeviceCoil = 120.0, kDeviceNoise = 1e-4;
 constexpr double kStill = 2e-5;                              // m/s at the pickups: nearly 90 dB under a note
 
 /// An array that the file must have.
@@ -21,6 +24,27 @@ template <class T>
 ArrayView<T> need(ArrayView<T> x, const std::string& name) {
   if (!x) throw std::runtime_error("the file has no " + name);
   return x;
+}
+
+/// Mean of the velocity around a place: a raised cosine, of total width twice the aperture, for samples `step` apart. dist: of the bridge.
+void window(Sustainer::Window& out, double place, double step, int reach, int dist) {
+  constexpr int kPoints = 400;
+  double weight[Sustainer::kWidest] = {}, sum = 0.0;
+  const auto at = [&](int k) { return std::min(double(reach), std::max(1.0, (place + ((k + 0.5) / kPoints * 2 - 1) * kDeviceAperture) / step)); };
+  const int first = static_cast<int>(std::floor(at(0)));
+  int last = first;
+  for (int k = 0; k < kPoints; ++k) {
+    const double x = at(k), share = 0.5 * (1 + std::cos(kPi * ((k + 0.5) / kPoints * 2 - 1)));
+    const int whole = std::min(static_cast<int>(std::floor(x)), reach - 1), m = whole - first;
+    if (m + 1 >= Sustainer::kWidest) break;
+    weight[m] += share * (1 - (x - whole));
+    weight[m + 1] += share * (x - whole);
+    sum += share;
+    last = std::max(last, whole + 1);
+  }
+  out.count = last - first + 1;
+  out.first = dist - last;
+  for (int m = 0; m < out.count; ++m) out.weight[m] = weight[out.count - 1 - m] / sum;
 }
 
 double sign(double x) { return x > 0.0 ? 1.0 : x < 0.0 ? -1.0 : 0.0; }
@@ -141,7 +165,7 @@ int StringBank::setOf(int s, double stop) const {
   return std::min(1 + static_cast<int>((stop - 0.5) / step), most ? 1 + (most - 1) / step : 0);
 }
 
-double StringBank::offset(int s, double stop) const { return between(cents_, s, stop); }
+double StringBank::offset(int s, double stop) const { return between(cents_, s, stop) + tuning[s]; }
 
 double StringBank::delay(int s, int k, double cents) const {
   const auto from = bendFirst_(k, s);
@@ -260,6 +284,37 @@ void WaveStrings::use(int s, int k) {
       laws_[r] = bank_.law(k, r);
     }
   used_[s] = k;
+  if (kernel_.sustainer.string == s) placeSustainer(s);
+}
+
+/// Both coils over the part of the string that the lines describe: the device moves towards the bridge if it has to.
+bool WaveStrings::placeSustainer(int s) {
+  const StringSet& p = bank_.set(used_[s], s);
+  const double step = bank_.spacing(s, used_[s]), half = 0.5 * kDeviceSpacing;
+  const int most = p.dist + p.nutGap;
+  const double place = std::min(kDevicePlace, most * step - half - kDeviceAperture);
+  if (place <= half + kDeviceAperture) return false;
+  window(kernel_.sustainer.sense, place - half, step, most, p.dist);
+  window(kernel_.sustainer.push, place + half, step, most, p.dist);
+  return true;
+}
+
+bool WaveStrings::sustain(int s, bool harmonic) {
+  if (length(s, stopAt[s]) <= kDevicePlace + 0.5 * kDeviceSpacing + kDeviceAperture || !placeSustainer(s)) return false;
+  Sustainer& d = kernel_.sustainer;
+  const auto corner = [&](double f) { return 1.0 - std::exp(-2.0 * kPi * f / fs()); };
+  d.gain = kDeviceGain;
+  d.noise = kDeviceNoise * std::sqrt(fs() / 48000.0);
+  d.low = corner(kDeviceLow), d.high = corner(kDeviceHigh), d.coil = corner(kDeviceCoil);
+  d.slow = d.heard = d.force = 0.0;
+  d.polarity = harmonic ? -1.0 : 1.0;
+  d.seed = s + 1;
+  d.string = s;
+  StringState& x = state(s);
+  x.resting = false;
+  x.restIn = 0;
+  x.damperTarget = x.absorbTarget = 0.0;
+  return true;
 }
 
 /// Other filters at the nut, and the contact point elsewhere: the waves keep their place on the string, as when a finger lands.
@@ -349,8 +404,13 @@ void WaveStrings::settleHair() {
   }
 }
 
+double WaveStrings::motion(int s) const {
+  const StringSet& p = bank_.set(used_[s], s);
+  return 2.0 * p.impedance * std::sqrt(std::max(0.0, state(s).squareSum) / p.period);
+}
+
 bool WaveStrings::silent() const {
-  if (pressed) return false;
+  if (pressed || kernel_.sustainer.string >= 0) return false;
   for (const StringState& x : kernel_.strings)
     if (x.squareSum >= 1e-13 || x.stage != Stage::Idle) return false;
   return kernel_.bodyStill(1e-9);
@@ -413,6 +473,7 @@ void WaveStrings::run(int n, double* pressure, Table& emf) {
     push.left -= m;
   }
   pushes_.erase(std::remove_if(pushes_.begin(), pushes_.end(), [](const Push& x) { return x.left <= 0; }), pushes_.end());
+  kernel_.sustainerLimit = drive;
   kernel_.run(n, controls_.data(), body_.data(), nullptr, coilOut_);
   for (int i = 0; i < n; ++i) pressure[i] += bank_.pressureFactor * body_[static_cast<std::size_t>(i)];
   for (std::size_t r = 0; r < laws_.size(); ++r) {

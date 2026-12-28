@@ -28,9 +28,16 @@ struct BowStyle {
   Neck neck;
 };
 
+/// What one musician of an ensemble does differently at each note. The default is a player without errors.
+struct Deviations {
+  double amount = 0.0, sharp = 0.0, level = 1.0;       // 0 to 1; cents and factor on average
+  std::uint64_t seed = 0;
+};
+
 class Bowed final : public Voice {
 public:
-  Bowed(const BowStyle& style, const StringBank& bank, std::unique_ptr<Plucked> pizzicato, Schedule& schedule, bool precise = false);
+  Bowed(const BowStyle& style, const StringBank& bank, std::unique_ptr<Plucked> pizzicato, Schedule& schedule, bool precise = false,
+        const Deviations& own = {});
   void noteOn(int note, int velocity) override;
   void noteOff(int note) override;
   void bend(double semitones) override;
@@ -69,6 +76,7 @@ private:
   int open(int s) const { return hand_.neck().tuning[static_cast<std::size_t>(s)]; }
   bool under(int s) const { return under_[s]; }
   double closer(double stop) const;
+  void deviate();
 
   const BowStyle& style_;
   WaveStrings strings_;
@@ -85,6 +93,9 @@ private:
   double wheel_ = 0.0, depth_ = 1.0, faster_ = 1.0, place_ = 1.0, atPlace_[kStrings] = {};
   bool moved_ = false, pedal_ = false;
   std::vector<Sway> sways_;
+  Deviations own_;
+  Random chance_;
+  double loud_ = 1.0, drift_[2] = {}, drifted_ = -1e9, cents_[kStrings] = {};           // of this note; pitch and level; when; of the finger
   int beside_[kStrings] = {-1, -1, -1, -1};             // the open string under the bow for which a finger vibrates on this one; -1: none
   int fingered_[kStrings] = {};                         // times that a finger came or left, to know an old reminder
 };

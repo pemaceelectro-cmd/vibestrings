@@ -16,7 +16,7 @@
 | Microphones | Any number, each with two signed gains to the stereo outputs; one shared tail matched to what they hear in a diffuse field, instead of one tail per microphone | Tested, listening pending |
 | Microphone presets | Their own files, `.microphones.json`, with places counted from the conductor | Proposed in the specification, now used |
 | No filter on the path of a spot microphone | US 7,702,116 (indexed as active until 2029) claims a low-pass filter, a delay and an attenuator in series for each spot: see PATENTS.md 6.17 | Provisional, claims to be read |
-| Moving a microphone while the sound plays | Not done: the editors mix again between two sounds. Needed when the plug-in gets the room (stage 12) | Open |
+| Moving a microphone while the sound plays | In the plug-in: the input fades in 50 ms from the old room to the new one, and the old one rings out. A slow drag is a series of such fades, without the change of pitch of a moving microphone. The editors mix again between two sounds | Tested, listening pending |
 | Room coordinates | x left to right facing the stage, y from the stage to the back, z up, as in VibeReverb | Proposed |
 | Bow | Hair 10 mm wide by default (0 = one point), thermal rosin friction, torsion, trajectories of speed and force | Tested, listening pending |
 | Slurs and vibrato | Moving delay on the prepared string (`PitchCurve`) | Tested |
@@ -28,7 +28,7 @@
 | Metallic bass and noise of the piano | Waves along the strings in a second waveguide, noise of the keys from damped modes set on recorded levels | Tested, listening pending |
 | Speed of the piano | Strings below C#6 and the soundboard at 48 kHz, the others at 96 kHz; damped strings not computed once still; one vibration axis | Tested, listening pending |
 | Pickups | Published flux law read on the lines, passive circuit integrated exactly, 96 kHz; the pickup never acts on the string | Tested, listening pending |
-| Electromagnetic sustainer | Sensing and driving coils on the lines, saturated amplifier, force limit as the gesture | Tested, listening pending |
+| Electromagnetic sustainer | Sensing and driving coils on the lines, saturated amplifier, force limit as the gesture. In the plug-in: one note at a time, force eased as the string reaches its level | Tested, listening pending |
 | Fingering | One hand per instrument, beam search with costs set by hand | Tested on two MIDI files |
 | Notes that cannot be played | Refused and reported, never moved or given a string of their own; the MIDI tools stop unless `--skip-unplayable` | Provisional, to be validated |
 | Harmonics, sul ponticello, sul tasto, hammer-on, pull-off | Light finger, travelling bow and moving string end in the kernel | Tested, listening pending |
@@ -105,3 +105,11 @@ two as expired; the first was not opened. None of this is a legal opinion.
 - **Not done:** several strings at a time in the bridge and the losses. For the piano only the all-passes are shared by four strings, which gave about 3 %.
 - **A kit depends on its family.** The list of private files (`rig.PRIVATE`) is written by hand, and a test traces what each family runs. A forgotten file only makes more work.
 - **What is left of the specification** is listed in `ACCEPTANCE.md`.
+
+### Room, ensembles and sustainer in the plug-in (stage 12, 2026-12-28)
+
+- **One section per plug-in**, of one instrument. An orchestra is several tracks. 46 bowed players would need about eleven cores of the machines measured.
+- **No live divisi and no spot microphone**, until US 7,728,213 and US 7,702,116 have been read by a professional (`PATENTS.md` 6.16, 6.17 and 6.19).
+- **Fewer players rather than crackles.** The limit follows the load averaged over 0.1 s, not one late block, and players come back only in a silence: an entry inside a note would be heard.
+- **Room off and one player by default**, so that existing sessions keep their sound.
+- **The files of the instruments did not change:** what the ensembles and the sustainer need is computed when the plug-in opens them.

@@ -1,7 +1,7 @@
-// A second thread that takes a share of the strings, when they do not depend on each other.
+// Other threads that take a share of the strings or of the players, when they do not depend on each other.
 //
-// The thread of the sound never depends on its being awake: both take the tasks one by one from the same list, and the thread of the sound
-// computes alone what nobody has taken. It only waits for a task that the helper has already begun. It takes no lock and no memory.
+// The thread of the sound never depends on their being awake: all take the tasks one by one from the same list, and the thread of the sound
+// computes alone what nobody has taken. It only waits for a task that a helper has already begun. It takes no lock and no memory.
 
 #pragma once
 
@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 namespace vibestrings {
 
@@ -18,12 +19,12 @@ public:
   using Task = void (*)(void* what, int index);
 
   /// To be made and destroyed away from the thread of the sound.
-  Helper();
+  explicit Helper(int threads = 1);
   ~Helper();
   Helper(const Helper&) = delete;
   Helper& operator=(const Helper&) = delete;
 
-  /// task(what, 0 to count - 1), each once, on this thread and on the helper. Back when all are done. count: 255 at most.
+  /// task(what, 0 to count - 1), each once, on this thread and on the helpers. Back when all are done. count: 255 at most.
   void run(int count, Task task, void* what);
 
   /// Is there a second core to use?
@@ -38,12 +39,13 @@ private:
   // comes late cannot take a task of another list than the one it saw.
   std::atomic<std::uint64_t> list_{0};
   std::atomic<int> done_{0};
-  std::atomic<bool> asleep_{false}, quit_{false};
+  std::atomic<int> asleep_{0};
+  std::atomic<bool> quit_{false};
   Task task_ = nullptr;                                // these two are read only by who has taken a task, and do not change until it is done
   void* what_ = nullptr;
   std::mutex mutex_;
   std::condition_variable wake_;
-  std::thread thread_;
+  std::vector<std::thread> threads_;
 };
 
 }  // namespace vibestrings
