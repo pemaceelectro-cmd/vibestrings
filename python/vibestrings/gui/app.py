@@ -85,6 +85,9 @@ class App:
         self.tools.ready()
         self.status = ttk.Label(self.root, style="Status.TLabel", anchor="w")
         self.status.pack(side="bottom", fill="x")
+        # Over the right end of the message, only while something is computed.
+        self.bar = ttk.Progressbar(self.status, style="Horizontal.TProgressbar", maximum=100)
+        self.percent = ttk.Label(self.status, style="Status.TLabel")
         self.listen = Flow(self.root, self.theme)
         self.listen.pack(side="bottom", fill="x", padx=px(6), pady=px(4))
         for name, command, help in (
@@ -174,9 +177,32 @@ class App:
 
     # Messages
     def say(self, text):
+        self._rest()
         self.status.configure(text=text, style="Status.TLabel")
 
+    def working(self, text):
+        """A computation goes on. A `progress.Step` fills the bar by its share; without one the bar only shows that the work goes on."""
+        share = getattr(text, "share", None)
+        self.status.configure(text=text if text.endswith("…") else f"{text}…", style="Status.TLabel")
+        way = "indeterminate" if share is None else "determinate"
+        if not self.bar.winfo_manager() or str(self.bar.cget("mode")) != way:
+            self.bar.stop()
+            self.bar.configure(mode=way, value=0)
+            if share is None:
+                self.bar.start(30)
+            self.bar.place(relx=1.0, rely=0.5, x=-self.theme.px(6), anchor="e", width=self.theme.px(220), height=self.theme.px(12))
+        if share is not None:
+            self.bar.configure(value=100 * share)
+        self.percent.configure(text="" if share is None else f"{100 * share:.0f} %")
+        self.percent.place(relx=1.0, rely=0.5, x=-self.theme.px(232), anchor="e")
+
+    def _rest(self):
+        self.bar.stop()
+        self.bar.place_forget()
+        self.percent.place_forget()
+
     def error(self, text):
+        self._rest()
         self.status.configure(text=text[:1].upper() + text[1:], style="Error.Status.TLabel")
 
     # The library changed: the other editors may use this preset
@@ -235,7 +261,7 @@ class App:
             return
         self.output.stop()
         self.worker.ask(request)
-        self.say("Computing the sound…")
+        self.working("Computing the sound…")
         if not self.waiting:
             self.waiting = True
             self._wait()
@@ -244,7 +270,7 @@ class App:
         answer = self.worker.answer()
         if answer is None:
             if self.waiting and getattr(self.worker, "news", ""):
-                self.say(f"{self.worker.news}…")
+                self.working(self.worker.news)
             if self.waiting:
                 self.root.after(40, self._wait)
             return

@@ -1,6 +1,7 @@
 """MusicXML scores: reading, order of the bars, interpretation, and short renders to a WAV file."""
 import wave
 import zipfile
+from dataclasses import replace
 from itertools import pairwise
 
 import numpy as np
@@ -477,3 +478,57 @@ def test_notes_given_to_a_pizzicato_instrument(tmp_path):
     programs = "".join(f'<midi-instrument id="{i}"><midi-program>{p}</midi-program></midi-instrument>' for i, p in (("A", 41), ("B", 46)))
     path.write_text(path.read_text().replace("</part-name>", f"</part-name>{listed}{programs}"))
     assert [x.technique for x in interpret(musicxml.read(path), [1], Reading()).notes] == ["pizzicato", ""]
+
+
+# --- speed
+class Counting:
+    """A pool that computes at once, and counts."""
+
+    def __init__(self):
+        self.jobs = []
+
+    def map(self, work, jobs, chunksize=1):
+        for job in jobs:
+            self.jobs.append(job)
+            yield work(job)
+
+
+def test_two_plucked_notes_alike_are_computed_once():
+    pool = Counting()
+    assert list(render._once(pool, lambda j: j[0] * 10, [(1, "a"), (2, "b"), (1, "a"), (1, "c"), (2, "b")], 1)) == [10, 20, 10, 10, 20]
+    assert pool.jobs == [(1, "a"), (2, "b"), (1, "c")]
+    assert render._rounded(0.5049, ((0.1004, 2),)) == (pytest.approx(0.5), ((0.1, 2),)) and render._rounded(0.01, ())[0] == 0.05
+
+
+def test_a_keyboard_is_cut_only_where_nothing_is_held():
+    presses = [render.Press(0.1 + k, 0.1 + k + (3.0 if k == 13 else 0.9), 40, 1.0) for k in range(40)]
+    parts = render.scenes(presses)
+    assert [round(a, 2) for *_, a in parts] == [0.0, 12.05, 24.05, 36.05]
+    assert sum(len(p) for p, *_ in parts) == 40 and parts[1][0][0].start == pytest.approx(0.05, abs=1e-4)
+    held = render.scenes(presses, [(5.0, render.SUSTAIN, 127), (20.5, render.SUSTAIN, 0)])
+    assert [round(a, 2) for *_, a in held] == [0.0, 21.05, 33.05] and len(held[0][1]) == 2 and not held[1][1]
+
+
+def test_a_passage_in_tune_is_not_played_again(monkeypatch):
+    takes, off = [], [12.0, 12.0]
+    monkeypatch.setattr(bowing, "gestures", lambda style, notes, fixes, seed: takes.append(list(fixes)))
+    monkeypatch.setattr(bowing, "tuning_errors", lambda player, x, notes: np.array(off) - takes[-1])
+
+    class Style:
+        class player:
+            play = staticmethod(lambda events, end: np.zeros(10))
+    notes = [bowing.Bowed(0, 1, pitch, 0, 80, string=0) for pitch in (60, 62)]
+    for k, m in enumerate(notes):
+        m.start, m.end, m.release = k, k + 1, 0
+    copies = [[replace(m) for m in notes] for _ in range(2)]
+    assert list(bowing.play_part((Style, copies[0], 0.0, 0))[3]) == [12, 12] and len(takes) == 2
+    takes.clear()
+    assert list(bowing.play_part((Style, copies[1], 0.0, 0, {(0, 60): 10.0, (0, 62): 9.0}))[3]) == [10, 9] and len(takes) == 1
+
+
+def test_scouts_have_the_notes_that_come_back():
+    class M:
+        def __init__(self, pitch):
+            self.string, self.pitch = 0, pitch
+    parts = [[M(p) for p in part] for part in ((1,), (1, 2, 3), (2, 3), (9,), (1, 4), (4,))]
+    assert bowing.scouts(parts) == [1, 4]

@@ -146,3 +146,13 @@ two as expired; the first was not opened. None of this is a legal opinion.
 - **Offline, in Python**, not in the plug-in.
 - **Open before distribution:** US11922911, PATENTS.md 6.21.
 - Pitch and level tested, listening pending.
+
+### Faster scores, and a progress bar (2026-12-28)
+
+- **Asked by Pierre**, who found the rendering very long.
+- **Bow:** a passage is no longer rehearsed again when it is already in tune: all its notes within 5 cents, or 10 for the shortest ones, whose pitch is less certain. The passages with the most notes in common with the others go first,
+  and the others start with the corrections found there. Over a movement of 5 min 42 s, a violin takes 44 s in place of 86 on 4 cores; its notes are 2.4 cents from their pitch in place of 1.6 (RMS).
+- **Plucked notes that are alike are computed once.** Their length is rounded to 10 ms, not their start: 30 s becomes 18 s for a minute of guitar.
+- **Piano:** cut where no key and no pedal is down, in passages computed side by side. **Harpsichord:** not cut. In the engine, a string plucked for the first time sounds 5 to 17 dB louder than one that its damper has already touched,
+  so each passage would begin too loud. This difference is there in all the renderings and is left as it is: to be looked at apart.
+- **The progress bar** counts notes for a score, musicians for an ensemble, and stages for an instrument that is prepared. Without a known share, it only shows that the work goes on.

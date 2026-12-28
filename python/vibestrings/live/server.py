@@ -189,10 +189,11 @@ class Server:
         from .engine import warm
         self.close_stream()
         self.player.engine = self.kit = self.translator = None
-        told = lambda text: self.send({"what": "progress", "text": text})
+        told = self._follow(instrument)
         try:
             self.kit = rig.load(instrument, strings, body, self._work, told)
             self.made_from = instrument, strings, body
+            self.course.share = None
             told("last checks")
             warm(self.kit, self.settings["rate"], self.room)
         except Exception as error:           # noqa: BLE001  shown to the person
@@ -214,7 +215,7 @@ class Server:
         from ..plugin.export import export
         ready = self.kit if self.kit and self.made_from == (instrument, strings, body) else None
         try:
-            size = export(path, instrument, strings, body, self._work, lambda text: self.send({"what": "progress", "text": text}), ready)
+            size = export(path, instrument, strings, body, self._work, self._follow(instrument), ready)
         except Exception as error:           # noqa: BLE001  shown to the person
             traceback.print_exc()
             return {"what": "exported", "path": str(path), "error": str(error) or type(error).__name__}
@@ -224,10 +225,19 @@ class Server:
 
     def _work(self, job, jobs):
         """`map` on several processes, made when they are needed: most instruments are found on the disk."""
+        from . import rig
         if self.pool is None:
             from concurrent.futures import ProcessPoolExecutor
             self.pool = ProcessPoolExecutor(max(1, min(8, (os.cpu_count() or 2) - 1)), multiprocessing.get_context("spawn"))
-        return self.pool.map(job, jobs)
+        jobs = list(jobs)
+        return self.course.follow(self.pool.map(job, jobs), len(jobs), job is rig._takes)
+
+    def _follow(self, instrument):
+        """Tells the window how far the preparation of an instrument is; returns what `rig` calls with its messages."""
+        from ..progress import Preparation
+        self.course = Preparation(lambda step: self.send({"what": "progress", "text": str(step), "share": step.share}),
+                                  2 if instrument.get("parameters", {}).get("bow") else 1)
+        return self.course.told
 
     def _rest(self):
         if self.pool is not None:

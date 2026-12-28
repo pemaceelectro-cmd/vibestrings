@@ -7,12 +7,13 @@ from __future__ import annotations
 import itertools
 import multiprocessing
 import os
+import pickle
 import re
 import wave
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field, replace
-from functools import partial
+from functools import lru_cache, partial
 
 import numpy as np
 from scipy.signal import resample_poly
@@ -29,11 +30,15 @@ from ..performance.fingering import Neck, describe
 from ..performance.one_note import FS_ELECTRIC, render_note
 from ..performance.one_note import FS as FS_PLUCKED
 from ..performance.score import choose_strings, plan
+from ..progress import Course
 from . import musicxml, wood
 from .interpret import Reading, interpret
 from .musicxml import QUARTER, ScoreError
 
 FS = 48000
+SAME = 0.01                      # s: two plucked notes whose lengths differ by less than about this are one computation
+SCENE = 12.0                     # s, least length of a passage of a keyboard
+TAIL, OPEN_TAIL = 1.5, 5.0       # s, kept after a passage of a keyboard: with dampers, and for the high strings of a piano that have none
 # Mute: 6.44 g on the bridge of 2.4 g of a violin, a classic ebony mute weighed by the source of docs/ALGORITHMS.md. A heavier bridge has a
 # heavier mute, by this power of its mass (assumed): 8 g on a viola, 22 g on a cello, 44 g on a double bass.
 MUTE, MUTED_BRIDGE, MUTE_GROWTH = 6.44e-3, 2.4e-3, 0.6
@@ -170,18 +175,17 @@ def render(request, say=lambda text: None, workers=None):
     if not played.notes:
         raise ScoreError("no note of this staff is in the range of the instrument")
     count, share = len(played.notes), 1.0
+    course = Course(say, 1.03 * count)           # the rest is for the end
     ways = Counter(n.technique for n in played.notes if n.technique)
     ways += Counter({"with the mute": sum(n.mute for n in played.notes)})
-    if kind == "keys":
-        say(f"{count} notes on one keyboard. The whole piece is one computation, without steps")
-        sound, first, lost = _keys(made, played)
-    else:
-        workers = workers or os.cpu_count() or 1
-        with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn"), initializer=leave_with_parent) as pool:
-            if kind == "bowed":
-                sound, first, lost, share = _bowed(made, lambda: instruments.build(request.instrument, request.strings, muted_body(request.body)), played, pool, workers, say)
-            else:
-                sound, first, lost = _plucked(made, played, pool, workers, say)
+    workers = workers or os.cpu_count() or 1
+    with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn"), initializer=leave_with_parent) as pool:
+        if kind == "keys":
+            sound, first, lost = _keys(made, played, pool, course)
+        elif kind == "bowed":
+            sound, first, lost, share = _bowed(made, lambda: instruments.build(request.instrument, request.strings, muted_body(request.body)), played, pool, workers, course)
+        else:
+            sound, first, lost = _plucked(made, played, pool, course)
     if not np.all(np.isfinite(sound)):
         raise ScoreError("the simulation is not stable with this instrument")
     # Silence before the first note of this staff, if the others have begun.
@@ -189,7 +193,7 @@ def render(request, say=lambda text: None, workers=None):
     shift = round((first - origin) * FS)
     sound = np.concatenate([np.zeros((max(0, shift), *sound.shape[1:])), sound[max(0, -shift):]])
     if request.place != DRY:
-        say("Putting it in the room")
+        course.stage(0)("Putting it in the room")
         sound = in_room(sound, request.place)
     top = np.max(np.abs(sound))
     if not top:
@@ -234,14 +238,14 @@ def _harmonics(notes, tuning, remarks):
         n.bends = [] if n.harmonic else n.bends
 
 
-def _bowed(made, muted, played, pool, workers, say):
+def _bowed(made, muted, played, pool, workers, course):
     """Notes without the mute, then with it: another bridge is another instrument, and the two sounds are added.
     Also gives how much the mute lowers the peak, so that a staff with the mute from end to end is not brought back to full level."""
     found, lost, levels = [], [], []
     for mute, each in ((False, lambda: made), (True, muted)):
         notes = [n for n in played.notes if n.mute == mute]
         if notes:
-            sounds, out = _with_a_bridge(each(), notes, played, pool, workers, say)
+            sounds, out = _with_a_bridge(each(), notes, played, pool, workers, course)
             found += sounds
             levels += [MUTED_LEVEL if mute else 1.0] * len(sounds)
             lost += out
@@ -256,7 +260,7 @@ def _bowed(made, muted, played, pool, workers, say):
     return out, first, lost, np.max(np.abs(out)) / max(np.max(np.abs(full)), 1e-30)
 
 
-def _with_a_bridge(made, notes, played, pool, workers, say):
+def _with_a_bridge(made, notes, played, pool, workers, course):
     """[(sound, its first instant)] and the notes left out. The bow plays its notes in passages; those that are plucked or played with the wood take one computation each."""
     style, seconds = made.bowed, played.seconds
     p = style.player
@@ -273,8 +277,9 @@ def _with_a_bridge(made, notes, played, pool, workers, say):
         if groups:
             _limit([n for g in groups for n in g], p.open)
             bowing.schedule(groups, seconds, QUARTER, style)
+            say = course.stage(sum(map(len, groups)))
             say(f"{sum(map(len, groups))} notes for the bow")
-            x, first, *_ = bowing.perform(groups, seconds, played.bar, style, pool, workers, lambda k, n: say(f"Passage {k} of {n} played"))
+            x, first, *_ = bowing.perform(groups, seconds, played.bar, style, pool, workers, lambda k, n, share: say(f"Passage {k} of {n} played", share))
             found.append((x, first))
     for some, play in ((plucked, partial(_one_by_one, made.plucked)), (struck, partial(_with_the_wood, made))):
         for n in some:
@@ -283,7 +288,7 @@ def _with_a_bridge(made, notes, played, pool, workers, say):
         lost += _neck(groups, made.plucked, played) if groups else []
         if groups:
             _limit([n for g in groups for n in g], p.open)
-            found.append(play(groups, seconds, pool, say))
+            found.append(play(groups, seconds, pool, course))
     return found, lost
 
 
@@ -323,7 +328,7 @@ def _neck(groups, p, played):
     return choose_strings(groups, Neck(p.tuning, p.hand, p.reach, p.top_reach, skip=0.0), played.bar, True, _second(played.seconds))
 
 
-def _plucked(made, played, pool, workers, say):
+def _plucked(made, played, pool, course):
     p, apart = made.plucked, set()
     pitches = {(n.on, n.pitch) for n in played.notes}
     while True:
@@ -340,7 +345,7 @@ def _plucked(made, played, pool, workers, say):
     if not groups:
         raise ScoreError("no note of this staff can be played on this instrument")
     _limit([n for g in groups for n in g], p.tuning)
-    return *_one_by_one(p, groups, played.seconds, pool, say), lost
+    return *_one_by_one(p, groups, played.seconds, pool, course), lost
 
 
 def _from_below(job):
@@ -379,17 +384,33 @@ def _note(job):
     return out
 
 
-def _with_the_wood(made, groups, seconds, pool, say):
+def _once(pool, work, jobs, chunk):
+    """The result of each job, in order. Two notes alike, as in a passage that is repeated, are one computation."""
+    keys = [pickle.dumps(j) for j in jobs]
+    left, different = Counter(keys), dict(zip(keys, jobs))
+    done, made = pool.map(work, different.values(), chunksize=chunk), {}
+    for key in keys:
+        if key not in made:
+            made[key] = next(done)
+        left[key] -= 1
+        yield made[key] if left[key] else made.pop(key)
+
+
+def _rounded(stop, bends):
+    return max(0.05, round(stop / SAME) * SAME), tuple((round(t, 3), x) for t, x in bends)
+
+
+def _with_the_wood(made, groups, seconds, pool, course):
     """(sound, its first instant in s) of the notes played col legno."""
     starts, jobs = plan(groups, seconds, made.plucked)
     notes = [n for g in groups for n in g]
     first = min(n.start for n in notes)
-    jobs = [(made.bowed.player, n.technique, string, fingers, n.strength, stop, bends) for n, (_, string, fingers, _, stop, bends) in zip(notes, jobs)]
-    sounds = []
-    for k, x in enumerate(pool.map(wood.render, jobs, chunksize=2), 1):
+    jobs = [(made.bowed.player, n.technique, string, fingers, n.strength, *_rounded(stop, bends)) for n, (_, string, fingers, _, stop, bends) in zip(notes, jobs)]
+    sounds, say = [], course.stage(len(jobs))
+    for k, x in enumerate(_once(pool, wood.render, jobs, 2), 1):
         sounds.append(x)
-        if k % 20 == 0 or k == len(jobs):
-            say(f"{k} of {len(jobs)} notes with the wood")
+        if k % 4 == 0 or k == len(jobs):
+            say(f"{k} of {len(jobs)} notes with the wood", k / len(jobs))
     at = [int(t * FS) for t in starts]
     out = np.zeros(max(k + len(x) for k, x in zip(at, sounds)))
     for k, x in zip(at, sounds):
@@ -397,20 +418,22 @@ def _with_the_wood(made, groups, seconds, pool, say):
     return out, first
 
 
-def _one_by_one(p, groups, seconds, pool, say):
+def _one_by_one(p, groups, seconds, pool, course):
     """(sound, its first instant in s): each note is a computation of the whole instrument."""
     starts, jobs = plan(groups, seconds, p)
+    jobs = [(*j[:4], *_rounded(*j[4:])) for j in jobs]
     first = min(n.start for g in groups for n in g)
     fs = FS_ELECTRIC if p.electric else FS_PLUCKED
+    say = course.stage(len(jobs))
     out, end = None, int((max(j[4] + t for t, j in zip(starts, jobs)) + 1.5) * fs)
-    for k, (t, x) in enumerate(zip(starts, pool.map(_note, jobs, chunksize=4)), 1):
+    for k, (t, x) in enumerate(zip(starts, _once(pool, _note, jobs, 4)), 1):
         if out is None:
             out = np.zeros((*x.shape[:-1], end), np.float32)
         at = int(t * fs)
         size = min(x.shape[-1], end - at)
         out[..., at:at + size] += x[..., :size]
-        if k % 20 == 0 or k == len(jobs):
-            say(f"{k} of {len(jobs)} notes plucked")
+        if k % 4 == 0 or k == len(jobs):
+            say(f"{k} of {len(jobs)} notes plucked", k / len(jobs))
     if p.electric:                               # one circuit for all the notes: it is linear
         out = resample_poly(Electronics(p.electric.pickups, p.electric.circuit, fs).process(out), FS, fs)
     return out.astype(float), first
@@ -447,23 +470,76 @@ def _keyed(notes, seconds):
     return kept
 
 
-def _keys(made, played):
+def scenes(presses, pedals=()):
+    """[(presses, pedals, its first instant)]: passages of at least `SCENE` that start when no key and no pedal is down.
+    The dampers are then on the strings: what still sounds is added to the next passage."""
+    out, now, until = [], [], 0.0
+    moves = sorted(pedals)
+    for p in sorted(presses, key=lambda p: p.start):
+        up = not any(value for _, _, value in [m for m in moves if m[0] <= p.start][-1:])
+        if now and until <= p.start + 1e-3 and up and p.start - now[0].start >= SCENE:
+            out.append(now)
+            now = []
+        now.append(p)
+        until = max(until, p.end)
+    out.append(now)
+    begins = [0.0, *(round((part[0].start - 0.05) * FS) / FS for part in out[1:])]      # whole samples
+    ends = [*(b + 0.05 for b in begins[1:]), np.inf]
+    return [([replace(p, start=p.start - a, end=p.end - a) for p in part], [(t - a, *m) for t, *m in moves if a + 0.05 * (a > 0) < t <= b or a == 0 == t], a)
+            for part, a, b in zip(out, begins, ends)]
+
+
+@lru_cache(maxsize=1)
+def _piano(keys, silent, settings):
+    return Piano(set(keys), silent, settings=settings)
+
+
+@lru_cache(maxsize=1)
+def _harpsichord(keys, settings):
+    return Harpsichord(set(keys), settings)
+
+
+def _scene(job):
+    """One passage of a keyboard: [sample, left and right]."""
+    settings, keys, silent, presses, pedals = job
+    if silent is None:
+        return finish(_harpsichord(keys, settings).render(presses, seconds=max(p.end for p in presses) + TAIL, stereo=True))
+    piano = _piano(keys, silent, settings)
+    ends = [p.end + (TAIL if piano.keys[p.key].damped else OPEN_TAIL) for p in presses]
+    return finish(piano.render(presses, pedals, seconds=max(ends), stereo=True))
+
+
+def _keys(made, played, pool, course):
     seconds = played.seconds
     notes = _keyed(played.notes, seconds)
-    first = notes[0][0] - 0.1
+    first, pedals = notes[0][0] - 0.1, []
     if made.piano:
         presses = [Press(s - first, e - first, q - 20, hammer_speed(v)) for s, e, q, v in notes]
         presses = [p for p in presses if 1 <= p.key <= 88]
         pedals = [(max(0.0, seconds(t) - first), SUSTAIN, 127 if down else 0) for t, down in played.pedals]
         if pedals and pedals[-1][2]:
             pedals.append((max(p.end for p in presses) + 1.0, SUSTAIN, 0))
-        piano = Piano({p.key for p in presses}, range(1, 89) if pedals else (), settings=made.piano)
-        return finish(piano.render(presses, pedals, stereo=True)), first, []
-    if played.pedals:
-        played.remarks.append("pedal")
-    presses = [HarpsichordPress(s - first, e - first, q - harpsichord.LOWEST + 1, jack_speed(v)) for s, e, q, v in notes]
-    presses = [p for p in presses if p.key in harpsichord.KEYS]
-    return finish(Harpsichord({p.key for p in presses}, made.harpsichord).render(presses, stereo=True)), first, []
+        settings, silent = made.piano, tuple(range(1, 89)) if pedals else ()
+    else:
+        if played.pedals:
+            played.remarks.append("pedal")
+        presses = [HarpsichordPress(s - first, e - first, q - harpsichord.LOWEST + 1, jack_speed(v)) for s, e, q, v in notes]
+        presses = [p for p in presses if p.key in harpsichord.KEYS]
+        settings, silent = made.harpsichord, None
+    keys = tuple(sorted({p.key for p in presses}))
+    # The harpsichord is not cut: there a string that has never sounded answers louder than one whose damper has fallen on it.
+    parts = [(presses, [], 0.0)] if silent is None else scenes(presses, pedals)
+    say = course.stage(len(notes))
+    say(f"{len(notes)} notes on one keyboard" + (", in one computation" if len(parts) == 1 else ""))
+    sounds = []
+    for k, x in enumerate(pool.map(_scene, [(settings, keys, silent, *part[:2]) for part in parts]), 1):
+        sounds.append(x)
+        say(f"Passage {k} of {len(parts)} played", k / len(parts))
+    at = [round(a * FS) for *_, a in parts]
+    out = np.zeros((max(k + len(x) for k, x in zip(at, sounds)), 2))
+    for k, x in zip(at, sounds):
+        out[k:k + len(x)] += x
+    return out, first, []
 
 
 def in_room(sound, name):

@@ -10,6 +10,7 @@ from ..live.midi import Mapping
 from ..live.server import RATES, SIZES, Remote
 from ..plugin.container import SUFFIX
 from ..presets.fields import PresetError
+from ..progress import Step
 from .theme import ACCENT, BACK, DARK, EDGE, TEXT
 from .widgets import Flow, Scrolled, Tip
 
@@ -366,7 +367,7 @@ class PlayTab(ttk.Frame):
         self._all_up()
         self.loaded, self.wanted, self.faults = None, text, 0
         self._buttons()
-        self.app.say("Preparing the instrument. The first time, this can take a minute or two…")
+        self.app.working("Preparing the instrument. The first time, this can take a minute or two…")
         self.ask("mapping", self.mapping.as_dict())
         self.ask("audio", self._device(), int(self.rate.get()), int(self.block.get()))
         self.ask("play", "volume", self._gain("volume"))
@@ -401,7 +402,7 @@ class PlayTab(ttk.Frame):
             self.stop()
         self.exporting = True
         self._buttons()
-        self.app.say("Preparing the instrument for the plug-in…")
+        self.app.working("Preparing the instrument for the plug-in…")
         self.ask("export", path, editor.doc, *parts)
 
     def silence(self):
@@ -560,7 +561,8 @@ class PlayTab(ttk.Frame):
             self.app.say(f"{name}: {'controller ' + str(number) if kind == 'control' else 'key ' + note_name(number)}")
 
     def _on_progress(self, a):
-        self.app.say(f"Preparing the instrument: {a['text']}")
+        if self.wanted is not None or self.exporting:        # not stopped meanwhile
+            self.app.working(Step(f"Preparing the instrument: {a['text']}", a.get("share")))
 
     def _on_loaded(self, a):
         text, self.wanted = self.wanted, None

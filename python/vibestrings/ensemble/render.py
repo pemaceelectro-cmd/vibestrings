@@ -22,9 +22,11 @@ from ..performance.bowed import FS_OUT
 from ..performance.bowing import RING, Bowed, gestures, play_part, schedule
 from ..performance.fingering import Neck
 from ..performance.score import choose_strings
+from ..progress import Step
 from . import divisi, layout, musician
 
 LEAD = 0.15                      # s before the first note, so that a player can be early
+REHEARSAL = 2.0                  # time to rehearse a part, for the progress: that of about so many musicians who play
 BLOCK = 48000                    # samples of the mix at a time
 
 
@@ -154,8 +156,10 @@ def perform(ensemble, given, seconds, division, bar, folder, workers=None, skip_
     with ProcessPoolExecutor(workers, initializer=leave_with_parent) as pool:
         # The low instruments take longest: they go first, so that the cores finish together.
         order = sorted(range(len(jobs)), key=lambda k: jobs[k][0].player.open[0])
-        parts = dict(zip(order, pool.map(_rehearse, [jobs[k] for k in order])))
-        say(f"{len(jobs)} different parts rehearsed")
+        parts, work = {}, 1.03 * (REHEARSAL * len(jobs) + len(players))              # the rest is for the mix
+        for k, part in zip(order, pool.map(_rehearse, [jobs[k] for k in order])):
+            parts[k] = part
+            say(Step(f"{len(parts)} of {len(jobs)} different parts rehearsed", REHEARSAL * len(parts) / work))
         tasks = []
         for row, (section, rank, k) in enumerate(players):
             style, traits = musician.make(section.style, ensemble, section, rank, seed)
@@ -164,8 +168,7 @@ def perform(ensemble, given, seconds, division, bar, folder, workers=None, skip_
         for done, good in enumerate(pool.map(_perform, tasks), 1):
             if not good:
                 raise RuntimeError("non-finite output")
-            if done % 10 == 0 or done == len(tasks):
-                say(f"{done} of {len(tasks)} musicians")
+            say(Step(f"{done} of {len(tasks)} musicians", (REHEARSAL * len(jobs) + done) / work))
     stems = np.memmap(path, dtype=np.float32, mode="r", shape=shape)
     return Performance(stems, [(s.id, rank) for s, rank, _ in players], [k for *_, k in players], [parts[k] for k in range(len(jobs))], seed)
 
