@@ -12,6 +12,10 @@ microphones (stage 10). A window edits strings, bodies, instruments, ensembles a
 Live playing has not been tried yet with a real MIDI keyboard. An instrument can be exported, with all that was computed for it, to one file for
 the C++ plug-in: VST3, CLAP and a standalone application with sections of up to 16 players, a room with microphones and an electromagnetic sustainer (`docs/PLUGIN.md`). `docs/ACCEPTANCE.md` says what is done and what is not against the specification.
 
+To install and start the window: `install.bat` then `launch.bat` on Windows, `./install.sh` then `./launch.sh` on Linux. Windows needs
+Python 3.10 or newer from python.org; on Linux, the script installs it, with Tkinter and PortAudio, through `sudo` (Debian, Ubuntu, Fedora, Arch, openSUSE; tried on Ubuntu only).
+Everything goes to the folder `.venv`; run the install script again after an update that adds a dependency. For development, or by hand:
+
     python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
     pip install -e "python[dev,gui]"
     python -m vibestrings.gui                         # the editors
