@@ -18,6 +18,9 @@ The session of the host holds the whole instrument (0.3 to 1 MB): it opens on an
 | Vibrato, its rate | 77 and 76; 1 and 76 for the plucked ones | Half way: the usual vibrato of a bowed instrument, and the usual rate. On a bowed open string, a finger vibrates on the string beside it |
 | Bow place | 74 | Left: near the bridge. Right: over the fingerboard |
 | Pickups, their volumes, tone, knob | | The passive circuit of an electric instrument, computed: the knobs act on each other |
+| Sustainer | | Electric guitars and basses: an electromagnet held over one string, see below |
+| Players, differences, together | | Bowed instruments: 1 to 16 musicians on the same part, see below |
+| Room, its level, microphones, seat | | See below |
 | Bend range | Pitch wheel | Two semitones at most. The keyboards do not bend |
 | Volume | 7 | Of the output |
 | | 64, 66, 67 | Sustain; sostenuto and soft for the piano |
@@ -40,7 +43,30 @@ does not have the control: the mod wheel given to the tone of a guitar still pla
 send by themselves (banks 0 and 32, data 6, 38 and 96 to 101), which can still be typed. The choices are saved in the session of the host, for each
 plug-in; a session made before them opens with the usual controllers. In a VST3 host, only the controllers of MIDI channel 1 arrive.
 
-Not in the plug-in: the room (use the reverb of the host, or VibeReverb), the sustainer, MPE, aftertouch, and several outputs.
+### Players
+
+Each musician of a bowed ensemble is computed: an instrument of their own (body and bridge a little different), their own bow, vibrato, tuning and level. *Differences* says how unlike
+they are, *Together* how close their attacks are: at the far right they all start at once. The first one starts as the key is pressed, since nobody can play before it, and the others after.
+They all play every note: there is no divisi. The level stays that of one player.
+
+When the ensemble takes more than 70 % of the time that the computer has, fewer musicians play, and the bottom line says how many ("Players 5 of 8"). They come back in a silence. An offline
+render of the host always has them all.
+
+### Room and microphones
+
+*Room* puts the players in one of the four rooms of the desktop program, in front of a pair of microphones, a Decca tree or Mid-Side. The plan shows the room from above, the stage at the top:
+drag the instrument (gold) or the microphones (white), or type the distances. The walls and the ceiling stop them. *Room level* at 0 dB is the balance of the real room; at the far left only the direct
+sound is left. Any of it can change while notes sound: the new place fades in over 50 ms, and the old reverberation ends by itself.
+
+The travel time from the stage, common to all the players, is taken off, so that the room adds no delay under the fingers. With *Off* and one player the sound is exactly that of the instrument.
+There is no spot microphone, see `PATENTS.md` 6.17.
+
+### Sustainer
+
+The electromagnet is held by hand over one string, and carries it as long as the key is down: on the fundamental (*On the note*) or on the partials above it (*On a harmonic*, much quieter on the basses). One note
+at a time: a new key moves it, slurred if the hand can reach, and the other strings are damped. The notes at the very top of the last string are refused, because there is no room left for it.
+
+Not in the plug-in: divisi, several instruments at once (use several tracks), spot microphones, MPE, aftertouch, and several outputs.
 
 ## Build
 
@@ -77,6 +103,10 @@ The engine is built for AVX2, which processors have had since about 2013; `-DVIB
 - **Rate.** The strings keep their own rate, 48 or 96 kHz. The latency told to the host is that of the conversion: 0 to 25 samples at 48 kHz and below.
 - **Blocks.** Notes start at the sample asked, to within 16 samples of the strings (0.17 or 0.33 ms). A finger that moves and the pitch wheel glide over one
   block, 512 samples of the strings at most.
+- **Ensembles.** One complete engine for each musician (`engine/Section.h`), shared among up to half of the cores. The helpers sleep between the blocks.
+- **Room.** `engine/Room.h` is the room of Python, to 1e-9 (`tests/test_cpp_room.py`). A new place, or a new number of players, is prepared on the thread of the window or of the timer of the host
+  and handed over like an instrument. An offline render prepares it at once, so that two renders are the same.
+- **Sessions.** The state has version 3. Older ones open with the room off, one player and no sustainer: they sound as before. Their window keeps its zoom, not its height.
 - **Too heavy.** The piano and the harpsichord let go of their weakest strings when the load goes above 65 %, except in an offline render.
 - **Never silent for good.** If the sound stops being a number, the instrument starts again at rest; the window counts it.
 
@@ -140,6 +170,16 @@ It was not measured again on the laptop, whose figures above are older.
 | Acoustic guitars | 0.04 | 0.03 to 0.04 | |
 | Electric guitars | 0.12 to 0.14 | 0.13 to 0.15 | +0.01: their bodies have four modes, and gain nothing |
 | Basses | not changed, within the noise of the measure | | |
+
+**Ensembles and room (2026-12-28).** The same cloud machine, four cores, blocks of 128, violins with two-note music, one run each: on a slower computer the mean can be twice as much.
+
+| Players | No room | Chamber hall | Concert hall |
+|---|---|---|---|
+| 1 | 0.09 | 0.12 | |
+| 4 | 0.19 | | |
+| 8 | 0.30 | 0.34 | |
+| 10 | | | 0.45 (99 % below 0.68, 2 late blocks of 3750) |
+| 16 | | | 0.64 (99 % below 0.91, 3 late) |
 
 ## Before any distribution
 

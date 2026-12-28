@@ -1,4 +1,4 @@
-# State against the specification (stage 11, 2026-12-28)
+# State against the specification (stage 12, 2026-12-28)
 
 What `docs/VibeStrings_Cahier_des_charges_v0.0.1.md` asks (sections 19 and 21), and where the project stands. "Partly" and "no" say what is missing.
 The figures come from `docs/ALGORITHMS.md` and `docs/PLUGIN.md`, where the conditions of each measure are given.
@@ -9,7 +9,7 @@ The figures come from `docs/ALGORITHMS.md` and `docs/PLUGIN.md`, where the condi
 |---|---|---|
 | Common physical engine, waveguides, double precision, any sample rate | yes | The strings are in double precision. The plug-in computes the bodies in single precision: over 90 dB under the sound |
 | Transverse (two directions), longitudinal and torsional waves, coupling | partly | Longitudinal waves on the piano only. Torsion under the bow |
-| Bow, pluck, hammer, sustainer; articulations | yes | The sustainer is offline only; ensembles play few articulations |
+| Bow, pluck, hammer, sustainer; articulations | yes | Ensembles play few articulations offline |
 | Independent modal bodies and sympathetic strings | yes | |
 | Calibration under 1 cent | partly | On 14 instruments, over 95 % of the notes with a neck; see "Tuning by ear" in ALGORITHMS.md for those that are not |
 | Modes and parameters set from authorised measurements | partly | Done by hand and with tools for the bodies and the piano. Automatic extraction from an impulse response is held back by `PATENTS.md` |
@@ -17,13 +17,13 @@ The figures come from `docs/ALGORITHMS.md` and `docs/PLUGIN.md`, where the condi
 | MIDI, CC1, MIDI Learn, keyswitches | yes | Never tried with a real MIDI keyboard |
 | Tkinter window: zoom, editors, keyboard, oscilloscope, undo | partly | No oscilloscope |
 | Documented JSON formats and presets | yes | `PRESETS.md` |
-| Ensembles: 3D seats, 2D view, independent musicians, profiles | yes | Offline |
-| Divisi, layouts, 46 players | yes | Offline |
-| Room with one common late network, microphones, stereo mix | yes | Offline; stage 12 puts it in the plug-in |
+| Ensembles: 3D seats, 2D view, independent musicians, profiles | yes | In the plug-in: one bowed section of 1 to 16 |
+| Divisi, layouts, 46 players | yes | Offline only: too heavy in real time, and a live divisi waits for `PATENTS.md` 6.16 |
+| Room with one common late network, microphones, stereo mix | yes | In the plug-in without spot microphones, see `PATENTS.md` 6.17 |
 | Four quality levels, adaptive oversampling, load management | no | One quality. Strings at rest are not computed, and the keyboards let their weakest strings go when the load is high |
 | CPU and latency measures, automatic tests, documentation in English | yes | |
 | Distribution that respects licenses | no | The license is not chosen, and `PATENTS.md` asks for a professional review first |
-| C++ engine and plug-in formats | partly | VST3, CLAP and standalone on Windows. The sustainer, the room and the ensembles are not in it |
+| C++ engine and plug-in formats | partly | VST3, CLAP and standalone on Windows. No divisi, no orchestra, no spot microphone |
 
 ## Tests (section 19.1)
 
@@ -43,4 +43,4 @@ The figures come from `docs/ALGORITHMS.md` and `docs/PLUGIN.md`, where the condi
 | T15 tunings and Scala | partly | No Scala |
 | T16 pickups | yes | `test_electric.py` |
 
-Benchmarks (19.3): soloists are measured in `PLUGIN.md`, ensembles offline in `ALGORITHMS.md`. A section of 16 violins or 46 players in real time was not tried.
+Benchmarks (19.3): soloists are measured in `PLUGIN.md`, ensembles offline in `ALGORITHMS.md`. Sections of up to 16 violins in real time are in `PLUGIN.md` too; 46 players in real time were not tried.

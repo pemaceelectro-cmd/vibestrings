@@ -437,6 +437,8 @@ so; played with the fingers they keep the waveguide, and their sound is unchange
   A pickup under the device then hears almost nothing, as it is at the node: use the bridge pickup.
 - **Not modelled:** magnets that pull or brake the string (excluded by the specification), a force that depends on the distance of the moving string, direct pickup of the driving coil by the guitar or by the sensing coil, a device that
   slides during a note, resting on the neighbouring strings. A strong drive on a loose string raises its pitch, more than one semitone on the low E.
+- **In the plug-in** (`cpp/engine/Plucked.cpp`) the level must hold by itself: `limit` is a share of the pick, and falls as the motion of the string comes near 0.3 of that of a pluck. One note at a time, the other strings
+  damped. The device moves towards the bridge when the lines are too short for its usual place, and a note without room for the two coils is refused.
 - **Use:** `Sustainer` in `PreparedStrings`, `Sustain` events, `pluck_midi.py --sustainer` or `--harmonic`, `render_sustainer.py`.
 
 ## Fingering and articulations
@@ -906,11 +908,14 @@ the middle of a section is 3 to 7 cents rms off the written pitch.
 
 Cost, 46 players, 4 cores in a container: 370 s for the 38 s of ten bars, about ten times the length of the piece, on processors shared with others. The time is proportional to the length.
 
+**In the plug-in** (`cpp/engine/Person`, `Section`): one bowed section of 1 to 16 players, with the same differences of instrument, pitch, level and gesture. The attacks come after the key instead of around the beat,
+and all the players take all the notes. Load in `PLUGIN.md`.
+
 ## Known limits
 
 - Room: rectangular only, sources without directivity, no obstacle and no air loss on the direct sound. Moving something prepares a new reverb: it is done
-  between two sounds, never during one. The tail is the same everywhere in the room but for its level.
-- Ensembles: bowed instruments only, offline only. A MIDI file has no slurs, articulations or bowings, so sections play neither spiccato, tremolo nor pizzicato.
+  between two sounds, or in the plug-in by a fade of 50 ms from one room to the other. The tail is the same everywhere in the room but for its level.
+- Ensembles: bowed instruments only. Offline, a MIDI file has no slurs, articulations or bowings, so sections play neither spiccato, tremolo nor pizzicato.
 
 - Longitudinal waves (except on the piano) and fret contact are not implemented. A `PitchCurve` keeps the
   stiffness and loss filters of the prepared string: partials of plucked notes far above it are stretched too much. Prepare a new string for those.

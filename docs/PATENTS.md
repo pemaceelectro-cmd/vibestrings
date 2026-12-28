@@ -502,6 +502,17 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
   - JP2991037 and KR0142008 (pitch adjustment of a synthesis device): titles only.
 - A screening, not an exhaustive search, and not a legal opinion. VS-P06 remains open for the engine.
 
+### 6.19 Ensembles, room and sustainer in the plug-in (2026-12-28)
+
+- **Ensembles.** The musicians of 6.16, in real time. Every player plays every note that arrives; the only thing that depends on the player is a delay, small differences of the instrument and of the gestures. **No note is assigned
+  to a player or a channel**, which is what the claims of US7728213, read in summary, are about. Its status stays open: read it before any live divisi. When the computer is too slow, whole players stop; this looks at the load, never at the notes.
+- **Room.** The method of 6.17, written again in C++, with the late network of VibeReverb read before its matrix. The direct path stays a delay and a gain, without a filter. Spot microphones are left out, because the granted claims
+  of US7702116 could not be read. A new scene is a cross-fade of the inputs of two rooms, which is ordinary practice.
+- **Sustainer.** The coils and the saturated amplifier of the offline model, on one string at a time. The new part eases the force as the motion of the string comes near a level: an ordinary automatic gain control. The harmonics
+  come from the sign and the place of the coil.
+  - US7572972 (simulation of acoustic feedback) was seen by its title only, **not read, status not checked: open**. Here nothing goes through air or a loudspeaker: the model is the electromagnet held over a string.
+- A screening, not an exhaustive search, and not a legal opinion. VS-P06 remains open for the engine.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:
