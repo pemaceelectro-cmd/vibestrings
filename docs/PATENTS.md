@@ -42,13 +42,13 @@ This document does **not** establish that all VibeStrings algorithms are patent-
 
 ### 1.1 Granted claims compared with the code (2026-12-28)
 
-Independent claims read in the granted publications (PDF text, or page images for US11961499); those of US11922911, US7728213, US7109406, US11893968 and US7572972 only through an extraction of the published text, not word for word. The comparison is an engineer's, not a legal opinion; dates and status are the estimates
+Independent claims read in the granted publications (PDF text, or page images for US11961499); those of US7728213, US7109406, US11893968 and US7572972 only through an extraction of the published text, not word for word. The comparison is an engineer's, not a legal opinion; dates and status are the estimates
 of Google Patents, and **no official register was consulted**. "Close" means that no clear difference was found on at least one independent claim.
 
 | Patent, indexed end | What decides | Against the code | Result |
 |---|---|---|---|
-| US8530736 (Yamaha), 2031-12-02 | Delay loop, force on a support, body in modal coordinates, sound from the modes | Each element of claims 1, 5 and 6 has a counterpart: 3, VS-P06 | **Close: the whole engine** |
-| EP3800630 (Casio), 2040-09-10 | Loops of two keys summed, own signal subtracted, result returned to the loop | The bridge gives each string its velocity minus the wave that arrived: 3, VS-P03 | **Close: every instrument with several strings, in Europe** |
+| US8530736 (Yamaha), 2031-12-02 | Delay loop, force on a support, body in modal coordinates, sound from the modes; **United States and Japan** | Each element of claims 1, 5 and 6 has a counterpart: 3, VS-P06 | **Close: the whole engine** |
+| EP3800630 (Casio), 2040-09-10 | Loops of two keys summed, own signal subtracted, result returned to the loop | The bridge gives each string its velocity minus the wave that arrived: 3, VS-P03 | **Close: every instrument with several strings, in force in France** |
 | US8895831 (Yamaha), 2030-10-07 | Damper coefficient varied in time from the key and the pedal | The piano damper lands in about 4 ms when the key or the pedal moves: 3, VS-P07 | **Uncertain: piano** |
 | US11961499 (Yamaha), 2040-04-15 | Two sounds per key whose order reverses with the acceleration of the key | Offline piano and harpsichord only: the key noise and a string change order with the speed: 3, VS-P08 | **Close, easy to avoid** |
 | US11922911 (StaffPad), 2042-12-02 | One map per characteristic of the score, a ledger of levels of the dynamics | Lines of tempo and level in `notation/interpret.py`: 6.21 | **Uncertain: scores only** |
@@ -58,6 +58,8 @@ of Google Patents, and **no official register was consulted**. "Close" means tha
 | US7728213 and US7109406 (divisi), 2025-03-29 for the first | Live, iterative allocation of channels to notes; allocation tables | No allocation; and the first is indexed as expired: 6.16 | Not used |
 | US11893968 (Casio, stroke sound), 2042 | Window-multiplied **waveform data**, stroke **data** without the partials | Nothing recorded, no waveform data: 6.6 | Element absent |
 | US7572972 (Softube), expired for fees | Loop through an amplifier, a **room** and a string | No amplifier with loudspeaker or room in the loop: 6.7 | Element absent |
+
+**France:** of the five first families, only EP3800630 has a member in force there according to Google Patents. The others are listed in the United States, with Japan for the two of VS-P06 and VS-P08, and Germany for VS-P08.
 
 An absent element is a good sign, not a clearance: equivalents and dependent claims are for a specialist. The five first lines are the questions to give to one, **before any public distribution**.
 
@@ -155,7 +157,7 @@ The modes of the body are damped sinusoids too, but they are those of the soundb
 
 **Compared with the code (2026-12-28), independent claims 1 and 9:** both need the displacement of the string on a **modal coordinate system** and the sound pressure as a sum of **convolutions** with an impulse or frequency response. The strings
 are delay loops (finite differences for the fretless and slap basses), and the pressure is a weighted sum of the motion of the modes. Two elements absent. Keep both: no modal string and no radiation by convolution.
-**Family:** a divisional, US8895831, has different claims: VS-P07. Google Patents gives EP2261891B1 as not in force, EP2365481A1 as withdrawn and CN101908333B as lapsed for fees; CN103531192B was not checked.
+**Family:** a divisional, US8895831, has different claims: VS-P07. Google Patents gives EP2261891B1 as not in force, EP2365481A1 as withdrawn and CN101908333B as lapsed for fees; CN103531192B as lapsed too. The family listed has no other member in force than the two US grants.
 
 ### VS-P03 — Casio: closed-loop sympathetic resonance synthesis
 
@@ -180,7 +182,7 @@ are delay loops (finite differences for the fretless and slap basses), and the p
 output then carries components of the other pitch. In `dsp/string_kernel.py` and `cpp/engine`, the waves of all the strings drive the modes of the body, whose bridge velocity `vb` returns to each string as `vb - a_in`, `a_in` being the wave of that same string.
 
 - (b) and (c) have a direct counterpart. For (a), `vb` is not a sum of the outputs: it is the answer of the modes to the sum of the forces. Whether "integrating" covers that is **the question for a specialist**. **No clear difference: close.**
-- It touches live playing of any instrument whose strings share a body, in the countries where the European patent is in force. **France was not checked**: this is the first register to consult.
+- It touches live playing of any instrument whose strings share a body, in the countries where the European patent is in force. **It is in force in France**, according to the events that Google Patents copies from the EPO: French fee of the 7th year paid on 2026-08-11, German and British ones too; no opposition filed; lapsed in most other countries.
 - **For validity:** this subtraction is the ordinary junction of digital waveguides (outgoing wave = velocity of the junction minus incoming wave), for which US4984276, expired, is the reference of section 4 (its text was not read again). The guitar bridge of Bank and Karjalainen
   ([DAFx 2010](https://www.dafx.de/paper-archive/2010/DAFx10/BankKarjalainen_DAFx10_P60.pdf)) sends a reflected velocity wave back to each delay line from modes in parallel. Both are earlier than the priority of 2019.
 
@@ -237,7 +239,7 @@ Academic references for study, not licenses:
 | Assignee | Yamaha Corporation |
 | Priority | 2010-12-02 |
 | US | [US8530736B2](https://patents.google.com/patent/US8530736B2/en), granted 2013-09-10; indexed active, anticipated expiry 2031-12-02 |
-| Other members | Not established: no EP or FR member was seen, which does not prove that there is none |
+| Other members | JP5605192B2; no EP or FR member listed by Google Patents (2026-12-28) |
 
 **Independent claims 1 (method), 5 (storage medium) and 6 (apparatus)**, read in the granted text on 2026-12-28, carry the same elements:
 
@@ -252,7 +254,7 @@ Academic references for study, not licenses:
 
 Claim 2 (motion of the support fed back to the loop) also has a counterpart. Claim 3 adds a hammer, claim 4 a convolution, which is not used. **All the elements of the independent claims seem present, in Python and in C++.**
 
-**Territory:** Google Patents lists only US publications (US20120137857A1 and this grant). No European or French member was seen, which has to be confirmed in a register: it would decide whether the question exists in France at all.
+**Territory:** the family listed by Google Patents is this US grant (12th-year fee paid) and JP5605192B2 in Japan, whose claims and status were not read. **No European or French member is listed.** A distribution on the internet still reaches the United States and Japan.
 
 **For validity**, published before the priority of 2010-12-02 and to be compared by a specialist:
 
@@ -265,7 +267,7 @@ modal coordinates, or strings that are not delay loops (the fretless and slap ba
 
 ### VS-P07 — Yamaha: piano dampers and soft pedal (found 2026-12-28)
 
-[US8895831B2](https://patents.google.com/patent/US8895831/en), Eiji Tominaga, a divisional of VS-P02: priority 2009-06-03, granted 2014-11-25, indexed active until 2030-10-07. Four independent claims, read in the granted text. **None asks for modal
+[US8895831B2](https://patents.google.com/patent/US8895831/en), Eiji Tominaga, a divisional of VS-P02: priority 2009-06-03, granted 2014-11-25, indexed active until 2030-10-07 (reminder of the 12th-year fee mailed on 2026-07-13: check whether it was paid). No member in force is listed outside the United States. Four independent claims, read in the granted text. **None asks for modal
 coordinates or a convolution**, so the differences noted for VS-P02 do not help here.
 
 - **Claims 1 and 2 (damper):** from the stroke of the key and of the damper pedal, the resistance of the damper on the string is found by varying the value of its viscous coefficient over time. In the piano, `Damp` events from the key and the pedal move the
@@ -276,7 +278,7 @@ coordinates or a convolution**, so the differences noted for VS-P02 do not help 
 
 ### VS-P08 — Yamaha: order of the string and the key noise (claims read 2026-12-28)
 
-[US11961499B2](https://patents.google.com/patent/US11961499B2/en), priority 2018-09-14, indexed active until 2040-04-15; members outside the United States not checked. Independent claims 1, 10 and 11: a key gives two different sound signals; the
+[US11961499B2](https://patents.google.com/patent/US11961499B2/en), priority 2018-09-14, indexed active until 2040-04-15; granted members in Germany (DE112018007984B4, 2025-03-20) and Japan (JP7306402B2), whose claims were not read; none listed in France. Independent claims 1, 10 and 11: a key gives two different sound signals; the
 decay of the first is controlled apart from that of the second, by the pedal or the release of the key; their timing depends on a physical quantity of the key press that **includes an acceleration**; the first sounds **before** the second when the
 acceleration is small and **after** it when it is large.
 
@@ -599,14 +601,14 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
 ### 6.21 Playing a MusicXML score (2026-12-28)
 
 - **Origin:** a published file format, usual music theory (what a slur or a dynamic means) and the idea of the KTH performance rules (Friberg, Bresin, Sundberg, 2006), with our own values. Own code, no recording.
-- **Open: US11922911** (Staffpad Ltd, "Method and system for performing musical score", priority 2022-12-02). Google Patents gives it as **active, until 2042-12-02**, which it calls an assumption. Claims read on 2026-12-28 in a list made from the USPTO file, not word for word. Claims 1 (method) and 14 (system):
+- **Open: US11922911** (Staffpad Ltd, "Method and system for performing musical score", priority 2022-12-02). Google Patents gives it as **active, until 2042-12-02**, which it calls an assumption. Claim 1 read word for word on Google Patents on 2026-12-28, the others in a list made from the USPTO file. Claims 1 (method) and 14 (system):
   score maps made from the score, each for one characteristic (note position, dynamics, tempo, harmony, layout, articulation), processed into playback maps, with a ledger of values of the overall intensity of the dynamics.
   - The words are broad. `interpret.loudness` turns dynamics into a line of levels and `interpret.tempo` tempo marks into a table of times, **which may be read as such maps: overlap uncertain**.
   - Score programs published before the priority date do comparable things: MuseScore 2.0.3 and 3.2.3 have a list of velocities filled from dynamics and hairpins (`libmscore/velo.h`,
     [Debian sources](https://sources.debian.org/src/musescore/2.0.3+dfsg1-2/libmscore/velo.h), found by title, code not studied). This bears on validity and scope, for a specialist to judge.
   - Neither claim asks for sound: the maps alone are enough. The difference to argue is that there is no map per characteristic turned into a playback map: `interpret` reads the signs and writes notes directly. **Uncertain.**
-  - The international application WO2024115897 is listed as "PCT designated stage expired"; whether a European application followed was not established.
-  - The full text, the family outside the United States and the official register must be read **before any public distribution**.
+  - The international application WO2024115897 is listed as "PCT designated stage expired"; the family listed by Google Patents has no European or French member (2026-12-28).
+  - The official register must be read **before any public distribution**.
 - **Expired according to Google Patents:** US7105733 and US7439441 ("Musical notation system", priority 2002-06-11). US7589271, same family: page not read.
 - **Not used:** US6911591 (rendition style found from the lengths and gaps of the notes), seen in summary, dates not seen. Here the score states the articulations.
 - **Col legno and mute** (one web query): the struck string, the bow and the mass on the bridge are those of the engine, with other values. The query gave US5359146 (smoothly varying parameters, priority 1991-02-19: expired according to Google Patents)
@@ -661,7 +663,7 @@ For each P1 feature:
 
 ## 8. Go/no-go checklist
 
-- [ ] Official register evidence obtained for VS-P01 through VS-P08 in intended territories (France first for EP3800630).
+- [ ] Official register evidence obtained for VS-P01 through VS-P08 in intended territories (Google Patents gives EP3800630 as in force in France, not confirmed in the register).
 - [ ] Modartt US adjusted expiry and EP/FR status verified; no inference from the FR result alone.
 - [x] Yamaha modal mechanical coupling and Casio resonance claims compared with the actual engine (2026-12-28, section 1.1): **overlap found, opinion of a specialist needed**.
 - [ ] Modal IR fitting workflow and any related active US families reviewed.
