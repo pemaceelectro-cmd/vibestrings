@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "type": "microphones",
+  "id": "hall_decca_spots",
+  "name": "Hall, Decca tree and a spot on each section",
+  "description": "",
+  "provenance": "Shape of the array: usual one. Place assumed",
+  "parameters": {
+    "array": {
+      "kind": "Decca tree",
+      "position_m": [
+        0.0,
+        0.8,
+        3.3
+      ],
+      "yaw_deg": 0.0,
+      "tilt_deg": 0.0,
+      "spacing_m": 2.0,
+      "angle_deg": 0.0,
+      "forward_m": 1.5,
+      "width": 1.0,
+      "pattern": "omni",
+      "gain_db": 0.0,
+      "channels": [
+        {
+          "on": true,
+          "gain_db": 0.0,
+          "pan": -1.0,
+          "delay_s": 0.0
+        },
+        {
+          "on": true,
+          "gain_db": 0.0,
+          "pan": 1.0,
+          "delay_s": 0.0
+        },
+        {
+          "on": true,
+          "gain_db": 0.0,
+          "pan": 0.0,
+          "delay_s": 0.0
+        }
+      ]
+    },
+    "spots": [
+      {
+        "name": "First violins",
+        "on": true,
+        "position_m": [
+          -4.2,
+          -1.34,
+          2.2
+        ],
+        "yaw_deg": -72.3,
+        "tilt_deg": -50.0,
+        "pattern": "cardioid",
+        "gain_db": -8.0,
+        "pan": -0.79,
+        "delay_s": 0.01272,
+        "inverted": false
+      },
+      {
+        "name": "Second violins",
+        "on": true,
+        "position_m": [
+          -1.9,
+          -2.85,
+          2.2
+        ],
+        "yaw_deg": -33.7,
+        "tilt_deg": -50.0,
+        "pattern": "cardioid",
+        "gain_db": -8.0,
+        "pan": -0.38,
+        "delay_s": 0.01077,
+        "inverted": false
+      },
+      {
+        "name": "Violas",
+        "on": true,
+        "position_m": [
+          0.64,
+          -3.36,
+          2.2
+        ],
+        "yaw_deg": 10.8,
+        "tilt_deg": -50.0,
+        "pattern": "cardioid",
+        "gain_db": -8.0,
+        "pan": 0.13,
+        "delay_s": 0.01106,
+        "inverted": false
+      },
+      {
+        "name": "Cellos",
+        "on": true,
+        "position_m": [
+          1.81,
+          -1.2,
+          2.2
+        ],
+        "yaw_deg": 56.5,
+        "tilt_deg": -50.0,
+        "pattern": "cardioid",
+        "gain_db": -8.0,
+        "pan": 0.41,
+        "delay_s": 0.00732,
+        "inverted": false
+      },
+      {
+        "name": "Double basses",
+        "on": true,
+        "position_m": [
+          3.97,
+          -2.07,
+          2.2
+        ],
+        "yaw_deg": 62.5,
+        "tilt_deg": -50.0,
+        "pattern": "cardioid",
+        "gain_db": -8.0,
+        "pan": 0.75,
+        "delay_s": 0.00949,
+        "inverted": false
+      }
+    ]
+  }
+}

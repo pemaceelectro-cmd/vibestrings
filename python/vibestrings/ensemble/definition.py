@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..acoustics.microphone import Setup
 from ..acoustics.scene import Room
 from ..performance.bowed import Style
 
@@ -70,9 +71,7 @@ class Ensemble:
     sections: tuple
     room: Room
     conductor: tuple             # (x, y) in metres
-    pair: str = "ORTF"           # microphones, see `acoustics.microphone.PAIRS`
-    pair_distance: float = 3.0   # m, behind the conductor
-    pair_height: float = 3.0     # m
+    microphones: Setup = Setup()
     amount: float = 1.0          # of all that differs between musicians: 0, they play alike
     synchronization: float = 0.4 # 0: attacks as spread as in quartets that were measured; 1: together
     seed: int | None = 1         # None: drawn at each render

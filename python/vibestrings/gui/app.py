@@ -1,4 +1,4 @@
-"""The window: tool bar, three editors, live playing, listening."""
+"""The window: tool bar, editors, live playing, listening."""
 from __future__ import annotations
 
 import json
@@ -10,14 +10,16 @@ from ..audition import note_number
 from ..presets.fields import PresetError
 from ..presets.library import Library, user_folder, write
 from .body_editor import BodyEditor
+from .ensemble_editor import EnsembleEditor
 from .instrument_editor import InstrumentEditor
+from .microphone_editor import MicrophoneEditor
 from .play_tab import PlayTab
 from .sound import Output, Worker
 from .string_editor import StringEditor
 from .theme import ZOOMS, Theme
 from .widgets import Flow, Tip, on_wheel
 
-FIRST = {"string": "violin_g3", "body": "violin", "instrument": "violin"}
+FIRST = {"string": "violin_g3", "body": "violin", "instrument": "violin", "ensemble": "string_quartet", "microphones": "chamber_ortf"}
 
 
 class App:
@@ -33,11 +35,13 @@ class App:
         root.geometry("1100x760")
         self._bars()
         last = self.preferences.get("last", {})
-        for name, kind in (("Strings", StringEditor), ("Bodies", BodyEditor), ("Instruments", InstrumentEditor)):
+        for name, kind in (("Strings", StringEditor), ("Bodies", BodyEditor), ("Instruments", InstrumentEditor),
+                           ("Ensemble", EnsembleEditor), ("Microphones", MicrophoneEditor)):
             id_ = last.get(kind.type) if isinstance(last, dict) else None
             editor = kind(self.book, self, id_ if id_ in self.library.entries[kind.type] else FIRST[kind.type])
             self.editors.append(editor)
             self.book.add(editor, text=name)
+            setattr(self, kind.type, editor)
         self.live = PlayTab(self.book, self, remote)
         self.book.add(self.live, text="Play")
         self.ready = True
@@ -65,7 +69,7 @@ class App:
                 ("Open…", lambda: self.editor.import_file(), "Open a preset file. Ctrl+O"),
                 ("Save", lambda: self.editor.save(), "Save in your library. Ctrl+S"),
                 ("Save as…", lambda: self.editor.save_as(), "Save a copy under another name. Ctrl+Shift+S"),
-                ("Export…", lambda: self.editor.export_file(), "One file to give to someone; an instrument takes its strings and body with it."),
+                ("Export…", lambda: self.editor.export_file(), "One file to give to someone; an instrument takes its strings and body with it, an ensemble its instruments and microphones."),
                 ("Undo", lambda: self.undo(), "Ctrl+Z"), ("Redo", lambda: self.redo(), "Ctrl+Y")):
             self.buttons[name] = ttk.Button(self.tools, text=name, command=command)
             Tip(self.buttons[name], help, self.theme)
@@ -100,7 +104,7 @@ class App:
         ttk.Label(on, text="On").pack(side="left", padx=px(4))
         self.host = ttk.Combobox(on, state="readonly", width=26, font=self.theme.fonts["text"])
         self.host.pack(side="left")
-        self.host.bind("<<ComboboxSelected>>", lambda e: (self.host.selection_clear(), self._gestures()))
+        self.host.bind("<<ComboboxSelected>>", lambda e: (self.host.selection_clear(), self._gestures(), self.editor.host_changed()))
         self.listen.ready()
         self.book = ttk.Notebook(self.root)
         self.book.pack(fill="both", expand=True)
@@ -117,7 +121,8 @@ class App:
     @property
     def editor(self):
         """The one shown, or the instrument that the « Play » tab plays."""
-        return self.editors[min(self.book.index("current"), 2)]
+        at = self.book.index("current")
+        return self.editors[at] if at < len(self.editors) else self.instrument
 
     @property
     def current(self):
@@ -130,6 +135,7 @@ class App:
                 editor.flush()
         self.show_history()
         self._hosts()
+        self.editor.shown()
         if self.current is self.live:
             self.listen.pack_forget()
             self.output.stop()
@@ -205,12 +211,11 @@ class App:
 
     def _gestures(self):
         """The bow is offered where there is one."""
-        id_ = self.host_id()
-        doc = self.library.load("instrument", id_) if id_ else self.editor.doc
-        p = doc["parameters"]
-        self.gestures[0].state(["!disabled" if "bow" in p else "disabled"])
-        self.gestures[1].state(["!disabled" if "strings" in p else "disabled"])
-        self.gesture.set(self.wanted if "bow" in p else "pluck")
+        ways = self.editor.gestures(self.host_id())
+        for button, way in zip(self.gestures, ("bow", "pluck")):
+            button.state(["!disabled" if way in ways else "disabled"])
+        self.gesture.set(self.wanted if "bow" in ways else "pluck")
+        self.note.state(["disabled" if self.editor.type in ("ensemble", "microphones") else "!disabled"])
 
     def play(self, what):
         if self.current is self.live or not self.editor.flush():
@@ -233,6 +238,8 @@ class App:
     def _wait(self):
         answer = self.worker.answer()
         if answer is None:
+            if self.waiting and getattr(self.worker, "news", ""):
+                self.say(f"{self.worker.news}…")
             if self.waiting:
                 self.root.after(40, self._wait)
             return

@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "type": "microphones",
+  "id": "hall_ortf",
+  "name": "Hall, ORTF",
+  "description": "",
+  "provenance": "Shape of the array: usual one. Place assumed",
+  "parameters": {
+    "array": {
+      "kind": "ORTF",
+      "position_m": [
+        0.0,
+        3.0,
+        3.0
+      ],
+      "yaw_deg": 0.0,
+      "tilt_deg": 0.0,
+      "spacing_m": 0.17,
+      "angle_deg": 110.0,
+      "forward_m": 0.0,
+      "width": 1.0,
+      "pattern": "cardioid",
+      "gain_db": 0.0,
+      "channels": [
+        {
+          "on": true,
+          "gain_db": 0.0,
+          "pan": -1.0,
+          "delay_s": 0.0
+        },
+        {
+          "on": true,
+          "gain_db": 0.0,
+          "pan": 1.0,
+          "delay_s": 0.0
+        }
+      ]
+    },
+    "spots": []
+  }
+}

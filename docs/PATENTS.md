@@ -476,6 +476,21 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
   - US4205580 (ensemble effect, chorus) dates from 1980. Not used.
 - No claim on independent physical models of the players of a section was seen. A screening, not an exhaustive search, and not a legal opinion. VS-P02 and VS-P06 remain open for the engine.
 
+### 6.17 Room and microphones (2026-12-28)
+
+- **Origin:** VibeReverb (same author) for the arrays and the coherence of two microphones in a diffuse field (Cook et al. 1955); image sources (Allen and Berry 1979); recording practice for ORTF, NOS, Decca tree and spots;
+  Blumlein 1931. Virtual microphones in a simulated room were published by Braasch, Peters and Valente (2008). The mix of the diffuse field for several microphones is own code, from textbook statistics.
+- **Searched** (web, three queries on virtual microphones in a simulated room, virtual orchestra seating, and spot microphones):
+  - **US7702116** (Stone and Davis, "Microphone bleed simulator", priority 2005-08-22): indexed as active, reinstated, until 2029-02-18. **Open, the most important of this list.** The granted claims could not be read. Those of the
+    application (US20070041586) were read in summary: several processors for a spot or room microphone, each with a **low-pass filter, a delay and an attenuator in series**, then a multiplexer that sums them. Here the path from
+    a player to a microphone is a delay and a gain given by the geometry, **without any filter**; only wall reflections are filtered, on the sum of all the players. Do not add a low-pass filter (air loss, distance)
+    on the direct path to a spot before a professional has read the granted claims.
+  - US6188769 (Creative, priority 1998-11-13): one reverberation block shared by several sources. Indexed as expired.
+  - US20030152237 / WO0188901 (Nielsen, TC Electronic, priority 2000-05-18): a room simulated through components with different directivities, then combined. Status not checked; its ordinary term of 20 years from the 2001 filing
+    ended in 2021.
+  - US12267668 (Yamaha, priority 2021-03-19): reflections played by loudspeakers around a listener, moved to where a loudspeaker can render them. Not used: there is no loudspeaker model.
+- No claim on the usual stereo arrays in a simulation was seen. A screening, not an exhaustive search, and not a legal opinion. VS-P04 stays as it is: the late network has no wall junctions.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

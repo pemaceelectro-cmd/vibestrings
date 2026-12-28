@@ -231,3 +231,77 @@ def test_a_bundle_brings_its_strings_and_body(lib, tmp_path):
     assert got["parameters"]["strings"][0]["string"] == "my_g_2" and "embedded" not in got
     assert [e.id for e in other.list("string") if not e.factory] == ["my_g", "my_g_2"]
     assert alike(other.build(got), lib.build(doc), skip=("id",))
+
+
+# --- microphones
+
+def test_every_microphone_preset_fits_its_ensembles(lib):
+    for entry in lib.list("microphones"):
+        setup = lib.build(lib.load("microphones", entry.id))
+        assert setup.microphones()
+        for other in ("symphonic_strings",) if entry.id.startswith("hall") else ("string_quartet", "duo", "solo_violin"):
+            doc = lib.load("ensemble", other)
+            doc["references"]["microphones"] = entry.id
+            lib.scene(doc)
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda p: p["array"].update(kind="Moon"), "Array"), (lambda p: p["array"]["channels"].pop(), "channels are needed"),
+    (lambda p: p["array"].pop("yaw_deg"), "missing"), (lambda p: p["spots"][0].update(delay_s=3.0), "Delay"),
+    (lambda p: p["spots"][0].update(pattern="round"), "Pattern"), (lambda p: p["spots"][0].update(position_m=[0, 1]), "Height"),
+    (lambda p: [c.update(on=False) for c in p["array"]["channels"] + p["spots"]], "must be on"),
+    (lambda p: p.pop("spots"), "not complete")])
+def test_bad_microphones_are_refused_with_a_reason(lib, change, message):
+    doc = lib.load("microphones", "hall_decca_spots")
+    change(doc["parameters"])
+    with pytest.raises(PresetError, match=message):
+        lib.build(doc)
+
+
+def test_an_aligned_spot_is_heard_with_the_array(lib):
+    """The nearest player reaches the desk at the same time through both."""
+    from vibestrings.ensemble.layout import seats
+    doc = lib.load("ensemble", "symphonic_strings")
+    doc["references"]["microphones"] = "hall_decca_spots"
+    scene = lib.scene(doc)
+    everyone = np.array([p for places in seats(scene).values() for p in places])
+    middle = np.array([*scene.conductor, 0]) + scene.microphones.position
+    for mic in scene.microphones.microphones(scene.conductor)[3:]:
+        distance = np.linalg.norm(everyone - mic.position, axis=1)
+        near = everyone[np.argmin(distance)]
+        assert distance.min() / 343 + mic.delay == pytest.approx(np.linalg.norm(near - middle) / 343, abs=2e-5)
+
+
+def test_an_ensemble_written_before_the_microphone_presets(lib):
+    """It described its pair itself: the same sound comes out."""
+    new = lib.load("ensemble", "string_quartet")
+    old = copy.deepcopy(new)
+    del old["references"]
+    old["parameters"]["room"] = {"space": "chamber_hall", "conductor_m": [6.15, 4.5]}
+    old["parameters"]["microphones"] = {"pair": "ORTF", "distance_m": 2.8, "height_m": 1.8}
+    a, b = lib.scene(old), lib.scene(new)
+    assert a.room == b.room and a.microphones.microphones(a.conductor) == b.microphones.microphones(b.conductor)
+
+
+def test_an_ensemble_is_given_with_its_instruments_and_microphones(lib, tmp_path):
+    string, instrument, mics = lib.load("string", "violin_g3"), lib.load("instrument", "violin"), lib.load("microphones", "chamber_ortf")
+    string.update(id="my_g", name="My G")
+    lib.save(string)
+    instrument.update(id="mine", name="Mine")
+    instrument["parameters"]["strings"][0]["string"] = "my_g"
+    lib.save(instrument)
+    mics.update(id="near", name="Near")
+    lib.save(mics)
+    doc = lib.load("ensemble", "duo")
+    doc["parameters"]["sections"][0]["instrument"] = "mine"
+    doc["references"]["microphones"] = "near"
+    other = library.Library(user=tmp_path / "other")
+    clash = other.load("microphones", "hall_xy")
+    clash.update(id="near", name="Another")
+    other.save(clash)
+    got = other.unpack(json.loads(library.text_of(lib.bundle(doc))))
+    assert got["references"]["microphones"] == "near_2" and [e.id for e in other.list("instrument") if not e.factory] == ["mine"]
+    assert other.scene(got).microphones == lib.scene(doc).microphones
+    other.build(got)
+    with pytest.raises(PresetError, match="no other preset"):
+        other.unpack({**mics, "embedded": [string]})

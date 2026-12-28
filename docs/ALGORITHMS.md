@@ -722,12 +722,19 @@ One reverb serves all the sources of a scene; string code does not depend on it.
   rotations are orthogonal, the loop is stable.
 - **Level.** The tail follows the diffuse field of the room, `4 pi c / V` per second for a
   source of 1 Pa at 1 m. No level is set by ear.
-- **Microphones.** AB, XY, ORTF, NOS or Blumlein pair. The tail gets the coherence of the pair in a
-  diffuse field, in two frequency regions; it is least exact around their crossover
-  (91 Hz for AB).
+- **Microphones.** Any number of first-order microphones (omni, cardioid, hypercardioid, figure-8), each with a place, a direction, and two signed gains to the
+  left and right outputs. Direct sound and reflections are computed for each source and each microphone. Gain, pan and
+  polarity make the two gains; the delay is added to the travel time.
+- **Arrays.** AB, XY, ORTF, NOS, Blumlein, Decca tree (left and right 2 m apart, the centre 1.5 m in front, as
+  Schoeps describes it, and -3 dB on each side as in VibeReverb) and Mid-Side: left = (M + S) / sqrt 2, right = (M - S) / sqrt 2, a rotation that keeps the energy.
+  A tilted array turns as one block around its left-right axis. Pan keeps the power: -3 dB on each side in the middle.
+- **Diffuse sound through several microphones.** The network runs once, whatever their number. In a diffuse field the energy of each output, and
+  what the two share, follow from the patterns, distances, gains and delays (`diffuse_outputs`); two uncorrelated signals are mixed to match them, below and
+  above a crossover set by the two closest microphones. It is least exact around that crossover (91 Hz for AB).
+  The tail so has one start and one delay for all, those of the microphones averaged by energy: a spot does not hear the tail earlier than the array does.
+- **Spots.** "Align" delays a spot so that its nearest player reaches the mix at the same time through the spot and through the middle of the array.
 
-Left out from VibeReverb: polygon rooms and churches with vaults, surround, binaural head,
-Decca tree and Mid-Side, source directivity, 12 adjustable bands, manual decay, pre-delay, size
+Left out from VibeReverb: polygon rooms and churches with vaults, surround, binaural head, source directivity, 12 adjustable bands, manual decay, pre-delay, size
 control, equalizers, choice of matrix and of the number of lines, all-pass and modulated
 delay in the lines, and every live change: moving a source or a microphone means preparing a
 new reverb. Air loss is not applied to the direct sound and the images.
@@ -738,13 +745,17 @@ new reverb. Air loss is not applied to the direct sound and the images.
 | Tail energy against the diffuse field, 350 Hz to 2.8 kHz | within 2.5 dB |
 | Loop gain at 44.1, 48 and 96 kHz | below 1 at all tested frequencies |
 | Block sizes 1, 37, 64, 4096 | bit-identical output |
-| Cost at 48 kHz, one core, concert hall, 1 / 16 / 46 sources | about 0.03 / 0.1 / 0.2 s per second of sound |
+| Tail energy of a Decca tree, of Mid-Side and of a pair with three spots, against the diffuse field that they hear | within 2.5 dB |
+| Omni and figure-8 in Mid-Side, against two cardioids back to back | same direct sound, reflections and tail |
+| Pairs AB, XY, ORTF and Blumlein, before and after several microphones were possible | bit-identical output |
+| Cost at 48 kHz, one core, concert hall, a pair, 1 / 16 / 46 sources | about 0.03 / 0.1 / 0.2 s per second of sound |
+| The same, 46 sources and 3 / 8 / 15 microphones | 0.33 / 0.71 / 1.6 s per second of sound |
 
 These checks compare the reverb with its own room model, not with recordings of rooms.
 
 ## Measured results
 
-1292 tests pass. Linux container, 4 cores.
+1332 tests pass. Linux container, 4 cores.
 
 | Check | Result |
 |---|---|
@@ -860,7 +871,9 @@ Cost, 46 players, 4 cores in a container: 370 s for the 38 s of ten bars, about 
 
 ## Known limits
 
-- Ensembles: bowed instruments only, offline only, no window yet. A MIDI file has no slurs, articulations or bowings, so sections play neither spiccato, tremolo nor pizzicato.
+- Room: rectangular only, sources without directivity, no obstacle and no air loss on the direct sound. Moving something prepares a new reverb: it is done
+  between two sounds, never during one. The tail is the same everywhere in the room but for its level.
+- Ensembles: bowed instruments only, offline only. A MIDI file has no slurs, articulations or bowings, so sections play neither spiccato, tremolo nor pizzicato.
 
 - Longitudinal waves (except on the piano) and fret contact are not implemented. A `PitchCurve` keeps the
   stiffness and loss filters of the prepared string: partials of plucked notes far above it are stretched too much. Prepare a new string for those.
@@ -890,6 +903,9 @@ Cost, 46 players, 4 cores in a container: 370 s for the 38 s of ten bars, about 
 - Loss factors of steel strings and every `eta_friction` marked "assumed" need calibration.
 
 ## Sources
+
+- Decca tree, usual sizes and places: https://en.wikipedia.org/wiki/Decca_tree, which quotes Schoeps (2 m wide, 1.5 m deep) and Pellowe.
+- J. Braasch, N. Peters, D. L. Valente, "A loudspeaker-based projection technique for spatial music applications using virtual microphone control", Computer Music Journal 32(3), 2008: virtual microphones with patterns, distances and image sources.
 
 - A. Novak, B. Lihoreau, P. Lotton, E. Brasseur, L. Simon, [Experimental Study of Guitar Pickup Nonlinearity](https://www.dafx.de/paper-archive/2018/papers/DAFx2018_paper_39.pdf), DAFx 2018: flux law and its constants.
 - N. Horton, T. Moore, Modeling the magnetic pickup of an electric guitar, American Journal of Physics, 2009: motion across and along the plate.

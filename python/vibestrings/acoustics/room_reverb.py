@@ -9,7 +9,9 @@ Written from the VibeReverb 1.6.0 sources (GPL v3, same author): ReverbEngine, F
 EarlyDiffuse, EarlyReflections. The room gives everything: delays, levels, decay.
 docs/ALGORITHMS.md lists what was left out.
 
-Sources are pressures at 1 m in Pa, outputs are pressures at the microphones in Pa.
+Sources are pressures at 1 m in Pa. Each microphone gives the pressure where it is, in Pa, and goes to the
+left and right outputs with its two gains and its delay (microphone.py). The diffuse part is computed once for
+the two outputs, whatever the number of microphones.
 Changing the room, a position or a microphone means preparing a new reverb.
 """
 from __future__ import annotations
@@ -18,7 +20,7 @@ import numpy as np
 
 from ..dsp import band_filter, fractional_delay
 from . import reverb_kernel
-from .microphone import diffuse_coherence, stereo_pair
+from .microphone import diffuse_outputs, stereo_array
 from .paths import CLASS_HITS, IMAGES, image_sources
 
 CHUNK = 64
@@ -63,7 +65,7 @@ def _power_of_two(n):
 class RoomReverb:
     """Prepared coefficients and state for fixed sources, microphones and room.
 
-    positions: [source, xyz] in metres. microphones: a pair from stereo_pair().
+    positions: [source, xyz] in metres. microphones: from `Setup.microphones` or `stereo_array`.
     levels: linear gains of the direct sound, image reflections and diffuse sound; all 1
     is the physical balance.
     """
@@ -73,8 +75,8 @@ class RoomReverb:
         self.microphones = tuple(microphones)
         self.positions = np.atleast_2d(np.asarray(positions, float))
         self.levels = np.array(levels, float)
-        if len(self.microphones) != 2:
-            raise ValueError("two microphones are needed")
+        if not self.microphones:
+            raise ValueError("at least one microphone is needed")
         for p in [*self.positions, *(m.position for m in self.microphones)]:
             if not all(0 < u < d for u, d in zip(p, room.size)):
                 raise ValueError(f"position {tuple(p)} is outside the room")
@@ -86,7 +88,7 @@ class RoomReverb:
         self._prepare_coherence()
         self._prepared = (
             self.direct_whole, self.direct_taps, self.image_whole, self.image_taps,
-            self.image_class, self.class_coef,
+            self.image_class, self.class_coef, self.mix,
             self.field_delay, self.field_gain, self.field_group, self.field_coef,
             self.late_delay, self.late_gain, self.late_coef,
             self.in_delay, IN_GAIN, self.out_delay, OUT_GAIN,
@@ -99,7 +101,7 @@ class RoomReverb:
 
     def describe_capabilities(self):
         return {"paths": ("direct", "early", "late"), "sources": len(self.positions),
-                "receivers": 2, "sample_rate": self.fs}
+                "receivers": len(self.microphones), "outputs": 2, "sample_rate": self.fs}
 
     def reported_latency_samples(self):
         """Algorithmic latency. The travel time of sound in the room is not latency."""
@@ -130,7 +132,7 @@ class RoomReverb:
             np.zeros((2, 4, ap_size)), np.zeros((2, 2, ap_size)),
             np.zeros((LINES, fdn_size)), np.zeros((sections, 2, LINES)), np.zeros(2))
         self._scratch = (np.zeros((2, classes, CHUNK)), np.zeros((2, CHUNK)),
-                         np.zeros((2, CHUNK)), np.zeros((2, CHUNK)))
+                         np.zeros((2, CHUNK)), np.zeros((2, CHUNK)), np.zeros((classes + 1, CHUNK)))
 
     def render(self, sources, tail=0.0):
         """Offline helper: whole signals in, [2, frame] out, with `tail` seconds added."""
@@ -147,20 +149,26 @@ class RoomReverb:
         path = points - np.asarray(mic.position)
         distance = np.linalg.norm(path, axis=-1)
         direction = path / np.maximum(distance, 1e-9)[:, None]
-        delay = np.maximum(distance / self.room.sound_speed * self.fs, fractional_delay.D_MIN)
+        delay = np.maximum((distance / self.room.sound_speed + mic.delay) * self.fs, fractional_delay.D_MIN)
         whole = np.floor(delay - fractional_delay.D_MIN).astype(np.int64)
         gain = gain * mic.gain(direction) / np.maximum(distance, NEAR)
         taps = np.array([g * fractional_delay.lagrange(d) for g, d in zip(gain, delay - whole)])
         return whole, taps
 
     def _prepare_paths(self):
-        count = len(self.positions)
-        self.direct_whole = np.zeros((count, 2), np.int64)
-        self.direct_taps = np.zeros((count, 2, fractional_delay.TAPS))
-        self.image_whole = np.zeros((count, 2, IMAGES), np.int64)
-        self.image_taps = np.zeros((count, 2, IMAGES, fractional_delay.TAPS))
+        count, mics = len(self.positions), len(self.microphones)
+        self.mix = np.array([m.mix for m in self.microphones], float)
+        self.direct_whole = np.zeros((count, mics), np.int64)
+        self.direct_taps = np.zeros((count, mics, fractional_delay.TAPS))
+        self.image_whole = np.zeros((count, mics, IMAGES), np.int64)
+        self.image_taps = np.zeros((count, mics, IMAGES, fractional_delay.TAPS))
         self.image_class = np.zeros((count, IMAGES), np.int64)
-        centre = np.mean([m.position for m in self.microphones], axis=0)
+        # The diffuse field is heard from one place and with one delay: those of the microphones, weighted by the energy
+        # that each one brings.
+        weight = np.array([m.diffuse_energy * np.sum(np.square(m.mix)) for m in self.microphones])
+        weight = weight / weight.sum() if weight.sum() > 0 else np.full(mics, 1 / mics)
+        centre = weight @ np.array([m.position for m in self.microphones], float)
+        self.desk_delay = int(round(float(weight @ [m.delay for m in self.microphones]) * self.fs))
         second = []         # travel times of the order-2 images
         for s, position in enumerate(self.positions):
             images, self.image_class[s], order = image_sources(position, self.room.size)
@@ -173,7 +181,7 @@ class RoomReverb:
         speed = self.room.sound_speed
         self.mixing_time = float(np.median(second)) / speed
         # The diffuse field is shared: it starts when the direct sound of the farthest
-        # source arrives, so that it never precedes any direct sound.
+        # source arrives there.
         self.field_start = np.linalg.norm(self.positions - centre, axis=1).max() / speed
         loss = 10 * np.log10(1 - self.room.absorption())
         self.class_coef = np.array([band_filter.design(np.dot(hits, loss), self.fs)
@@ -250,24 +258,30 @@ class RoomReverb:
         self.field_coef = self._colour(centroid)
 
     def _prepare_coherence(self):
-        """Mix two uncorrelated signals so that they match the pair in a diffuse field."""
-        a, b = self.microphones
-        speed = self.room.sound_speed
-        distance = np.linalg.norm(np.subtract(a.position, b.position))
-        corner = np.clip(speed / (2 * np.pi * max(distance, 0.01)), 50.0, 5000.0)   # k d = 1
-        sensitivity = np.sqrt([[a.diffuse_energy], [b.diffuse_energy]])
+        """Mix two uncorrelated signals so that they match the two outputs in a diffuse field."""
+        speed, mics = self.room.sound_speed, self.microphones
+        apart = [np.linalg.norm(np.subtract(a.position, b.position)) + speed * abs(a.delay - b.delay)
+                 for k, a in enumerate(mics) for b in mics[k + 1:]]
+        # Two regions meet where k d = 1 for the closest microphones: those farther apart share nothing in either.
+        distance = min((d for d in apart if d > 0.01), default=0.01)
+        corner = np.clip(speed / (2 * np.pi * distance), 50.0, 5000.0)
 
         def matrix(f):
-            c = np.clip(diffuse_coherence(a, b, f, speed), -0.999, 0.999)
+            energy = diffuse_outputs(mics, f, speed)
+            own = np.sqrt(np.maximum(np.diag(energy), 0.0))
+            c = energy[0, 1] / (own[0] * own[1]) if own.min() > 1e-9 * own.max() else 0.0
+            c = np.clip(c, -0.999, 0.999)
             # Symmetric square root: both sides get the same share of each signal.
             p, m = np.sqrt((1 + c) / 2), np.sqrt((1 - c) / 2)
-            return sensitivity * np.array([[p + m, p - m], [p - m, p + m]]) / np.sqrt(2)
+            return own[:, None] * np.array([[p + m, p - m], [p - m, p + m]]) / np.sqrt(2)
 
         self.spread_low, self.spread_high = matrix(0.5 * corner), matrix(np.pi * corner)
         self.crossover = 1 - np.exp(-2 * np.pi * corner / self.fs)
+        self.late_delay += self.desk_delay
+        self.field_delay += self.desk_delay
 
 
 def place(room, positions, distance_ratio=0.45, height=1.5, kind="ORTF", fs=48000, **kw):
-    """Reverb with a stereo pair on the axis of the room, at a share of its length."""
-    pair = stereo_pair((room.width / 2, distance_ratio * room.length, height), kind)
-    return RoomReverb(room, positions, pair, fs, **kw)
+    """Reverb with a stereo array on the axis of the room, at a share of its length."""
+    array = stereo_array((room.width / 2, distance_ratio * room.length, height), kind)
+    return RoomReverb(room, positions, array, fs, **kw)

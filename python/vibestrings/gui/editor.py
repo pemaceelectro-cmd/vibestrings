@@ -1,4 +1,4 @@
-"""What the three editors share: the preset being edited, its history, its files."""
+"""What the editors share: the preset being edited, its history, its files."""
 from __future__ import annotations
 
 import copy
@@ -213,8 +213,7 @@ class Editor(ttk.Frame):
     def load_file(self, path):
         try:
             doc = self.library.read(path, self.type)
-            if self.type == "instrument":
-                doc = self.library.unpack(doc)
+            doc = self.library.unpack(doc)
             self.library.build(doc)
         except (PresetError, OSError, UnicodeDecodeError) as error:
             self.app.error(f"Cannot open this file: {error}")
@@ -237,10 +236,10 @@ class Editor(ttk.Frame):
             self.write_file(path)
 
     def write_file(self, path):
-        """The preset in one file, with its strings and body for an instrument."""
+        """The preset in one file, with those that it needs."""
         try:
             self.library.build(self.doc)
-            write(path, text_of(self.library.bundle(self.doc) if self.type == "instrument" else self.doc))
+            write(path, text_of(self.library.bundle(self.doc)))
         except (PresetError, OSError) as error:
             self.app.error(f"Not exported: {error}")
             return False
@@ -251,6 +250,17 @@ class Editor(ttk.Frame):
     def hosts(self):
         """Instruments on which this preset can be heard: [(id, name)], the best first."""
         return []
+
+    def gestures(self, host):
+        """Ways to play on this host: "bow", "pluck". None where there is no choice."""
+        doc = self.library.load("instrument", host) if host else self.doc
+        return tuple(g for g, block in (("bow", "bow"), ("pluck", "strings")) if block in doc["parameters"])
+
+    def shown(self):
+        """Its tab comes to the front."""
+
+    def host_changed(self):
+        """Another host was chosen."""
 
     def request(self, host, **kw):
         """`audition.Request` for this preset."""
