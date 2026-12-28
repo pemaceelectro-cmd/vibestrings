@@ -8,7 +8,8 @@ namespace vibestrings {
 
 namespace {
 constexpr double kSeatHeight = 1.0, kDesk = 1.5, kChair = 0.7, kRow = 1.3;        // m: height of an instrument; between desks, chairs, rows
-constexpr double kReference = 3.0;                     // m from the conductor: a player there is as loud with a room as without
+constexpr double kReference = 3.0;                     // m from the conductor, where the loudness is set
+constexpr double kHeadroom = 0.55;                     // of the loudness without a room: the reflections add up in peaks, which the output would bend
 constexpr double kWidth = 1.0;                         // m between the two halves of a keyboard
 constexpr double kFade = 0.05;                         // s
 constexpr double kSpread = 0.8;                        // of the way to each side: the players when there is no room
@@ -106,7 +107,7 @@ std::unique_ptr<Placement::Place> Placement::make(const Scene& scene) const {
     nearest = std::min(nearest, std::hypot(std::max(0.0, m.position[1] - hall(scene.hall).conductor[1]), m.position[2] - kSeatHeight));
   }
   out->room = std::make_unique<Room>(space, places, microphones, rate_, nearest / 343.3);
-  out->gain = std::sqrt(2.0 / out->room->power(seat(scene, kReference, 0.0)));
+  out->gain = kHeadroom * std::sqrt(2.0 / out->room->power(seat(scene, kReference, 0.0)));
   if (wide_) out->gain *= std::sqrt(0.5);
   out->life = static_cast<int>(0.8 * out->room->longestDecay() * rate_);
   return out;

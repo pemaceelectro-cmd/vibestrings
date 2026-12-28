@@ -10,7 +10,9 @@ namespace {
 constexpr double kMute = 0.35;               // N s/m, side of the hand near the bridge: performance/plucked.py
 constexpr double kFretHeight = 1.0e-3, kPull = 1.2e-3;      // m, of performance/left_hand.py
 constexpr double kDrive = 0.006, kHarmonicDrive = 3.0;      // of performance/one_note.py: force of the sustainer per N of the pick; more for a harmonic
-constexpr double kDriveLevel = 0.3, kNearest = 16.0;        // motion of the string, over that of a pluck, that the player aims at; most force to get there
+constexpr double kDriveLevel = 0.3, kMostLevel = 0.6;        // motion of the string, over that of a pluck, that the player aims at: for the low notes, for the high ones
+constexpr double kLowest = 82.0;             // Hz, under which the level is the lowest: a slack string driven harder sounds sharp, 40 cents at twice the level
+constexpr double kNearest = 16.0;            // most force to get there
 constexpr double kLiftTime = 0.05;           // s, for the sustainer to leave the string
 constexpr double kFingerCents = 12.0, kFingerRate = 4.8;    // vibrato of a plucked note with the wheel full up
 
@@ -339,7 +341,8 @@ void Plucked::run(int n, double* const* out) {
     } else {
       // Alone, the device would take a second to start a thin string, and drive a low one until its frets rattle. The player listens: it is
       // held near a string that hardly moves, and farther as the sound grows.
-      const double ratio = kDriveLevel * pull_ / std::max(1e-9, strings_->motion(driven_)), before = ease_;
+      const double pitch = 440.0 * std::exp2((hand_.held(driven_) - 69) / 12.0), level = std::min(kMostLevel, kDriveLevel * std::max(1.0, pitch / kLowest));
+      const double ratio = level * pull_ / std::max(1e-9, strings_->motion(driven_)), before = ease_;
       ease_ = std::min(kNearest, ratio * ratio);
       for (int i = 0; i < n; ++i) strings_->drive[i] = (before + (ease_ - before) * i / n) * push(now() + i / strings_->fs());
     }

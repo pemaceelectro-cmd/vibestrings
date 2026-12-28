@@ -468,17 +468,17 @@ void VibeStrings::Layout(IGraphics* graphics) {
   right.ReduceFromTop(10.f);
   second_ = right;
   around_.clear();
-  const auto near = [&](int param, const char* label, const char* help) {
+  const auto beside = [&](int param, const char* label, const char* help) {
     around_.emplace_back(graphics->AttachControl(new Knob(anywhere, param, label, help, *this)), param);
   };
-  near(kPlayers, "Players", "Musicians who play the same notes, each with an instrument of their own. Fewer play if the computer cannot follow; an offline render has them all.");
-  near(kDifferences, "Differences", "How unlike the players are: body, bow, vibrato, tuning, level.");
-  near(kTogether, "Together", "At the right, they all start at the same time.");
-  near(kRoomLevel, "Room level", "Reflections and reverberation. 0 dB: the balance of the real room.");
-  near(kArrayBack, "Mic. dist.", "From the conductor towards the hall");
-  near(kArrayHeight, "Mic. height", "Above the floor. A low ceiling stops the microphones.");
-  near(kSeatAngle, "Seat angle", "Where the instrument sits, seen from the hall: left or right of the middle");
-  near(kSeatDistance, "Seat dist.", "From the conductor towards the back of the stage. The walls stop the players.");
+  beside(kPlayers, "Players", "Musicians who play the same notes, each with an instrument of their own. Fewer play if the computer cannot follow; an offline render has them all.");
+  beside(kDifferences, "Differences", "How unlike the players are: body, bow, vibrato, tuning, level.");
+  beside(kTogether, "Together", "At the right, they all start at the same time.");
+  beside(kRoomLevel, "Room level", "Reflections and reverberation. 0 dB: the balance of the real room.");
+  beside(kArrayBack, "Mic. dist.", "From the conductor towards the hall");
+  beside(kArrayHeight, "Mic. height", "Above the floor. A low ceiling stops the microphones.");
+  beside(kSeatAngle, "Seat angle", "Where the instrument sits, seen from the hall: left or right of the middle");
+  beside(kSeatDistance, "Seat dist.", "From the conductor towards the back of the stage. The walls stop the players.");
 
   graphics->AttachControl(new Live(status, theme::Text(theme::kDim, EAlign::Near, 13.f), [this] {
     {

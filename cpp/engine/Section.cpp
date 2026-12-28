@@ -81,8 +81,8 @@ void Section::play(void* section, int index) {
 
 void Section::render(int frames) {
   frames_ = frames;
-  // As loud as one player, whatever their number: their sounds add up by their power.
-  const double each = volume_ / std::sqrt(double(playing_));
+  // About as loud as one player, whatever their number: their sounds add up by their power. A little less, for the peaks where they meet.
+  const double each = volume_ * std::pow(double(playing_), -0.6);
   for (std::size_t k = 0; k < engines_.size(); ++k) engines_[k]->setVolume(people_.empty() || !people_[k].leaves ? each : 0.0);
   if (helper_) helper_->run(players(), &Section::play, this);
   else

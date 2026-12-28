@@ -437,7 +437,7 @@ so; played with the fingers they keep the waveguide, and their sound is unchange
   A pickup under the device then hears almost nothing, as it is at the node: use the bridge pickup.
 - **Not modelled:** magnets that pull or brake the string (excluded by the specification), a force that depends on the distance of the moving string, direct pickup of the driving coil by the guitar or by the sensing coil, a device that
   slides during a note, resting on the neighbouring strings. A strong drive on a loose string raises its pitch, more than one semitone on the low E.
-- **In the plug-in** (`cpp/engine/Plucked.cpp`) the level must hold by itself: `limit` is a share of the pick, and falls as the motion of the string comes near 0.3 of that of a pluck. One note at a time, the other strings
+- **In the plug-in** (`cpp/engine/Plucked.cpp`) the level must hold by itself: `limit` is a share of the pick, and falls as the motion of the string comes near 0.3 of that of a pluck for the low notes, 0.6 from E3 up: driven harder, a slack string sounds sharp (40 cents on the low E at 0.6). One note at a time, the other strings
   damped. The device moves towards the bridge when the lines are too short for its usual place, and a note without room for the two coils is refused.
 - **Use:** `Sustainer` in `PreparedStrings`, `Sustain` events, `pluck_midi.py --sustainer` or `--harmonic`, `render_sustainer.py`.
 

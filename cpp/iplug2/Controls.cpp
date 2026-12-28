@@ -300,10 +300,10 @@ void Plan::Draw(IGraphics& g) {
 void Plan::OnMouseDown(float x, float y, const IMouseMod& mod) {
   if (mod.R || !shown_.any) return;
   // The nearest of the two, wherever the click falls near it.
-  const auto far = [&](double px, double py) { return std::hypot(x - X(px), y - Y(py)); };
+  const auto distance = [&](double px, double py) { return std::hypot(x - X(px), y - Y(py)); };
   float players = 1e9f;
-  for (const auto& p : shown_.players) players = std::min(players, static_cast<float>(far(p.first, p.second)));
-  const float microphones = static_cast<float>(far(shown_.microphones[0], shown_.microphones[1]));
+  for (const auto& p : shown_.players) players = std::min(players, static_cast<float>(distance(p.first, p.second)));
+  const float microphones = static_cast<float>(distance(shown_.microphones[0], shown_.microphones[1]));
   if (std::min(players, microphones) > 25.f) return;
   held_ = players <= microphones ? kPlayers : kMicrophones;
   SetDirty(false);

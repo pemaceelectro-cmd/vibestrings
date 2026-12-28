@@ -65,13 +65,13 @@ def test_players_differ_but_play_together(built, files, tmp_path):  # noqa: F811
 
 
 def test_the_room_surrounds_the_sound(built, files, tmp_path):  # noqa: F811
-    """As loud as without it, about; a tail as long as the hall is large; nothing but the direct sound when the room is turned down."""
+    """About 5 dB less than without it, for its peaks; a tail as long as the hall is large; nothing but the direct sound when the room is turned down."""
     stops = [(0, "on", 64, 90), (0, "on", 69, 90), (24000, "off", 64), (24000, "off", 69)]
     dry = scene(built, files("bowed"), [*STILL, *stops], 96000, tmp_path)
     tails = []
     for hall in (1, 2, 3, 4):
         wet = scene(built, files("bowed"), [*STILL, (0, "set", HALL, hall), *stops], 96000, tmp_path)
-        assert abs(level(wet[4800:24000]) - level(dry[4800:24000])) < 5, hall
+        assert abs(level(wet[4800:24000]) - level(dry[4800:24000]) + 5) < 5, hall
         tails.append(level(wet[60000:72000]))
     assert tails == sorted(tails) and tails[0] < tails[3] - 20
     wet = scene(built, files("bowed"), [*STILL, (0, "set", HALL, 4), (0, "set", ROOM_LEVEL, -40), *stops], 96000, tmp_path)

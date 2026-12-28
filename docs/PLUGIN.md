@@ -47,7 +47,7 @@ plug-in; a session made before them opens with the usual controllers. In a VST3 
 
 Each musician of a bowed ensemble is computed: an instrument of their own (body and bridge a little different), their own bow, vibrato, tuning and level. *Differences* says how unlike
 they are, *Together* how close their attacks are: at the far right they all start at once. The first one starts as the key is pressed, since nobody can play before it, and the others after.
-They all play every note: there is no divisi. The level stays that of one player.
+They all play every note: there is no divisi. The level stays about that of one player.
 
 When the ensemble takes more than 70 % of the time that the computer has, fewer musicians play, and the bottom line says how many ("Players 5 of 8"). They come back in a silence. An offline
 render of the host always has them all.
@@ -58,7 +58,7 @@ render of the host always has them all.
 drag the instrument (gold) or the microphones (white), or type the distances. The walls and the ceiling stop them. *Room level* at 0 dB is the balance of the real room; at the far left only the direct
 sound is left. Any of it can change while notes sound: the new place fades in over 50 ms, and the old reverberation ends by itself.
 
-The travel time from the stage, common to all the players, is taken off, so that the room adds no delay under the fingers. With *Off* and one player the sound is exactly that of the instrument.
+The travel time from the stage, common to all the players, is taken off, so that the room adds no delay under the fingers. A room lowers the level by about 5 dB, to leave space for its peaks. With *Off* and one player the sound is exactly that of the instrument.
 There is no spot microphone, see `PATENTS.md` 6.17.
 
 ### Sustainer
