@@ -25,11 +25,13 @@ endfunction()
 add_library(vibestrings_file INTERFACE)
 target_include_directories(vibestrings_file INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/adapters)
 
+find_package(Threads REQUIRED)
+
 add_library(vibestrings_engine STATIC
-  engine/BoardKernel.cpp engine/Bowed.cpp engine/Electrics.cpp engine/Engine.cpp engine/Hand.cpp engine/Keyboards.cpp engine/Plucked.cpp
+  engine/BoardKernel.cpp engine/Bowed.cpp engine/Electrics.cpp engine/Engine.cpp engine/Hand.cpp engine/Helper.cpp engine/Keyboards.cpp engine/Plucked.cpp
   engine/StringKernel.cpp engine/Strings.cpp)
 target_include_directories(vibestrings_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/engine)
-target_link_libraries(vibestrings_engine PUBLIC vibestrings_file)
+target_link_libraries(vibestrings_engine PUBLIC vibestrings_file Threads::Threads $<$<BOOL:${WIN32}>:avrt>)
 set_target_properties(vibestrings_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
 vibestrings_flags(vibestrings_engine)
 
@@ -43,7 +45,6 @@ vibestrings_flags(vibestrings_player)
 if(NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   return()
 endif()
-find_package(Threads REQUIRED)
 
 add_executable(inspect_instrument tools/inspect_instrument.cpp)
 target_link_libraries(inspect_instrument PRIVATE vibestrings_file)
@@ -62,5 +63,5 @@ target_link_libraries(stress PRIVATE vibestrings_engine)
 vibestrings_flags(stress)
 
 add_executable(player tests/player.cpp)
-target_link_libraries(player PRIVATE vibestrings_player Threads::Threads)
+target_link_libraries(player PRIVATE vibestrings_player)
 vibestrings_flags(player)

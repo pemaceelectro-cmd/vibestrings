@@ -69,6 +69,9 @@ The engine is built for AVX2, which processors have had since about 2013; `-DVIB
 - **Threads.** Reading a file and preparing the instrument is done on the thread that asks, never on that of the sound: some milliseconds. The new
   instrument is then handed over at the start of a block, while the old one fades out during that block; the old one is given back to be freed elsewhere.
 - **Audio thread.** No memory taken or given back, no lock. A test counts the allocations.
+- **Second thread.** Only for the basses over a fingerboard, and only with two cores or more. It sleeps when it has nothing to do. Both threads take the strings
+  one by one from the same list, so that the thread of the sound computes by itself what the other did not take, and waits only for a string that is already begun.
+  The strings are added in their own order: the sound is the same, to the last bit, as with one thread. On Windows it has the priority of audio threads.
 - **Rate.** The strings keep their own rate, 48 or 96 kHz. The latency told to the host is that of the conversion: 0 to 25 samples at 48 kHz and below.
 - **Blocks.** Notes start at the sample asked, to within 16 samples of the strings (0.17 or 0.33 ms). A finger that moves and the pitch wheel glide over one
   block, 512 samples of the strings at most.
@@ -105,8 +108,21 @@ Windows, Visual Studio 2026 (2026-12-27; the first group was measured just befor
 | Fretless bass, four strings ringing | 0.66 | 0.81 to 1.13 | 1 to 60 |
 | Slap bass, four strings ringing | 0.75 | 0.90 to 1.12 | 16 to 93 |
 
-The last three can crackle on such a computer: a larger buffer helps. The strings over a fingerboard are computed point by point, up to 318 points each;
-they do not depend on each other, so that a second core could take half of them. That is not done.
+The piano can crackle on such a computer: a larger buffer helps. The two basses at the end were measured on one core; they now use two.
+
+**Two cores for the basses over a fingerboard.** Their strings are computed point by point, up to 318 points each, and do not depend on each other: a second
+thread takes a share of them (`engine/Helper.h`). Measured on 2026-12-28 with blocks of 128, each started at its own time as in a host (`measure_load --paced`),
+four strings ringing. Each cell: mean, 99 % of the blocks below, late blocks. On the laptop, the higher of two runs.
+
+| Computer | Instrument | One core | Two cores |
+|---|---|---|---|
+| The same laptop, Windows, 3750 blocks | Fretless bass | 0.63, 0.87, 9 | 0.37, 0.65, 0 |
+| | Slap bass | 0.72, 0.96, 19 | 0.42, 0.72, 2 |
+| Cloud machine, Xeon at 2.1 GHz, Linux, 3000 blocks | Fretless bass | 0.70, 1.27, 128 | 0.41, 0.62, 2 |
+| | Slap bass | 0.83, 1.74, 591 | 0.47, 0.76, 11 |
+
+One string alone gains nothing. When other programs keep every core busy (tried on the cloud machine only), the mean is still a little lower, but there are more late blocks than with one core
+(870 against 594 for the slap bass): the sound must then wait for a string that the second thread has begun.
 
 ## Before any distribution
 

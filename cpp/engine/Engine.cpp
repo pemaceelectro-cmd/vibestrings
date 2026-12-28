@@ -4,12 +4,8 @@
 #include <numeric>
 #include <stdexcept>
 
+#include "Denormals.h"
 #include "Simd.h"
-
-#if defined(_M_X64) || defined(__SSE2__)
-#include <pmmintrin.h>
-#include <xmmintrin.h>
-#endif
 
 namespace vibestrings {
 
@@ -21,18 +17,6 @@ constexpr double kHalf = 24.0;               // coefficients on each side of the
 
 constexpr const char* kArticulations[] = {"normal", "palm mute", "harmonic", "legato", "arco", "pizzicato", "spiccato", "tremolo", "sul ponticello", "sul tasto"};
 constexpr const char* kControls[] = {"dynamics", "vibrato", "vibrato rate", "bow place", "sustain", "sostenuto", "soft"};
-
-/// Numbers too small to be heard are zero for the time of a block: a string that fades away would cost ten times more.
-class NoDenormals {
-public:
-#if defined(_M_X64) || defined(__SSE2__)
-  NoDenormals() : before_(_mm_getcsr()) { _mm_setcsr(before_ | _MM_FLUSH_ZERO_ON | _MM_DENORMALS_ZERO_ON); }
-  ~NoDenormals() { _mm_setcsr(before_); }
-
-private:
-  unsigned before_;
-#endif
-};
 
 template <class F>
 void lines(std::string_view text, F&& each) {
@@ -159,10 +143,10 @@ Instrument::Instrument(std::shared_ptr<const InstrumentFile> file) : file_(std::
   }
 }
 
-std::unique_ptr<Voice> Instrument::voice(Schedule& schedule) const {
+std::unique_ptr<Voice> Instrument::voice(Schedule& schedule, int threads) const {
   if (keyboard_) return std::make_unique<Keyboard>(*keyboard_, schedule);
   const Circuit* pots = electric ? &circuit : nullptr;
-  if (board_) return std::make_unique<Plucked>(*pluck_, std::make_unique<BoardStrings>(*board_), board_->thumb, pots, schedule);
+  if (board_) return std::make_unique<Plucked>(*pluck_, std::make_unique<BoardStrings>(*board_, threads), board_->thumb, pots, schedule);
   if (!bow_) return std::make_unique<Plucked>(*pluck_, std::make_unique<WaveStrings>(*strings_), false, pots, schedule);
   auto finger = std::make_unique<Plucked>(*pluck_, std::make_unique<WaveStrings>(*pizzicato_), false, nullptr, schedule);
   return std::make_unique<Bowed>(*bow_, *strings_, std::move(finger), schedule);
@@ -241,11 +225,11 @@ void Resampler::give(int given, int n, double* const* out) {
 
 // --- engine
 
-Engine::Engine(std::shared_ptr<const Instrument> instrument, double rate, int longest)
+Engine::Engine(std::shared_ptr<const Instrument> instrument, double rate, int longest, int threads)
     : instrument_(std::move(instrument)), rate_(rate), longest_(std::max(1, longest)), channels_(instrument_->stereo ? 2 : 1),
       articulation_(instrument_->articulations.empty() ? Articulation::Normal : instrument_->articulations.front()) {
   schedule_.fs = instrument_->fs;
-  voice_ = instrument_->voice(schedule_);
+  voice_ = instrument_->voice(schedule_, threads);
   voice_->articulate(articulation_);
   if (auto* plucked = dynamic_cast<Plucked*>(voice_.get())) electronics_ = plucked->electronics();
   resampler_.prepare(instrument_->file(), instrument_->fs, rate, channels_, longest_);

@@ -493,15 +493,17 @@ BoardBank::BoardBank(const InstrumentFile& file) {
   }
 }
 
-BoardStrings::BoardStrings(const BoardBank& bank) : bank_(bank), strings_(bank.strings.size()), length_(kLongest), stopped_(new bool[kLongest]) {
-  int rows = 0;
+BoardStrings::BoardStrings(const BoardBank& bank, int threads) : bank_(bank), strings_(bank.strings.size()) {
   for (std::size_t s = 0; s < strings_.size(); ++s) {
-    strings_[s].kernel.prepare(bank.strings[s], bank.fs);
-    strings_[s].displacement.resize(2 * static_cast<std::size_t>(bank.strings[s].rows));
-    rows = std::max(rows, bank.strings[s].rows);
+    One& x = strings_[s];
+    x.kernel.prepare(bank.strings[s], bank.fs);
+    x.displacement.resize(2 * static_cast<std::size_t>(bank.strings[s].rows));
+    x.out.resize(2 * bank.strings[s].rows, kLongest);
+    x.ends.resize(2, kLongest);
+    x.length.resize(kLongest);
+    x.stopped.reset(new bool[kLongest]);
   }
-  out_.resize(2 * rows, kLongest);
-  ends_.resize(2, kLongest);
+  if (threads > 1 && strings_.size() > 1 && Helper::useful()) helper_ = std::make_unique<Helper>();
   pushes_.reserve(64);
   clear();
 }
@@ -618,49 +620,77 @@ const Diagnostics& BoardStrings::diagnostics() const {
   return diagnostics_;
 }
 
-void BoardStrings::run(int n, double*, Table& emf) {
-  for (std::size_t j = 0; j < strings_.size(); ++j) {
-    One& x = strings_[j];
-    if (!x.awake) continue;
-    const int s = static_cast<int>(j);
-    const double a = pitch_[s], b = target_[s], from = swayed_[s], to = sway[s];
-    const Grid& g = x.kernel.grid();
-    for (int i = 0; i < n; ++i) {
-      const double cents = a + sign(b - a) * std::min(pace_[s] * (i + 1), std::abs(b - a)) + from + (to - from) * (i + 1) / n;
-      length_[static_cast<std::size_t>(i)] = i && a == b && from == to ? length_[0] : g.length(cents);
-      stopped_[static_cast<std::size_t>(i)] = cents > 1.0;
-    }
-    pitch_[s] = pace_[s] * n >= std::abs(b - a) ? b : a + sign(b - a) * pace_[s] * n;
-    swayed_[s] = to;
-    for (int axis = 0; axis < 2; ++axis) std::fill(ends_[axis], ends_[axis] + n, x.end[axis]);
-    for (Push& push : pushes_) {
-      if (push.string != s || push.left <= 0) continue;
-      for (int i = 0; i < n; ++i) {
-        const int m = std::min(i + 1, push.left);
-        ends_[0][i] += push.across * m;
-        ends_[1][i] += push.along * m;
-      }
-      push.left -= std::min(push.left, n);
-    }
-    const bool back = std::abs(ends_[0][n - 1]) <= 1e-9 && std::abs(ends_[1][n - 1]) <= 1e-9;
-    for (int axis = 0; axis < 2; ++axis) x.end[axis] = back ? 0.0 : ends_[axis][n - 1];
-
-    const BoardString& string = bank_.strings[j];
-    for (int row = 0; row < 2 * string.rows; ++row) std::fill(out_[row], out_[row] + n, 0.0);
-    const double* const end[2] = {ends_[0], ends_[1]};
-    const double most = x.kernel.stage == Stage::Striking ? 0.6 : 0.45;
-    x.kernel.run(n, length_.data(), stopped_.get(), end, std::min(x.place, most * length_[0]), x.touchPlace, out_);
-    double loudest = 0.0;
-    for (int row = 0; row < string.rows; ++row) {
-      transduce(n, out_[2 * row], out_[2 * row + 1], bank_.law[j][static_cast<std::size_t>(row)], &x.displacement[2 * static_cast<std::size_t>(row)], bank_.fs,
-                emf[bank_.pickup[j][static_cast<std::size_t>(row)]]);
-      for (int i = 0; i < n; ++i) loudest = std::max({loudest, std::abs(out_[2 * row][i]), std::abs(out_[2 * row + 1][i])});
-    }
-    if (x.kernel.stage == Stage::Idle && loudest < kStill) {
-      x.awake = false;
-      x.kernel.clear();
-    }
+/// Length and end of a string during this call, from the finger and what it does.
+void BoardStrings::lead(int s, int n) {
+  One& x = one(s);
+  double* const ends[2] = {x.ends[0], x.ends[1]};
+  const double a = pitch_[s], b = target_[s], from = swayed_[s], to = sway[s];
+  const Grid& g = x.kernel.grid();
+  for (int i = 0; i < n; ++i) {
+    const double cents = a + sign(b - a) * std::min(pace_[s] * (i + 1), std::abs(b - a)) + from + (to - from) * (i + 1) / n;
+    x.length[static_cast<std::size_t>(i)] = i && a == b && from == to ? x.length[0] : g.length(cents);
+    x.stopped[static_cast<std::size_t>(i)] = cents > 1.0;
   }
+  pitch_[s] = pace_[s] * n >= std::abs(b - a) ? b : a + sign(b - a) * pace_[s] * n;
+  swayed_[s] = to;
+  for (int axis = 0; axis < 2; ++axis) std::fill(ends[axis], ends[axis] + n, x.end[axis]);
+  for (Push& push : pushes_) {
+    if (push.string != s || push.left <= 0) continue;
+    for (int i = 0; i < n; ++i) {
+      const int m = std::min(i + 1, push.left);
+      ends[0][i] += push.across * m;
+      ends[1][i] += push.along * m;
+    }
+    push.left -= std::min(push.left, n);
+  }
+  const bool back = std::abs(ends[0][n - 1]) <= 1e-9 && std::abs(ends[1][n - 1]) <= 1e-9;
+  for (int axis = 0; axis < 2; ++axis) x.end[axis] = back ? 0.0 : ends[axis][n - 1];
+}
+
+/// Nearly all the work. It touches nothing but the string: any thread can do it.
+void BoardStrings::move(int s, int n) {
+  One& x = one(s);
+  for (int row = 0; row < x.out.rows(); ++row) std::fill(x.out[row], x.out[row] + n, 0.0);
+  const double* const end[2] = {x.ends[0], x.ends[1]};
+  const double most = x.kernel.stage == Stage::Striking ? 0.6 : 0.45;
+  x.kernel.run(n, x.length.data(), x.stopped.get(), end, std::min(x.place, most * x.length[0]), x.touchPlace, x.out);
+}
+
+/// What the coils hear of a string, and its rest when they hear nothing.
+void BoardStrings::listen(int s, int n, Table& emf) {
+  One& x = one(s);
+  const auto j = static_cast<std::size_t>(s);
+  double loudest = 0.0;
+  for (int row = 0; row < bank_.strings[j].rows; ++row) {
+    transduce(n, x.out[2 * row], x.out[2 * row + 1], bank_.law[j][static_cast<std::size_t>(row)], &x.displacement[2 * static_cast<std::size_t>(row)], bank_.fs,
+              emf[bank_.pickup[j][static_cast<std::size_t>(row)]]);
+    for (int i = 0; i < n; ++i) loudest = std::max({loudest, std::abs(x.out[2 * row][i]), std::abs(x.out[2 * row + 1][i])});
+  }
+  if (x.kernel.stage == Stage::Idle && loudest < kStill) {
+    x.awake = false;
+    x.kernel.clear();
+  }
+}
+
+void BoardStrings::run(int n, double*, Table& emf) {
+  struct Work {
+    BoardStrings* strings;
+    int n, count, awake[kMostStrings];
+  } work{this, n, 0, {}};
+  for (int s = 0; s < static_cast<int>(strings_.size()); ++s) {
+    if (!one(s).awake) continue;
+    lead(s, n);
+    work.awake[work.count++] = s;
+  }
+  const auto task = [](void* what, int index) {
+    const Work& w = *static_cast<const Work*>(what);
+    w.strings->move(w.awake[index], w.n);
+  };
+  if (helper_ && work.count > 1) helper_->run(work.count, task, &work);
+  else
+    for (int k = 0; k < work.count; ++k) task(&work, k);
+  // The strings are added in their own order, whoever computed them: the sound is the same to the last bit.
+  for (int k = 0; k < work.count; ++k) listen(work.awake[k], n, emf);
   pushes_.erase(std::remove_if(pushes_.begin(), pushes_.end(), [](const Push& x) { return x.left <= 0; }), pushes_.end());
 }
 
