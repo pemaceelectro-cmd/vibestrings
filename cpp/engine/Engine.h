@@ -112,6 +112,8 @@ public:
   void reset();
   /// Share of the real time that the last blocks took: some instruments can then do less.
   void busy(double load) { voice_->busy(load); }
+  /// Round robin: how much each attack differs from the last one, 0 (the default) to 1.
+  void setVariation(double share) { voice_->vary(share); }
 
   const Instrument& instrument() const { return *instrument_; }
   int latency() const;                                              // samples of the host

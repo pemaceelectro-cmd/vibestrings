@@ -44,10 +44,11 @@ enum Parameters {
   kDifferences,
   kTogether,
   kSustainer,
+  kVariation,
   kNumParams
 };
 static_assert(kNumParams == vibestrings::kSettings && kBendRange == static_cast<int>(vibestrings::Setting::BendRange) &&
-              kSustainer == static_cast<int>(vibestrings::Setting::Sustainer));
+              kVariation == static_cast<int>(vibestrings::Setting::Variation));
 
 enum ControlTags { kTagKeyboard = 0 };
 

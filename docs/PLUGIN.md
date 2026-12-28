@@ -18,6 +18,7 @@ The session of the host holds the whole instrument (0.3 to 1 MB): it opens on an
 | Vibrato, its rate | 77 and 76; 1 and 76 for the plucked ones | Half way: the usual vibrato of a bowed instrument, and the usual rate. On a bowed open string, a finger vibrates on the string beside it |
 | Bow place | 74 | Left: near the bridge. Right: over the fingerboard |
 | Pickups, their volumes, tone, knob | | The passive circuit of an electric instrument, computed: the knobs act on each other |
+| Round robin (R. robin) | | How much each note differs from the last one, see below |
 | Sustainer | | Electric guitars and basses: an electromagnet held over one string, see below |
 | Players, differences, together | | Bowed instruments: 1 to 16 musicians on the same part, see below |
 | Room, its level, microphones, seat | | See below |
@@ -42,6 +43,20 @@ The number chosen is shown on the control. It replaces the usual controller of t
 does not have the control: the mod wheel given to the tone of a guitar still plays the dynamics of a violin. MIDI learn passes over the numbers that keyboards
 send by themselves (banks 0 and 32, data 6, 38 and 96 to 101), which can still be typed. The choices are saved in the session of the host, for each
 plug-in; a session made before them opens with the usual controllers. In a VST3 host, only the controllers of MIDI channel 1 arrive.
+
+### Round robin
+
+There are no recordings to alternate here: each attack is made again, a little differently. At 50 %, the default, a repeated note changes by about 0.2 to 0.6 dB, and its partials by 0.3 to 2 dB; at 100 % by about twice as much; at 0 the
+same key always makes the same gesture, as before. What changes:
+
+| Instruments | At each note |
+|---|---|
+| Plucked | Force, direction, time that the string takes to slip off; place, for the fretless and slapped basses only |
+| Bowed | Force, speed, place and first moment of the stroke; the pitch of stopped notes, by about one cent |
+| Piano | Speed of the hammer, hardness of the felt |
+| Harpsichord | Speed of the jack, force of each quill |
+
+The pitch of the others does not move, or by less than one cent, and no note comes late. Sessions made before the round robin open with it at 0. Two renders of the same piece are no longer the same to the last bit.
 
 ### Players
 

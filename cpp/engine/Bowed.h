@@ -43,6 +43,7 @@ public:
   void bend(double semitones) override;
   void control(Control what, double value) override;
   void articulate(Articulation what) override { articulation_ = what; }
+  void vary(double share) override { Voice::vary(share), pizzicato_->vary(share); }
   void panic() override;
   void remind(const Reminder& what) override;
   void clear() override;
@@ -77,6 +78,7 @@ private:
   bool under(int s) const { return under_[s]; }
   double closer(double stop) const;
   void deviate();
+  double wander() const { return std::max(own_.amount, 0.5 * variation_); }          // how much the pitch and the level drift
 
   const BowStyle& style_;
   WaveStrings strings_;
@@ -95,6 +97,7 @@ private:
   std::vector<Sway> sways_;
   Deviations own_;
   Random chance_;
+  struct { double force = 1.0, speed = 1.0, place = 1.0, rise = 1.0; } stroke_;           // round robin: this stroke, over the usual one
   double loud_ = 1.0, drift_[2] = {}, drifted_ = -1e9, cents_[kStrings] = {};           // of this note; pitch and level; when; of the finger
   int beside_[kStrings] = {-1, -1, -1, -1};             // the open string under the bow for which a finger vibrates on this one; -1: none
   int fingered_[kStrings] = {};                         // times that a finger came or left, to know an old reminder

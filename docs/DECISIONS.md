@@ -113,3 +113,14 @@ two as expired; the first was not opened. None of this is a legal opinion.
 - **Fewer players rather than crackles.** The limit follows the load averaged over 0.1 s, not one late block, and players come back only in a silence: an entry inside a note would be heard.
 - **Room off and one player by default**, so that existing sessions keep their sound.
 - **The files of the instruments did not change:** what the ensembles and the sustainer need is computed when the plug-in opens them.
+
+### Round robin (2026-12-28)
+
+- **Light, and on by default at 50 %**, asked by Pierre. The gestures change, not recordings. Older sessions keep it at 0, and their sound to the last bit. Tested, listening pending.
+
+### Octave jumps of short bowed notes (2026-12-28)
+
+- **Spiccato lands slowly and with its whole weight**, asked by Pierre. Of all the notes of the four instruments at four velocities, about one in five used to jump to the octave. Now it is 0 to 1 % on the
+  violin and the viola, 1 to 2 % on the cello and about 4 % on the double bass, whose low strings have few periods in a contact of 90 ms. Notes are 2 to 6 dB louder.
+- **The pizzicato of a bowed instrument is computed at 96 kHz, like the bow.** On the cello and the double bass it was prepared at 48 kHz and played at 96 kHz: an octave too high.
+  Their `.vsinst` files must be exported again.

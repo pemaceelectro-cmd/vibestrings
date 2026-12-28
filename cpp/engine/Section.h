@@ -28,6 +28,10 @@ public:
   const double* const* out() const { return rows_.data(); }
   void setVolume(double gain) { volume_ = std::max(0.0, gain); }
   void setCircuit(const Circuit& circuit) { engines_[0]->setCircuit(circuit); }
+  /// Round robin: how much each note differs from the last one, 0 to 1.
+  void setVariation(double share) {
+    for (auto& e : engines_) e->setVariation(share);
+  }
   /// 1: they all start at the same time. 0: as apart as they are without listening to each other.
   void setTogether(double share) { together_ = std::min(1.0, std::max(0.0, share)); }
   /// Share of the real time that the last blocks took; below 0: there is all the time that is needed.

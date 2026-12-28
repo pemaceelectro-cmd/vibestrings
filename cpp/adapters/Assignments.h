@@ -14,7 +14,7 @@ namespace vibestrings {
 
 /// What a controller can move. Saved in the sessions by their number, which is also that of the parameter of the plug-in: add at the end only.
 enum class Setting { Volume, Articulation, Dynamics, Vibrato, VibratoRate, BowPlace, Tone, Knob, Switch, Level1, Level2, Level3, Level4, BendRange,
-                     Hall, RoomLevel, Array, ArrayBack, ArrayHeight, SeatAngle, SeatDistance, Players, Differences, Together, Sustainer, Count };
+                     Hall, RoomLevel, Array, ArrayBack, ArrayHeight, SeatAngle, SeatDistance, Players, Differences, Together, Sustainer, Variation, Count };
 constexpr int kSettings = static_cast<int>(Setting::Count);
 
 /// The settings from Hall on are plain numbers that the audio thread or the main one looks at: where they go, and where they start.
@@ -35,7 +35,8 @@ inline constexpr Range kRanges[kNumbers] = {
     {1, Section::kMost, 1, true},                                                           // Players
     {0, 1, 1, false},                                                                       // Differences
     {0, 1, 0.5, false},                                                                     // Together
-    {0, 2, 0, true}};                                                                       // Sustainer: off, on the note, on its harmonic
+    {0, 2, 0, true},                                                                        // Sustainer: off, on the note, on its harmonic
+    {0, 1, 0.5, false}};                                                                    // Variation: the round robin
 inline const Range& rangeOf(Setting x) { return kRanges[static_cast<int>(x) - kFirstNumber]; }
 
 /// True if the setting is a control of the strings, and which.
@@ -55,6 +56,7 @@ inline bool has(const Instrument& instrument, Setting x) {
   if (controlOf(x, what)) return instrument.has(what);
   switch (x) {
     case Setting::Volume:
+    case Setting::Variation:
     case Setting::Hall:
     case Setting::RoomLevel:
     case Setting::Array:

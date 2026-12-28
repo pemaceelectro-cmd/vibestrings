@@ -71,6 +71,8 @@ public:
   /// The stopped end is moved by so many metres. lifted: height it falls from.
   virtual void pushEnd(int s, double seconds, double across, double along, double lifted) = 0;
   virtual void pluck(int s, double force, double angle, const PluckProfile& profile) = 0;
+  /// Moves the next plucks, m from the usual place. Only for the strings computed point by point: the lines of the others are cut there.
+  virtual void shift(double) {}
   virtual void slap(int, double) {}
   virtual void damp(int s, double resistance) = 0;
   /// The electromagnetic sustainer comes over a string; false if this one is too short for it. Its force is `drive`, for the next call of `run`.
@@ -187,7 +189,8 @@ public:
   void stop(int s, double semitones, double seconds = kLandingTime) override;
   void jump(int s, double semitones) override;
   void pushEnd(int s, double seconds, double across, double along, double lifted) override;
-  void pluck(int s, double force, double angle, const PluckProfile& profile) override { pull(s, force, angle, profile, bank_.pluckPlace); }
+  void pluck(int s, double force, double angle, const PluckProfile& profile) override { pull(s, force, angle, profile, bank_.pluckPlace + shift_); }
+  void shift(double metres) override { shift_ = metres; }
   void slap(int s, double force) override;
   void damp(int s, double resistance) override { one(s).kernel.handTarget = resistance; }
   bool touch(int s, double place, double resistance) override;
@@ -215,6 +218,7 @@ private:
   void listen(int s, int n, Table& emf);
 
   const BoardBank& bank_;
+  double shift_ = 0.0;
   std::vector<One> strings_;
   std::unique_ptr<Helper> helper_;                     // none on a computer with one core
   mutable Diagnostics diagnostics_;

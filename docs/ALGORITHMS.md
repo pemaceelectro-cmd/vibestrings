@@ -472,7 +472,7 @@ vibration of their string.
 - **Moving end** (`EndMotion`). The nut end of the sounding part moves: its speed is added to the reflected wave. A hammer-on
   brings the end down by 1 mm in 2 ms, a pull-off drags it 1.2 mm sideways and lets it go (both assumed), while the
   length changes. No other energy is added, so on a nylon string each slurred note is weaker than the one before.
-- **Bowing techniques.** Staccato stops the bow on the string; spiccato is one contact of at most 90 ms, landing in motion; tremolo
+- **Bowing techniques.** Staccato stops the bow on the string; spiccato is one contact of at most 90 ms, landing slowly (0.3 of the speed) with the whole force, up to 1.8 times it in the middle: landing fast and light, the string slipped twice per period and about one note in five jumped to the octave; tremolo
   has 13 strokes per second; col legno is a free mass of 4 g with hard contact. These values are assumed. When a phrase has pizzicato or
   col legno, the contact point is 95 mm from the bridge and the bow is placed by its points.
 - **Harmonics with the bow.** The bow is nearer the bridge (1.8/k of the usual distance) with 0.4 of the usual force. With the
@@ -910,6 +910,14 @@ Cost, 46 players, 4 cores in a container: 370 s for the 38 s of ten bars, about 
 
 **In the plug-in** (`cpp/engine/Person`, `Section`): one bowed section of 1 to 16 players, with the same differences of instrument, pitch, level and gesture. The attacks come after the key instead of around the beat,
 and all the players take all the notes. Load in `PLUGIN.md`.
+
+## Round robin of the plug-in
+
+`Voice::vary` in `cpp/engine`: at each attack, a few quantities of the gesture are multiplied by `exp(share x spread x n)`, with `n` a normal number kept within 2. Spreads at 100 %, all assumed: pluck, force 10 %, slip-off time 20 %, direction 0.1 rad,
+place 5 mm; bow, force 8 %, speed 5 %, place 8 %, first moment 20 %, and half of the pitch and level drift of an ensemble player; hammer, speed 6 %, felt 15 %; jack, speed 5 %, quill 3 %. The place of a pluck on the waveguides does not
+move, as the lines are cut there. The desktop program does not have it.
+
+Six repeated notes at 50 %, standard deviation of the level: classical guitar 0.60 dB (0.06 without), electric guitar 0.37 (0.02), piano middle C 0.33 (0.17, from the noise of the keys), harpsichord 0.19 (0.02), violin 0.19 (0.00), cello 0.48 (0.00).
 
 ## Known limits
 

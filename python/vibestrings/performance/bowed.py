@@ -27,6 +27,9 @@ STICK = Hammer(0.004, 3.0e7, 1.5, 0.3)
 # The grip of a loud attack. It starts above the first velocity and is whole at the second. The bow then reaches its speed in this share of
 # the usual time, and lets go of the extra force in this many seconds.
 GRIP_FROM, GRIP_FULL, GRIP_HASTE, GRIP_RELEASE = 96, 127, 0.5, 0.03
+# Spiccato: (share of the contact, speed, force) of a bounce. The bow lands slowly and with all its weight:
+# landing fast and light, it slips twice per period and the note jumps to the octave.
+BOUNCE = ((0.01, 0.3, 1.0), (0.25, 0.7, 1.5), (0.5, 0.9, 1.8), (0.8, 0.9, 1.2), (1.0, 0.8, 0.0))
 TECHNIQUES = ("", "spiccato", "tremolo", "pizzicato", "col legno")
 
 
@@ -177,8 +180,7 @@ class Player:
         if n.technique == "spiccato":            # lands moving, leaves before the end: a bounce
             contact = min(0.09, 0.6 * (end - start))
             turn = [(start, 0.0, 0.0)] if points else []
-            return turn + [(start + x * contact, v * speed, f * force) for x, v, f in
-                           ((0.01, 0.5, 0.0), (0.25, 1.1, 1.3), (0.5, 1.2, 1.5), (0.8, 1.0, 0.7), (1.0, 0.8, 0.0))]
+            return turn + [(start + x * contact, v * speed, f * force) for x, v, f in BOUNCE]
         out = []
         if n.technique == "tremolo":
             count = max(2, round(self.tremolo_rate * (end - start)))

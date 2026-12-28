@@ -17,6 +17,8 @@ public:
   explicit Random(std::uint64_t seed = 0) : state_(seed) {}
   double uniform() { return static_cast<double>(next() >> 11) * 0x1.0p-53; }
   double between(double low, double high) { return low + (high - low) * uniform(); }
+  /// The same, never far from 0: nobody misses a note by much.
+  double mild() { return std::clamp(normal(), -2.0, 2.0); }
   double normal() { return std::sqrt(-2.0 * std::log(1.0 - uniform())) * std::cos(2.0 * kPi * uniform()); }
 
 private:
