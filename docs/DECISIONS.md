@@ -156,3 +156,9 @@ two as expired; the first was not opened. None of this is a legal opinion.
 - **Piano:** cut where no key and no pedal is down, in passages computed side by side. **Harpsichord:** not cut. In the engine, a string plucked for the first time sounds 5 to 17 dB louder than one that its damper has already touched,
   so each passage would begin too loud. This difference is there in all the renderings and is left as it is: to be looked at apart.
 - **The progress bar** counts notes for a score, musicians for an ensemble, and stages for an instrument that is prepared. Without a known share, it only shows that the work goes on.
+
+### Humanized scores (2026-12-28)
+
+- **Asked by Pierre**: a light humanization that can be adjusted. "Humanize, %" in the Score tab, `--humanize` in `tools/play_musicxml.py`.
+- **50 % by default**, like the variation of the plug-in. Code that builds a `Reading` itself keeps 0.
+- **Reused:** the deviations of the ensembles, rather than a second set of values. To be judged by listening.

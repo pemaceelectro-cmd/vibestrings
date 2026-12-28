@@ -54,6 +54,7 @@ class ScoreTab(ttk.Frame):
         self.last = self._entry("to", 5, "", "Numbers printed in the score. Empty: the whole piece.")
         self.speed = self._entry("Speed, %", 5, "100", "100 % is the tempo of the score, or 100 quarter notes a minute if it has none. 10 to 1000.")
         self.expression = self._entry("Expression, %", 5, "100", "Accents of the bar, shape of the slurs, last bar that slows down. 0: only what is written. Up to 200.")
+        self.human = self._entry("Humanize, %", 5, "50", "Small deviations of time, strength, pitch and vibrato, as a player makes. 0: none. 50: light. Up to 200. Each staff has its own.")
         self.transpose = self._entry("Transpose, semitones", 5, "", "Empty: by octaves, only if the staff is out of the range of the instrument.")
         self.way = self._combo("Play with", 17, "How a bowed instrument starts, until the staff says something else, such as « arco » or « pizz. ». Col legno: with the wood of the bow.", list(WAYS))
         self.way.current(0)
@@ -164,7 +165,8 @@ class ScoreTab(ttk.Frame):
         move = self._number(self.transpose, "Transpose", -60, 60)
         first, last = self.first.get().strip() or None, self.last.get().strip() or None
         reading = Reading(first, last, None if move is None else round(move), self._number(self.speed, "Speed", 10, 1000, 100.0) / 100,
-                          self._number(self.expression, "Expression", 0, 200, 100.0) / 100, WAYS[self.way.get()], MUTES[self.mute.get()])
+                          self._number(self.expression, "Expression", 0, 200, 100.0) / 100, WAYS[self.way.get()], mute=MUTES[self.mute.get()],
+                          human=self._number(self.human, "Humanize", 0, 200, 0.0) / 100)
         doc = self.app.library.load("instrument", self._instrument())
         return render.Request(self.path, self.chosen(), doc, *self.app.library.parts(doc), reading, ROOMS[self.room.get()])
 

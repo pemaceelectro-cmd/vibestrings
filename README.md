@@ -31,7 +31,7 @@ Everything goes to the folder `.venv`; run the install script again after an upd
     python python/tools/render_quartet.py quartet.wav  # string quartet in a small hall
     python python/tools/play_midi.py piece.mid piece.wav --instrument cello --bars 4  # MIDI file, bowed
     python python/tools/play_musicxml.py score.mxl    # lists the staves of a MusicXML score
-    python python/tools/play_musicxml.py score.mxl staff.wav --staff 1  # plays one: 48 kHz, 24 bits, any instrument (options: --play-with col-legno, --mute on)
+    python python/tools/play_musicxml.py score.mxl staff.wav --staff 1  # plays one: 48 kHz, 24 bits, any instrument (options: --play-with col-legno, --mute on, --humanize 0)
     python python/tools/pluck_midi.py piece.mid piece.wav --instrument guitar  # MIDI file, plucked
     python python/tools/pluck_midi.py piece.mid piece.wav --instrument single-coils --pickup neck  # electric guitar
     python python/tools/render_electric.py electric    # electric guitars and basses, raw signal

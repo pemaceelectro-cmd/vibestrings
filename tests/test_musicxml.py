@@ -10,6 +10,7 @@ import pytest
 from vibestrings.calibration.pitch import period_cents
 from vibestrings.notation import interpret as reading
 from vibestrings.notation import musicxml, render, wood
+from vibestrings.notation.human import humanize
 from vibestrings.notation.interpret import Reading, interpret
 from vibestrings.notation.musicxml import QUARTER, Bar, ScoreError, unfold
 from vibestrings.performance import bowing
@@ -532,3 +533,61 @@ def test_scouts_have_the_notes_that_come_back():
             self.string, self.pitch = 0, pitch
     parts = [[M(p) for p in part] for part in ((1,), (1, 2, 3), (2, 3), (9,), (1, 4), (4,))]
     assert bowing.scouts(parts) == [1, 4]
+
+
+# --- humanization
+
+def human(tmp_path, amount, kind="bowed", staves=(1,), bars=4):
+    out = played(tmp_path, *[n("G4", 2) * 6 + n("B4", 4) + n("D5", 4, head="<chord/>")] * bars, kind=kind)
+    humanize(out, amount, kind, staves)
+    return out
+
+
+def test_no_humanization_changes_nothing(tmp_path):
+    before, after = human(tmp_path, 0.0), played(tmp_path, *[n("G4", 2) * 6 + n("B4", 4) + n("D5", 4, head="<chord/>")] * 4)
+    assert before.notes == after.notes and before.seconds is before.strict
+    assert Reading().human == 0.0
+
+
+@pytest.mark.parametrize("amount", [0.5, 2.0])
+def test_humanized_notes_stay_near_the_score(tmp_path, amount):
+    out, score = human(tmp_path, amount, bars=20), human(tmp_path, 0.0, bars=20)
+    ticks = sorted({x.on for x in out.notes})
+    late = np.array([out.seconds(t) - out.strict(t) for t in ticks])
+    assert 0.004 * amount < np.std(late) < 0.03 * amount and np.max(np.abs(late)) < 0.045 * amount
+    assert abs(np.mean(late[-20:])) < 0.02 * amount                      # it does not run away from the other staves
+    assert all(b > a for a, b in pairwise(out.seconds(t) for t in ticks))
+    db = 20 * np.log10([a.strength / b.strength for a, b in zip(out.notes, score.notes)])
+    assert 0.3 * amount < np.std(db) < 2 * amount
+    assert 2 * amount < np.std([x.cents for x in out.notes]) < 8 * amount
+
+
+def test_a_humanized_staff_is_always_the_same_and_unlike_another(tmp_path):
+    a, b, other = human(tmp_path, 1.0), human(tmp_path, 1.0), human(tmp_path, 1.0, staves=(2,))
+    assert a.notes == b.notes and a.notes != other.notes
+    tick = a.notes[4].on
+    assert a.seconds(tick) == b.seconds(tick) != other.seconds(tick)
+
+
+def test_only_bows_leave_the_pitch_and_only_keys_split_a_chord(tmp_path):
+    for kind in ("bowed", "plucked", "keys"):
+        notes = human(tmp_path, 1.0, kind).notes
+        assert any(x.cents for x in notes) == (kind == "bowed")
+        assert any(x.late for x in notes) == (kind == "keys")
+        assert all(0 <= x.late < 0.02 for x in notes)
+
+
+def test_humanized_plucked_notes_are_still_computed_once(tmp_path):
+    assert len({x.velocity for x in human(tmp_path, 1.0, "plucked", bars=20).notes if x.pitch == 67}) <= 3 * 4       # 4: the levels of the score
+
+
+def test_a_humanized_violin_plays_the_pitch_it_means(tmp_path):
+    path = written(tmp_path, ("Violin", [n("A4", 8) + n("C5", 8), n("B4", 16)]))
+    request = ask(path, "violin", human=1.0)
+    out = interpret(musicxml.read(path), [1], request.reading, "bowed")
+    humanize(out, 1.0, "bowed", (1,))
+    x = render.render(request, workers=2).sound
+    for k in out.notes:
+        if k.pitch != 69:                                # an open string cannot move
+            start = out.seconds(k.on) + render.LEAD
+            assert abs(heard(x, start, out.seconds(k.off) - out.seconds(k.on), k.pitch)[0] - k.cents) < 8
