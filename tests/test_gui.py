@@ -798,10 +798,13 @@ def test_score_tab_writes_a_24_bit_file(app, score, monkeypatch, tmp_path):
     score.first.insert(0, "1")
     score.speed.delete(0, "end")
     score.speed.insert(0, "90,5")
+    score.way.set("Col legno, struck")
+    score.mute.set("On")
     score.wav.invoke()
     assert asked[0]["initialfile"] == "two_01_cello.wav" and score.wav.instate(["disabled"])
     reading = score.worker.requests[0].reading
     assert (reading.first, reading.last, reading.transpose, reading.pace) == ("1", None, None, 0.905)
+    assert (reading.technique, reading.mute) == ("col legno", True)
     score.worker.result = Result(np.zeros(4800, np.float32), 1), None
     settle(app)
     with wave.open(str(path)) as f:

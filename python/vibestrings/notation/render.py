@@ -11,6 +11,7 @@ import re
 import wave
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field, replace
+from functools import partial
 
 import numpy as np
 from scipy.signal import resample_poly
@@ -27,11 +28,14 @@ from ..performance.fingering import Neck, describe
 from ..performance.one_note import FS_ELECTRIC, render_note
 from ..performance.one_note import FS as FS_PLUCKED
 from ..performance.score import choose_strings, plan
-from . import musicxml
+from . import musicxml, wood
 from .interpret import Reading, interpret
 from .musicxml import QUARTER, ScoreError
 
 FS = 48000
+# Mute: 6.44 g on the bridge of 2.4 g of a violin, a classic ebony mute weighed by the source of docs/ALGORITHMS.md. A heavier bridge has a
+# heavier mute, by this power of its mass (assumed): 8 g on a viola, 22 g on a cello, 44 g on a double bass.
+MUTE, MUTED_BRIDGE, MUTE_GROWTH = 6.44e-3, 2.4e-3, 0.6
 LEAD = 0.2                       # s before the first note
 PEAK = 10 ** (-1 / 20)           # of the file
 DRY = "dry"
@@ -129,6 +133,12 @@ def _fit(notes, lowest, highest):
     return min(outside, key=lambda k: (outside[k], abs(k), k))
 
 
+def muted_body(body):
+    """The preset of a body of the violin family with a mute on its bridge."""
+    bridge = body["parameters"]["bridge"]
+    return {**body, "parameters": {**body["parameters"], "bridge": {**bridge, "mute_kg": bridge["mute_kg"] + MUTE * (bridge["mass_kg"] / MUTED_BRIDGE) ** MUTE_GROWTH}}}
+
+
 def render(request, say=lambda text: None, workers=None):
     """`Result` of a `Request`. ScoreError or PresetError if it cannot be played."""
     from ..presets import instruments        # it needs the whole engine: not to read a score
@@ -156,7 +166,10 @@ def render(request, say=lambda text: None, workers=None):
     else:
         workers = workers or os.cpu_count() or 1
         with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn"), initializer=leave_with_parent) as pool:
-            sound, first, lost = (_bowed if kind == "bowed" else _plucked)(made, played, pool, workers, say)
+            if kind == "bowed":
+                sound, first, lost = _bowed(made, lambda: instruments.build(request.instrument, request.strings, muted_body(request.body)), played, pool, workers, say)
+            else:
+                sound, first, lost = _plucked(made, played, pool, workers, say)
     if not np.all(np.isfinite(sound)):
         raise ScoreError("the simulation is not stable with this instrument")
     # Silence before the first note of this staff, if the others have begun.
@@ -209,15 +222,33 @@ def _harmonics(notes, tuning, remarks):
         n.bends = [] if n.harmonic else n.bends
 
 
-def _bowed(made, played, pool, workers, say):
-    """The bow plays its notes in passages; those that are plucked are added, one computation each."""
+def _bowed(made, muted, played, pool, workers, say):
+    """Notes without the mute, then with it: another bridge is another instrument, and the two sounds are added."""
+    found, lost = [], []
+    for mute, each in ((False, lambda: made), (True, muted)):
+        notes = [n for n in played.notes if n.mute == mute]
+        if notes:
+            sounds, out = _with_a_bridge(each(), notes, played, pool, workers, say)
+            found += sounds
+            lost += out
+    if not found:
+        raise ScoreError("no note of this staff can be played on this instrument")
+    first = min(start for _, start in found)
+    at = [round((start - first) * FS) for _, start in found]
+    out = np.zeros(max(k + len(x) for k, (x, _) in zip(at, found)))
+    for k, (x, _) in zip(at, found):
+        out[k:k + len(x)] += x
+    return out, first, lost
+
+
+def _with_a_bridge(made, notes, played, pool, workers, say):
+    """[(sound, its first instant)] and the notes left out. The bow plays its notes in passages; those that are plucked or played with the wood take one computation each."""
     style, seconds = made.bowed, played.seconds
     p = style.player
-    plucked = [n for n in played.notes if n.technique in ("pizzicato", "col legno")]
-    if any(n.technique == "col legno" for n in plucked):
-        played.remarks.append("col legno, plucked instead")
-    notes = [bowing.Bowed(**vars(n)) for n in played.notes if n.technique not in ("pizzicato", "col legno")]
-    for n in notes + plucked:
+    plucked = [n for n in notes if n.technique == "pizzicato"]
+    struck = [n for n in notes if n.technique in wood.TECHNIQUES]
+    notes = [bowing.Bowed(**vars(n)) for n in notes if n.technique != "pizzicato" and n.technique not in wood.TECHNIQUES]
+    for n in notes + plucked + struck:
         n.string = None                          # the numbers of a tablature are for another instrument
     found, lost = [], []
     if notes:
@@ -230,21 +261,15 @@ def _bowed(made, played, pool, workers, say):
             say(f"{sum(map(len, groups))} notes for the bow")
             x, first, *_ = bowing.perform(groups, seconds, played.bar, style, pool, workers, lambda k, n: say(f"Passage {k} of {n} played"))
             found.append((x, first))
-    if plucked:
-        for n in plucked:
+    for some, play in ((plucked, partial(_one_by_one, made.plucked)), (struck, partial(_with_the_wood, made))):
+        for n in some:
             n.harmonic = 0
-        groups = _groups(plucked)
-        lost += _neck(groups, made.plucked, played)
+        groups = _groups(some)
+        lost += _neck(groups, made.plucked, played) if groups else []
         if groups:
-            found.append(_one_by_one(made.plucked, groups, seconds, pool, say))
-    if not found:
-        raise ScoreError("no note of this staff can be played on this instrument")
-    first = min(start for _, start in found)
-    at = [round((start - first) * FS) for _, start in found]
-    out = np.zeros(max(k + len(x) for k, (x, _) in zip(at, found)))
-    for k, (x, _) in zip(at, found):
-        out[k:k + len(x)] += x
-    return out, first, lost
+            _limit([n for g in groups for n in g], p.open)
+            found.append(play(groups, seconds, pool, say))
+    return found, lost
 
 
 def _second(seconds):
@@ -337,6 +362,24 @@ def _note(job):
             whole[..., :out.shape[-1]] += out
         out = whole
     return out
+
+
+def _with_the_wood(made, groups, seconds, pool, say):
+    """(sound, its first instant in s) of the notes played col legno."""
+    starts, jobs = plan(groups, seconds, made.plucked)
+    notes = [n for g in groups for n in g]
+    first = min(n.start for n in notes)
+    jobs = [(made.bowed.player, n.technique, string, fingers, n.strength, stop, bends) for n, (_, string, fingers, _, stop, bends) in zip(notes, jobs)]
+    sounds = []
+    for k, x in enumerate(pool.map(wood.render, jobs, chunksize=2), 1):
+        sounds.append(x)
+        if k % 20 == 0 or k == len(jobs):
+            say(f"{k} of {len(jobs)} notes with the wood")
+    at = [int(t * FS) for t in starts]
+    out = np.zeros(max(k + len(x) for k, x in zip(at, sounds)))
+    for k, x in zip(at, sounds):
+        out[k:k + len(x)] += x
+    return out, first
 
 
 def _one_by_one(p, groups, seconds, pool, say):

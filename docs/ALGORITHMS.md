@@ -1067,6 +1067,12 @@ what the player does, `notation/render.py` plays it with the engine. These are p
 - **Expression**, which can be set from 0 to 200 %: the first beat of a bar a little louder, slurs that grow and fade, higher notes slightly louder. These follow the general idea of the KTH performance rules, with our own values, set by judgement and not yet by listening.
 - **Bow:** a slur is one bow, notes without slur have their own. Hairpins change speed and force inside a note. Staccato, spiccato, tremolo, sul ponticello, sul tasto, pizzicato, natural and
   artificial harmonics, trills, mordents, turns and slides are played. A string cannot be prepared for a harmonic and for high stops at once: a harmonic is a part computed apart, and is pressed as an ordinary note where that fails.
+- **Wood of the bow** (`notation/wood.py`), where "col legno" is written or from the start of the staff. Each note is a computation of its own. *Struck* (battuto, the usual meaning): the free mass of 4 g with hard contact of
+  "Fingering and articulations", so the note is short, thin and in tune: 10 to 20 dB softer than the bow over one second. *Drawn* (tratto, when that word is written): a bow stroke with 8 % of the friction of rosin on 2 mm of uneven
+  contact, faster and heavier than usual. It is 5 to 25 dB softer than the bow, with a pitch that comes and goes. No measurement of either contact was found: the values are assumed. The noise of the wood itself is not modelled.
+- **Mute**, where "con sord." is written, or for the whole staff, or never. It is a mass on top of the bridge ("Bridge of the violin family"): 6.44 g on the violin, a classic ebony mute weighed by Acta Acustica 2025. Those of the other
+  instruments follow the mass of the bridge to the power 0.6, assumed: 8, 22 and 44 g. Muted and open notes are computed on two instruments and added. The violin and viola lose 11 to 16 dB from 1.5 to 6 kHz, the cello 5 to 8 dB from 0.7 to 3 kHz and the double bass about 4 dB from 0.3 to 3 kHz.
+  The change of the A-weighted level is only -0.7 to +3 dB with the same bow, where the article measured a violin 28 % less loud with this mute: ours changes the colour more than the level.
 - **Plucked strings:** short slurs, hammer-ons, pull-offs, slides and ornaments are made by the left hand. Where the filters of a thick string leave no room for the curve (first string of the folk guitar five semitones up from the fourth fret, for instance), the arrival note is plucked again.
 - **Keyboards:** two staves can be chosen together. The sustain pedal is followed on the piano.
 - **Range:** a staff that does not fit moves by octaves, unless a transposition is given. A note that the hand cannot take is left out and named in the report.
@@ -1074,6 +1080,7 @@ what the player does, `notation/render.py` plays it with the engine. These are p
   Each file has its own gain: the balance between staves is to be set in the mix.
 - **Tried:** 807 scores of the music21 corpus: 788 read, the 19 others hold no note. On four excerpts, the pitch of the measured notes is within 5 cents at the median, the resolution of the check;
   1 of 52 notes on the violin, 2 of 35 on the cello and 2 of 147 on the guitar were further off, short or covered by others. One minute of guitar takes 25 s on 4 cores, 30 s of cello about 20 s, 12 bars of piano 36 s. **Not listened to yet.**
-- **Not played, and said in the report when seen:** mutes, col legno (plucked instead), harmonics of plucked strings, slides on keyboards.
+- **Not played, and said in the report when seen:** harmonics of plucked strings, slides on keyboards.
   Percussion without pitch, cue notes, swing and lyrics are ignored. Very short high spiccato notes of the cello can lack a clear pitch.
 - **Source:** A. Friberg, R. Bresin, J. Sundberg, [Overview of the KTH rule system for musical performance](https://doaj.org/article/b9777deda14d4bfd918b6112f9f21c85), 2006.
+  Masses and loudness of violin mutes: [Acta Acustica 9, 2025, table 1](https://acta-acustica.edpsciences.org/articles/aacus/full_html/2025/01/aacus250004/T1.html).

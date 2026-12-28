@@ -533,6 +533,8 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
   - The full claims, the family outside the United States and the official register must be read **before any public distribution**.
 - **Expired according to Google Patents:** US7105733 and US7439441 ("Musical notation system", priority 2002-06-11). US7589271, same family: page not read.
 - **Not used:** US6911591 (rendition style found from the lengths and gaps of the notes), seen in summary, dates not seen. Here the score states the articulations.
+- **Col legno and mute** (one web query): the struck string, the bow and the mass on the bridge are those of the engine, with other values. The query gave US5359146 (smoothly varying parameters, priority 1991-02-19: expired according to Google Patents)
+  and US4449438 and US4667560, which are mutes to put on an instrument, not sound synthesis; claims not read. Nothing on synthesis of either was seen.
 - A screening, not an exhaustive search, and not a legal opinion. VS-P06 remains open for the engine.
 
 ## 7. Required pre-implementation/pre-release workflow

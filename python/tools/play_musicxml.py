@@ -2,7 +2,7 @@
 
 Usage: python python/tools/play_musicxml.py SCORE.mxl                                  (lists the staves)
        python python/tools/play_musicxml.py SCORE.mxl OUTPUT.wav --staff 1 [--instrument violin]
-           [--room chamber_hall] [--bars 1-8] [--transpose SEMITONES] [--speed 100] [--expression 100] [--pizzicato]
+           [--room chamber_hall] [--bars 1-8] [--transpose SEMITONES] [--speed 100] [--expression 100] [--play-with col-legno] [--mute on]
        python python/tools/play_musicxml.py SCORE.mxl FOLDER --staff all               (one file per staff)
 Several numbers after --staff are played together on one instrument, such as the two staves of a piano. Without --instrument, it is
 chosen from the name of the part. The slurs, dynamics, articulations, ornaments, repeats and tempo marks of the score are followed.
@@ -21,7 +21,7 @@ from pathlib import Path
 
 from vibestrings.audition import note_name
 from vibestrings.notation import musicxml, render
-from vibestrings.notation.interpret import Reading
+from vibestrings.notation.interpret import TECHNIQUES, Reading
 from vibestrings.notation.musicxml import ScoreError
 from vibestrings.presets.fields import PresetError
 from vibestrings.presets.library import Library, slug
@@ -46,7 +46,9 @@ def main():
     p.add_argument("--transpose", type=int, metavar="SEMITONES", help="without it, the staff moves by octaves if it is out of the range")
     p.add_argument("--speed", type=float, default=100.0, metavar="PERCENT")
     p.add_argument("--expression", type=float, default=100.0, metavar="PERCENT", help="0: as written, 200: twice the usual")
-    p.add_argument("--pizzicato", action="store_true", help="a bowed instrument is plucked until the score says arco")
+    p.add_argument("--play-with", choices=["bow", *(t.replace(" ", "-") for t in TECHNIQUES[1:])], default="bow",
+                   help="a bowed instrument starts this way, until the score says something else (arco, pizz., col legno...). col-legno: the stick strikes; col-legno-tratto: it is drawn")
+    p.add_argument("--mute", choices=["score", "on", "off"], default="score", help="of a bowed instrument. score: where con sord. and senza sord. are written")
     p.add_argument("--workers", type=int, help="processes; all the cores by default")
     args = p.parse_args()
     try:
@@ -59,7 +61,8 @@ def main():
         if not 10 <= args.speed <= 1000 or not 0 <= args.expression <= 200:
             sys.exit("--speed is between 10 and 1000, --expression between 0 and 200")
         first, _, last = (args.bars or "").partition("-")
-        reading = Reading(first or None, last or (first or None), args.transpose, args.speed / 100, args.expression / 100, args.pizzicato)
+        reading = Reading(first or None, last or (first or None), args.transpose, args.speed / 100, args.expression / 100,
+                          "" if args.play_with == "bow" else args.play_with.replace("-", " "), {"on": True, "off": False}.get(args.mute))
         jobs = [((1,), Path(args.output))]
         if args.staff == ["all"]:
             Path(args.output).mkdir(parents=True, exist_ok=True)

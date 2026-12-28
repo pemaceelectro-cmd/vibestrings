@@ -1,7 +1,6 @@
 """The « Score » tab: a staff of a MusicXML file, an instrument, and a WAV file."""
 from __future__ import annotations
 
-import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, ttk
 
@@ -14,6 +13,8 @@ from .widgets import Flow, Tip
 
 FILES = [("MusicXML scores", "*.musicxml *.mxl *.xml"), ("All files", "*.*")]
 ROOMS = {"No room (dry)": render.DRY, "Small room": "small_room", "Chamber hall": "chamber_hall", "Concert hall": "concert_hall", "Church": "church"}
+WAYS = {"Bow": "", "Pizzicato": "pizzicato", "Col legno, struck": "col legno", "Col legno, drawn": "col legno tratto"}
+MUTES = {"As in the score": None, "On": True, "Off": False}
 POLL = 100                       # ms
 
 
@@ -54,9 +55,10 @@ class ScoreTab(ttk.Frame):
         self.speed = self._entry("Speed, %", 5, "100", "100 % is the tempo of the score. 10 to 1000.")
         self.expression = self._entry("Expression, %", 5, "100", "Accents of the bar, shape of the slurs, last bar that slows down. 0: only what is written. Up to 200.")
         self.transpose = self._entry("Transpose, semitones", 5, "", "Empty: by octaves, only if the staff is out of the range of the instrument.")
-        self.plucked = tk.StringVar(self, "no")
-        self.pizzicato = ttk.Checkbutton(self.options, text="Pizzicato", variable=self.plucked, onvalue="yes", offvalue="no")
-        Tip(self.pizzicato, "A bowed instrument is plucked until the staff says « arco ».", self.theme)
+        self.way = self._combo("Play with", 17, "How a bowed instrument starts, until the staff says something else, such as « arco » or « pizz. ». Col legno: with the wood of the bow.", list(WAYS))
+        self.way.current(0)
+        self.mute = self._combo("Mute", 14, "On the bridge of a bowed instrument. As in the score: where « con sord. » and « senza sord. » are written.", list(MUTES))
+        self.mute.current(0)
         self.options.ready()
         actions = Flow(self, self.theme)
         actions.pack(fill="x", padx=px(6), pady=(px(2), px(6)))
@@ -162,7 +164,7 @@ class ScoreTab(ttk.Frame):
         move = self._number(self.transpose, "Transpose", -60, 60)
         first, last = self.first.get().strip() or None, self.last.get().strip() or None
         reading = Reading(first, last, None if move is None else round(move), self._number(self.speed, "Speed", 10, 1000, 100.0) / 100,
-                          self._number(self.expression, "Expression", 0, 200, 100.0) / 100, self.plucked.get() == "yes")
+                          self._number(self.expression, "Expression", 0, 200, 100.0) / 100, WAYS[self.way.get()], MUTES[self.mute.get()])
         doc = self.app.library.load("instrument", self._instrument())
         return render.Request(self.path, self.chosen(), doc, *self.app.library.parts(doc), reading, ROOMS[self.room.get()])
 

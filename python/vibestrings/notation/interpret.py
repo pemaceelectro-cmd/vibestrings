@@ -27,7 +27,11 @@ TEMPI = (("grave", 40), ("largo", 48), ("larghetto", 60), ("lento", 52), ("langs
 SLOWER = re.compile(r"\b(rit|ritard|ritardando|riten|ritenuto|rall|rallent|rallentando|allarg|allargando|slentando|calando|morendo|smorz|smorzando|cedez|cédez|retenu)\b")
 FASTER = re.compile(r"\b(accel|accelerando|string|stringendo|stretto|pressez|serrez)\b")
 LOUDER = re.compile(r"\b(cresc|crescendo)\b")
+MUTED = re.compile(r"\b((con|with|avec|mit) (la |the )?(sord|sordin|sordino|sordini|mute|mutes|sourdine|sourdines|dämpfer)|mettez l\w+ sourdines?|mute on)\b")
+BARE = re.compile(r"\b((senza|via|without|sans|ohne|levare|togliere|ôtez|otez|enlevez|retirez) (il |la |les? )?(sord|sordin|sordino|sordini|mute|mutes|sourdine|sourdines|dämpfer)|mute off)\b")
+LEGNO = re.compile(r"\bcol(l'|l’)? ?legno|\bc\. ?l\. ?[bt]\b|\b(mit|mit dem) holz\b|\bavec le bois\b")
 SOFTER = re.compile(r"\b(dim|dimin|diminuendo|decresc|decrescendo|calando|morendo|smorz|smorzando|perdendosi)\b")
+TECHNIQUES = ("", "pizzicato", "col legno", "col legno tratto")
 TRILL = 0.075                    # s, for each note of a trill
 GRACE = 0.085                    # s, of a quick grace note, at most
 CELL = QUARTER // 8              # ticks: the tempo is taken as constant on this length
@@ -41,7 +45,12 @@ class Reading:
     transpose: int | None = None # semitones; None: by octaves, only if the staff is out of the range of the instrument
     pace: float = 1.0            # 2 is twice as fast
     expression: float = 1.0      # 0: as written; 1: usual; 2: twice as much
-    pizzicato: bool = False      # a bowed instrument starts plucked, until the staff says "arco"
+    technique: str = ""          # how a bowed instrument starts, until the staff says something else: "" is the bow, or see TECHNIQUES
+    mute: bool | None = None     # on the bridge of a bowed instrument; None: where the staff asks for it
+
+    def __post_init__(self):
+        if self.technique not in TECHNIQUES:
+            raise ScoreError(f"the technique at the start is one of: {', '.join(TECHNIQUES[1:])}")
 
 
 @dataclass
@@ -284,15 +293,15 @@ def loudness(flow, part, staff):
 
 
 def technique_line(flow, part, staff, reading):
-    """[(tick, technique, place of the bow, vibrato, tenth of staccato)] and what is written and not played."""
-    state = {"technique": "pizzicato" if reading.pizzicato else "", "place": 1.0, "vibrato": 1.0, "short": 1.0}
-    out, missing = [(-1, dict(state))], set()
+    """[(tick, {technique, place of the bow, vibrato, share of a short note, mute})]."""
+    state = {"technique": reading.technique, "place": 1.0, "vibrato": 1.0, "short": 1.0, "mute": bool(reading.mute)}
+    out = [(-1, dict(state))]
     for at, d in sorted(((a, d) for a, d in flow.items(part.directions) if d.kind == "words" and d.staff in (None, staff)), key=lambda x: x[0]):
         w, new = plain(d.value), {}
         if re.search(r"\bpizz", w):
             new["technique"] = "pizzicato"
-        elif re.search(r"\bcol(l'| )?legno", w):
-            new["technique"] = "col legno"
+        elif LEGNO.search(w):
+            new["technique"] = "col legno tratto" if "tratto" in w or re.search(r"\bc\. ?l\. ?t\b", w) else "col legno"
         elif re.search(r"\b(arco|coll'arco|col arco)\b", w) and "punto" not in w:
             new["technique"] = ""
         elif re.search(r"\btrem\b|\btremolo\b", w):
@@ -315,12 +324,12 @@ def technique_line(flow, part, staff, reading):
             new["short"] = 0.8 if "non legato" in w else 1.0
         if re.search(r"\b(ord|ordinario|nat|naturale|modo ord|normale)\b", w):
             new = {"technique": "", "place": 1.0, "vibrato": 1.0, "short": 1.0}
-        if re.search(r"\bcon sord", w):
-            missing.add("con sordino")
+        if reading.mute is None and (MUTED.search(w) or BARE.search(w)):
+            new["mute"] = not BARE.search(w)
         if new:
             state.update(new)
             out.append((at, dict(state)))
-    return out, missing
+    return out
 
 
 class _Voices:
@@ -431,9 +440,7 @@ def interpret(score, staves, reading=Reading(), kind="bowed"):
         voices.read(s.part, s.staff)
         mine = [n for n in voices.notes[first:] if flow.start <= n.on < flow.end or (n.on < flow.start < n.off and n.grace)]
         line, hits = loudness(flow, s.part, s.staff)
-        ways, missing = technique_line(flow, s.part, s.staff, reading)
-        if kind == "bowed":
-            remarks |= missing
+        ways = technique_line(flow, s.part, s.staff, reading)
         times = [at for at, _ in ways]
         middle = np.mean([n.pitch for n in mine]) if mine else 0.0
         for n in mine:
@@ -446,6 +453,8 @@ def interpret(score, staves, reading=Reading(), kind="bowed"):
                     pedals.append((at, d.value))
     if not notes:
         raise ScoreError("there is no note to play in these bars")
+    if kind != "bowed" and reading.mute:
+        remarks.add("mute")
     notes = _together(notes, kind, time)
     if kind == "plucked":
         for n in notes:
@@ -508,7 +517,7 @@ def _sound(n, line, hits, way, bar, time, kind, much, middle, remarks):
         remarks.add("harmonics")
     # A string number only makes sense on the instrument that the tablature was written for: see `render`.
     out = Sound(n.on, max(n.on + 1, off), n.pitch, n.voice, round(level), _ornament(n, off, time), n.string, bow=n.slur if n.slur is not None else -1,
-                strength=_strength(level) if kind == "bowed" else None, swell=swell, technique=technique, place=way["place"], vibrato=way["vibrato"],
+                strength=_strength(level) if kind == "bowed" else None, swell=swell, technique=technique, place=way["place"], vibrato=way["vibrato"], mute=kind == "bowed" and way["mute"],
                 harmonic=int(harmonic and not technique))
     if "slide" in marks and kind != "keys":
         out.slide = True

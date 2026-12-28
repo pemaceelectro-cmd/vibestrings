@@ -117,6 +117,7 @@ The "Score" tab plays a staff of a MusicXML file and writes it to a WAV file, 48
 
 - "Open score…" takes `.musicxml`, `.xml` and `.mxl`. Choose a staff in the list; the instrument is proposed from its name and can be changed, for one of yours too.
   Ctrl+click adds a staff on the same instrument, such as the left hand of a piano.
+- "Play with" is how a bowed instrument starts: bow, pizzicato, or the wood of the bow, struck or drawn. "Mute" follows the score, or is on or off for the whole staff.
 - "Listen" computes and plays, "Create WAV…" writes the file; the same request is not computed twice. Try a few bars first, for example 1 to 8: on 4 cores a staff takes from half its length to several times its length.
 - The files of the staves of a score start together, with or without a room, so that they can be put side by side in a sequencer.
 - The line at the bottom says what was left out: notes out of range, signs that are not played.

@@ -39,6 +39,7 @@ class Sound:
     technique: str = ""              # one of `bowed.TECHNIQUES`
     place: float = 1.0               # of the bow, see `bowed.Note`
     vibrato: float = 1.0             # depth, relative
+    mute: bool = False               # on the bridge
     harmonic: int = 0                # partial left by a light finger; `pitch` is then that of the stopped string
     slide: bool = False              # the finger slides to the next note: already in `bends`
     legato: bool = False             # the next note is made by the left hand alone, on a plucked string

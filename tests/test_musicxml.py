@@ -8,10 +8,11 @@ import pytest
 
 from vibestrings.calibration.pitch import period_cents
 from vibestrings.notation import interpret as reading
-from vibestrings.notation import musicxml, render
+from vibestrings.notation import musicxml, render, wood
 from vibestrings.notation.interpret import Reading, interpret
 from vibestrings.notation.musicxml import QUARTER, Bar, ScoreError, unfold
 from vibestrings.performance import bowing
+from vibestrings.performance.bowed import Note
 from vibestrings.presets.library import Library
 
 Q = 4                                                    # divisions of the files written here
@@ -200,7 +201,7 @@ def test_measured_and_fast_tremolo(tmp_path):
 def test_techniques_are_read_from_the_words(tmp_path):
     p = played(tmp_path, words("pizz.") + n("G4") + words("arco") + n("G4") + words("sul pont.") + n("G4") + words("ord. senza vib.") + n("G4"))
     assert [(x.technique, x.place < 1) for x in p.notes] == [("pizzicato", False), ("", False), ("", True), ("", False)]
-    assert played(tmp_path, n("G4", 16), pizzicato=True).notes[0].technique == "pizzicato"
+    assert played(tmp_path, n("G4", 16), technique="pizzicato").notes[0].technique == "pizzicato"
 
 
 def test_bars_are_chosen_by_their_numbers(tmp_path):
@@ -311,3 +312,45 @@ def test_passages_are_not_cut_inside_a_slur(tmp_path):
     groups = [[bowing.Bowed(**vars(x))] for x in p.notes]
     parts = bowing.cut(groups, p.bar, 100)
     assert [len(x) for x in parts] == [2, 1, 1] and all(a[-1].off <= b[0].on for a, b in pairwise(parts))
+
+
+# --- the wood of the bow, and the mute
+
+def test_the_staff_asks_for_the_wood_and_the_mute(tmp_path):
+    bar = words("con sord.") + n("G4") + words("col legno battuto") + n("G4") + words("col legno tratto") + n("G4") + words("arco, senza sordino") + n("G4")
+    p = played(tmp_path, bar)
+    assert [(x.technique, x.mute) for x in p.notes] == [("", True), ("col legno", True), ("col legno tratto", True), ("", False)]
+    assert all(x.mute for x in played(tmp_path, bar, mute=True).notes) and not any(x.mute for x in played(tmp_path, bar, mute=False).notes)
+    sign = '<direction><direction-type><string-mute type="{}"/></direction-type></direction>'
+    p = played(tmp_path, sign.format("on") + n("G4", 8) + sign.format("off") + n("G4", 8), technique="col legno")
+    assert [(x.technique, x.mute) for x in p.notes] == [("col legno", True), ("col legno", False)]
+    assert not played(tmp_path, bar, kind="plucked").notes[0].mute
+    with pytest.raises(ScoreError):
+        Reading(technique="spoon")
+
+
+@pytest.mark.parametrize("id_, technique, softer", [("violin", "col legno", 6), ("cello", "col legno tratto", 3)])
+def test_the_wood_is_in_tune_and_softer_than_the_bow(tmp_path, id_, technique, softer):
+    library = Library()
+    doc = library.load("instrument", id_)
+    player = library.build(doc).bowed.player
+    bowed = player.phrase([Note(player.open[1] + 5, 2)], 0.5)
+    x = wood.render((player, technique, 1, (0, 5, 0, 0), 1.0, 1.0, ((0.5, 2),)))
+    for start, pitch in ((0.0, player.open[1] + 5), (0.5, player.open[1] + 7)):
+        off, repeats = heard(x, start, 0.5, pitch)
+        assert abs(off) < 20 and repeats > 0.5
+    level = [20 * np.log10(np.sqrt(np.mean(y[4800:43200] ** 2))) for y in (bowed, x)]
+    assert level[0] - level[1] > softer
+
+
+def test_the_mute_darkens_the_violin(tmp_path):
+    path = written(tmp_path, ("Violin", [n("A4", 16)]))
+    share = []
+    for mute in (False, True):
+        x = render.render(ask(path, "violin", mute=mute), workers=1).sound[24000:90000]
+        assert abs(period_cents(x, 48000, 440.0)[0]) < 10
+        power, f = np.abs(np.fft.rfft(x)) ** 2, np.fft.rfftfreq(len(x), 1 / 48000)
+        share.append(power[(f > 2000) & (f < 6000)].sum() / power.sum())
+    assert share[1] < 0.5 * share[0]
+    done = render.render(ask(written(tmp_path, ("Violin", [n("A4", 8) + words("con sord.") + n("A4", 8)])), "violin"), workers=1)
+    assert done.notes == 2 and not done.remarks

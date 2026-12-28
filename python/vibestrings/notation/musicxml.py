@@ -394,6 +394,8 @@ class _Reader:
                 if words:
                     add("words", words)
                     self._jump_words(words.lower())
+            elif kind.tag == "string-mute":
+                add("words", "con sord." if kind.get("type") == "on" else "senza sord.")
             elif kind.tag == "pedal":
                 add("pedal", kind.get("type"))
             elif kind.tag in ("segno", "coda"):
