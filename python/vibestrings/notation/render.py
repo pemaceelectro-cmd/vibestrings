@@ -9,6 +9,7 @@ import multiprocessing
 import os
 import re
 import wave
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field, replace
 from functools import partial
@@ -101,6 +102,8 @@ class Result:
     moved: int = 0               # semitones
     remarks: list = field(default_factory=list)      # what is written and not played
 
+    ways: dict = field(default_factory=dict)         # notes by technique, apart from the plain bow
+
     @property
     def seconds(self):
         return len(self.sound) / FS
@@ -108,6 +111,8 @@ class Result:
     def report(self):
         """What the person should know, in a few sentences."""
         out = [f"{self.notes} notes, {int(self.seconds // 60)} min {self.seconds % 60:02.0f} s"]
+        if self.ways:
+            out.append("of which " + ", ".join(f"{count} {name}" for name, count in self.ways.items()))
         if self.moved:
             out.append(f"moved by {self.moved:+d} semitones to fit the instrument")
         if self.refused:
@@ -162,6 +167,8 @@ def render(request, say=lambda text: None, workers=None):
     if not played.notes:
         raise ScoreError("no note of this staff is in the range of the instrument")
     count, share = len(played.notes), 1.0
+    ways = Counter(n.technique for n in played.notes if n.technique)
+    ways += Counter({"with the mute": sum(n.mute for n in played.notes)})
     if kind == "keys":
         say(f"{count} notes on one keyboard. The whole piece is one computation, without steps")
         sound, first, lost = _keys(made, played)
@@ -185,7 +192,7 @@ def render(request, say=lambda text: None, workers=None):
     if not top:
         raise ScoreError("this staff makes no sound")
     refused = sorted(refused + lost, key=lambda n: n.on)
-    return Result((sound * (share * PEAK / top)).astype(np.float32), count - len(lost), refused, moved, played.remarks)
+    return Result((sound * (share * PEAK / top)).astype(np.float32), count - len(lost), refused, moved, played.remarks, dict(ways))
 
 
 def _groups(notes):

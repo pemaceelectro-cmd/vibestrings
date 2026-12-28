@@ -354,6 +354,46 @@ def test_the_mute_darkens_the_violin(tmp_path):
         share.append(power[(f > 2000) & (f < 6000)].sum() / power.sum())
     assert share[1] < 0.5 * share[0] and level[0] - level[1] > 4
     done = render.render(ask(written(tmp_path, ("Violin", [n("A4", 8) + words("con sord.") + n("A4", 8)])), "violin", expression=0.0), workers=1)
+    assert done.ways == {"with the mute": 1} and "1 with the mute" in done.report()
     assert done.notes == 2 and not done.remarks and 0.85 < np.max(np.abs(done.sound)) < 0.9
     first, second = (np.sqrt(np.mean(done.sound[int((render.LEAD + t) * 48000):][:48000] ** 2)) for t in (0.1, 1.3))
     assert 20 * np.log10(first / second) > 4
+
+
+# --- pizzicato and col legno, as programs and people write them
+
+@pytest.mark.parametrize("text, technique", [
+    ("pizz.", "pizzicato"), ("Pizzicato", "pizzicato"), ("pizzicatto", "pizzicato"), ("piz.", "pizzicato"), ("(pizz.)", "pizzicato"), ("arco pizz.", "pizzicato"),
+    ("col legno", "col legno"), ("con legno", "col legno"), ("Con Legno", "col legno"), ("legno", "col legno"), ("col legno batt.", "col legno"), ("c.l.", "col legno"),
+    ("c. l. battuto", "col legno"), ("col l.", "col legno"), ("mit dem Holz", "col legno"), ("con legno tratto", "col legno tratto"), ("c.l.t.", "col legno tratto"),
+    ("col legno gestrichen", "col legno tratto"),
+    ("arco", ""), ("coll'arco", ""), ("pizz. - arco", ""), ("senza legno", ""), ("non pizz.", ""), ("legato", None), ("al tallone", None), ("cl. solo", None), ("poco rit.", None)])
+def test_words_for_the_techniques(text, technique):
+    assert reading.technique_of(reading.plain(text)) == technique
+
+
+def test_techniques_told_by_other_signs_than_words(tmp_path):
+    def ways(*bars, **kw):
+        return [x.technique for x in played(tmp_path, *bars, **kw).notes]
+    hint = '<sound pizzicato="{}"/>'
+    split = "<direction><direction-type><words>con </words><words>legno</words></direction-type></direction>"
+    # The wood comes with "no pizzicato" for playback: it stays wood, until the bow is asked for.
+    assert ways(words("pizz.", hint.format("yes")) + n("G4", 8) + words("col legno", hint.format("no")) + n("G4", 8), split + n("G4", 8) + words("", hint.format("no")) + n("G4", 8)) == \
+        ["pizzicato", "col legno", "col legno", ""]
+    assert ways(hint.format("yes") + n("G4", 8) + hint.format("no") + n("G4", 8)) == ["pizzicato", ""]
+    assert ways(hint.format("no") + n("G4", 16), technique="col legno") == ["col legno"]
+    program = '<sound><midi-instrument id="P0-I1"><midi-program>{}</midi-program></midi-instrument></sound>'
+    assert ways(program.format(46) + n("G4", 8) + program.format(41) + n("G4", 8)) == ["pizzicato", ""]
+    assert ways(n("G4", 8).replace("<note", '<note pizzicato="yes"', 1) + n("G4", 8)) == ["pizzicato", ""]
+    assert ways(n("G4", 8, "<technical><other-technical>con legno</other-technical></technical>") + n("G4", 8)) == ["col legno", ""]
+    assert ways(n("G4", 16), name="Violins pizz.") == ["pizzicato"]
+    assert ways(words("con legno") + n("G4", 16), n("G4", 16), first="2") == ["col legno"]        # asked for before the first bar chosen
+
+
+def test_notes_given_to_a_pizzicato_instrument(tmp_path):
+    path = written(tmp_path, ("Violin", [n("G4", 8).replace("<duration>8</duration>", '<duration>8</duration><instrument id="B"/>') +
+                                         n("G4", 8).replace("<duration>8</duration>", '<duration>8</duration><instrument id="A"/>')]))
+    listed = "".join(f'<score-instrument id="{i}"><instrument-name>{name}</instrument-name></score-instrument>' for i, name in (("A", "Violin"), ("B", "Violin pizz.")))
+    programs = "".join(f'<midi-instrument id="{i}"><midi-program>{p}</midi-program></midi-instrument>' for i, p in (("A", 41), ("B", 46)))
+    path.write_text(path.read_text().replace("</part-name>", f"</part-name>{listed}{programs}"))
+    assert [x.technique for x in interpret(musicxml.read(path), [1], Reading()).notes] == ["pizzicato", ""]

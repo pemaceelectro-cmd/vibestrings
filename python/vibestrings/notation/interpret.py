@@ -29,7 +29,11 @@ FASTER = re.compile(r"\b(accel|accelerando|string|stringendo|stretto|pressez|ser
 LOUDER = re.compile(r"\b(cresc|crescendo)\b")
 MUTED = re.compile(r"\b((con|with|avec|mit) (la |the )?(sord|sordin|sordino|sordini|mute|mutes|sourdine|sourdines|dämpfer)|mettez l\w+ sourdines?|mute on)\b")
 BARE = re.compile(r"\b((senza|via|without|sans|ohne|levare|togliere|ôtez|otez|enlevez|retirez) (il |la |les? )?(sord|sordin|sordino|sordini|mute|mutes|sourdine|sourdines|dämpfer)|mute off)\b")
-LEGNO = re.compile(r"\bcol(l'|l’)? ?legno|\bc\. ?l\. ?[bt]\b|\b(mit|mit dem) holz\b|\bavec le bois\b")
+# Spellings vary, and so do mistakes: "con legno" is as frequent as "col legno".
+PLUCK = re.compile(r"\b(pizz|pizi|pizz?ic|piz\b|pincé|pince\b|pincez|gezupft|gez\b)")
+LEGNO = re.compile(r"\blegn[oi]\b|\blengo\b|\bcollegno|\bc\. ?l\b|\bcol\.? l\b|\b(mit|am|with|avec|on)( the| dem| le)? (holz|wood|bois)\b")
+DRAWN = re.compile(r"\btratt|\bc\. ?l\. ?t\b|\bgestrichen|\bdrawn\b")
+BOW = re.compile(r"\b(arco|coll'arco|crin[ei]|archet|bogen|gestrichen|with (the )?bow)\b|\b(senza|non|sans|ohne|no) (pizz|(col |il |le )?(legno|holz|bois))")
 SOFTER = re.compile(r"\b(dim|dimin|diminuendo|decresc|decrescendo|calando|morendo|smorz|smorzando|perdendosi)\b")
 TECHNIQUES = ("", "pizzicato", "col legno", "col legno tratto")
 TRILL = 0.075                    # s, for each note of a trill
@@ -292,22 +296,43 @@ def loudness(flow, part, staff):
     return line, hits
 
 
+def _is_plucked(part):
+    """The whole part is a pizzicato, such as "Violin I pizz." with no bowed instrument beside."""
+    return bool(PLUCK.search(plain(part.name))) or bool(part.plucked) and all(part.plucked.values())
+
+
+def technique_of(words):
+    """The one of TECHNIQUES, or another of `bowed`, that some words ask for; None if they say nothing of it."""
+    if LEGNO.search(words) and not re.search(r"\b(senza|non|sans|ohne|no) ", words):
+        return "col legno tratto" if DRAWN.search(words) else "col legno"
+    if BOW.search(words) and "punto" not in words and "punta" not in words:
+        # "pizz. (arco)" and "arco, pizz." at the same place: the last word counts.
+        pluck = [m.start() for m in PLUCK.finditer(words)]
+        return "pizzicato" if pluck and pluck[-1] > [m.end() for m in BOW.finditer(words)][-1] else ""
+    if PLUCK.search(words):
+        return "pizzicato"
+    if re.search(r"\btrem\b|\btremolo\b", words):
+        return "tremolo"
+    return "spiccato" if re.search(r"\bspicc", words) else None
+
+
 def technique_line(flow, part, staff, reading):
     """[(tick, {technique, place of the bow, vibrato, share of a short note, mute})]."""
-    state = {"technique": reading.technique, "place": 1.0, "vibrato": 1.0, "short": 1.0, "mute": bool(reading.mute)}
-    out = [(-1, dict(state))]
-    for at, d in sorted(((a, d) for a, d in flow.items(part.directions) if d.kind == "words" and d.staff in (None, staff)), key=lambda x: x[0]):
+    start = reading.technique or ("pizzicato" if _is_plucked(part) else "")
+    state = {"technique": start, "place": 1.0, "vibrato": 1.0, "short": 1.0, "mute": bool(reading.mute)}
+    out, told = [(-1, dict(state))], _is_plucked(part)
+    found = [(at, d) for at, d in flow.items(part.directions) if d.kind in ("words", "pizzicato") and d.staff in (None, staff)]
+    # The words after the hints for playback at the same place: "col legno" often comes with "no pizzicato".
+    for at, d in sorted(found, key=lambda x: (x[0], x[1].kind == "words")):
+        if d.kind == "pizzicato":
+            if d.value or told:                  # nothing to leave yet: the choice of the person holds
+                state["technique"], told = "pizzicato" if d.value else "", True
+                out.append((at, dict(state)))
+            continue
         w, new = plain(d.value), {}
-        if re.search(r"\bpizz", w):
-            new["technique"] = "pizzicato"
-        elif LEGNO.search(w):
-            new["technique"] = "col legno tratto" if "tratto" in w or re.search(r"\bc\. ?l\. ?t\b", w) else "col legno"
-        elif re.search(r"\b(arco|coll'arco|col arco)\b", w) and "punto" not in w:
-            new["technique"] = ""
-        elif re.search(r"\btrem\b|\btremolo\b", w):
-            new["technique"] = "tremolo"
-        elif re.search(r"\bspicc", w):
-            new["technique"] = "spiccato"
+        asked = technique_of(w)
+        if asked is not None:
+            new["technique"], told = asked, True
         if re.search(r"\bsul? pont|\bsul ponticello", w):
             new["place"] = 0.55
         elif re.search(r"\bsul? tast|\bflautando", w):
@@ -482,6 +507,11 @@ def _sound(n, line, hits, way, bar, time, kind, much, middle, remarks):
     level += 14 * ("accent" in marks) + 20 * ("strong-accent" in marks) + 3 * ("tenuto" in marks) + 10 * ("snap-pizzicato" in marks)
     level = float(min(127, max(8, level)))
     technique = way["technique"] if kind == "bowed" else ""
+    if kind == "bowed" and "pizzicato" in marks and (marks["pizzicato"] or technique == "pizzicato"):
+        technique = "pizzicato" if marks["pizzicato"] else ""
+    if kind == "bowed" and "words" in marks:             # a sign of this note alone
+        asked = technique_of(plain(marks["words"]))
+        technique = technique if asked is None else asked
     if "snap-pizzicato" in marks and kind == "bowed":
         technique = "pizzicato"
     # Length: how much of the note sounds.

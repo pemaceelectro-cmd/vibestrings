@@ -19,6 +19,7 @@ SHARPS = "FCGDAEB"
 TYPES = {"whole": 4, "half": 2, "quarter": 1, "eighth": Fraction(1, 2), "16th": Fraction(1, 4), "32nd": Fraction(1, 8), "64th": Fraction(1, 16),
          "128th": Fraction(1, 32), "breve": 8}
 ACCIDENTALS = {"sharp": 1, "natural": 0, "flat": -1, "double-sharp": 2, "sharp-sharp": 2, "flat-flat": -2, "double-flat": -2}
+PIZZICATO, BOWED = 46, (41, 42, 43, 44, 45, 49, 50)                 # General MIDI programs, from 1
 ORNAMENTS = {"trill-mark": "trill", "mordent": "mordent", "inverted-mordent": "inverted mordent", "turn": "turn", "delayed-turn": "delayed turn",
              "inverted-turn": "inverted turn", "delayed-inverted-turn": "delayed inverted turn"}
 
@@ -56,7 +57,7 @@ class Direction:
     """A sign written over or under the staff."""
     at: int
     staff: int | None
-    kind: str                    # dynamic, wedge, words, tempo, pedal
+    kind: str                    # dynamic, wedge, words, tempo, pedal, pizzicato (yes or no, a playback hint)
     value: object
 
 
@@ -91,6 +92,7 @@ class Part:
     sound: str = ""              # such as strings.violin
     program: int | None = None   # General MIDI, from 1
     staves: int = 1
+    plucked: dict = field(default_factory=dict)      # instruments of the part, by id: is it a pizzicato?
     events: list = field(default_factory=list)       # one list per bar
     directions: list = field(default_factory=list)   # the same
 
@@ -128,6 +130,25 @@ class Score:
 def _text(node, path, default=""):
     found = node.find(path) if node is not None else None
     return (found.text or "").strip() if found is not None else default
+
+
+def _is_pizzicato(program, *names):
+    """A bowed instrument in pizzicato: its General MIDI program, or a name. None if neither says what it is."""
+    if any("pizz" in name.lower() for name in names) or program == PIZZICATO:
+        return True
+    return False if program in BOWED else None
+
+
+def _pizzicatos(node):
+    """{id: True or False} of the instruments of a `score-part` whose way of playing is known."""
+    out = {}
+    for each in node.findall("score-instrument"):
+        id_ = each.get("id")
+        program = next((_number(_text(m, "midi-program")) for m in node.findall("midi-instrument") if m.get("id") == id_), None)
+        found = _is_pizzicato(program, _text(each, "instrument-name"), _text(each, "instrument-sound"))
+        if found is not None:
+            out[id_] = found
+    return out
 
 
 def _number(text, default=None):
@@ -185,7 +206,7 @@ def read(path):
     for node in root.findall("part-list/score-part"):
         program = _number(_text(node, "midi-instrument/midi-program"))
         parts.append(Part(node.get("id", ""), " ".join(_text(node, "part-name").split()), _text(node, "score-instrument/instrument-sound"),
-                          int(program) if program else None))
+                          int(program) if program else None, plucked=_pizzicatos(node)))
         nodes[parts[-1].id] = []
     if root.tag == "score-partwise":
         for node in root.findall("part"):
@@ -330,6 +351,12 @@ class _Reader:
             string = _number(_text(node, "notations/technical/string"))
             pitch.string = int(string) if string else None
             event.pitches.append(pitch)
+        # A note that says how it is plucked: by itself, or by the instrument that it is given to.
+        found = {"yes": True, "no": False}.get(node.get("pizzicato"))
+        if found is None and node.find("instrument") is not None and any(self.part.plucked.values()):
+            found = self.part.plucked.get(node.find("instrument").get("id"))
+        if found is not None:
+            event.marks["pizzicato"] = found
         for notations in node.findall("notations"):
             self._marks(notations, event, written, staff)
 
@@ -341,6 +368,8 @@ class _Reader:
             for mark in node.findall(f"{name}/*"):
                 if mark.tag not in ("string", "fret", "fingering"):
                     event.marks[mark.tag] = mark.get("type", "") or True
+                if mark.tag.startswith("other-") and (mark.text or "").strip():
+                    event.marks["words"] = " ".join(f"{event.marks.get('words', '')} {mark.text}".split())
                 if mark.tag == "harmonic":
                     event.marks["harmonic"] = next((t for t in ("base-pitch", "touching-pitch", "sounding-pitch") if mark.find(t) is not None), "sounding-pitch")
         for name in ("glissando", "slide"):
@@ -382,6 +411,10 @@ class _Reader:
 
         def add(kind, value):
             self.directions.append(Direction(at, staff, kind, value))
+        # Words that change of font halfway are written in pieces: "col" "legno".
+        written = " ".join(" ".join(w.text or "" for w in node.iterfind("direction-type/*") if w.tag in ("words", "other-direction")).split())
+        if written:
+            add("words", written)
         for kind in node.findall("direction-type/*"):
             if kind.tag == "dynamics":
                 for mark in kind:
@@ -390,10 +423,7 @@ class _Reader:
             elif kind.tag == "wedge":
                 add("wedge", (kind.get("type"), kind.get("number", "1")))
             elif kind.tag == "words":
-                words = " ".join((kind.text or "").split())
-                if words:
-                    add("words", words)
-                    self._jump_words(words.lower())
+                self._jump_words(" ".join((kind.text or "").split()).lower())
             elif kind.tag == "string-mute":
                 add("words", "con sord." if kind.get("type") == "on" else "senza sord.")
             elif kind.tag == "pedal":
@@ -415,7 +445,11 @@ class _Reader:
         if tempo and tempo > 0:
             self.directions.append(Direction(at, staff, "tempo", tempo))
         if node.get("pizzicato") in ("yes", "no"):
-            self.directions.append(Direction(at, staff, "words", "pizz." if node.get("pizzicato") == "yes" else "arco"))
+            self.directions.append(Direction(at, staff, "pizzicato", node.get("pizzicato") == "yes"))
+        for change in node.findall("midi-instrument"):
+            found = _is_pizzicato(_number(_text(change, "midi-program")))
+            if found is not None:
+                self.directions.append(Direction(at, staff, "pizzicato", found))
         for name, jump in (("dacapo", "da capo"), ("dalsegno", "dal segno"), ("segno", "segno"), ("coda", "coda"), ("tocoda", "to coda"), ("fine", "fine")):
             if node.get(name) and node.get(name) != "no":
                 self.bar.jumps.add(jump)
