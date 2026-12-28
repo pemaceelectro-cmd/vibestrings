@@ -343,6 +343,7 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
   2 Z0 at one place, which stops the high partials in some 50 ms and lets the low ones ring a little, plus a loss for all partials (60 dB in 0.8 s at F1 to 0.25 s at F6).
   The order follows from the mechanism; no measure of a release was found, so heights, speed, force and resistance are assumed. A key can be struck again on a string that still moves:
   its level then varies, up to 7 dB with three choirs at ten notes a second.
+  When the key goes down again, the cloth leaves the string 20 ms before the plectrum touches it (assumed; it is above the plectrum on the jack): a repeated note is then as loud as the first one.
 - **Noise of the jacks and keys**: same model as the piano, set on the recorded releases and on what the notes hold under their fundamental.
 - **Cost**, first 7 s of the Bach prelude, one core: 0.45 to 0.58 s per second of sound, plus 1.1 to 1.4 s of preparation.
 - **Not modelled:** the strings behind the bridge, the ringing of strings that are not
