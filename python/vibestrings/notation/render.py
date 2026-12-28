@@ -36,6 +36,8 @@ FS = 48000
 # Mute: 6.44 g on the bridge of 2.4 g of a violin, a classic ebony mute weighed by the source of docs/ALGORITHMS.md. A heavier bridge has a
 # heavier mute, by this power of its mass (assumed): 8 g on a viola, 22 g on a cello, 44 g on a double bass.
 MUTE, MUTED_BRIDGE, MUTE_GROWTH = 6.44e-3, 2.4e-3, 0.6
+# Level of the muted notes. The mass alone changes the colour and hardly the level; a real mute also makes the instrument softer.
+MUTED_LEVEL = 10 ** (-8 / 20)
 LEAD = 0.2                       # s before the first note
 PEAK = 10 ** (-1 / 20)           # of the file
 DRY = "dry"
@@ -93,7 +95,7 @@ class Request:
 
 @dataclass
 class Result:
-    sound: np.ndarray            # [sample] or [sample, left and right], at PEAK
+    sound: np.ndarray            # [sample] or [sample, left and right], at PEAK, or less with a mute
     notes: int
     refused: list = field(default_factory=list)      # notes that the instrument cannot play
     moved: int = 0               # semitones
@@ -159,7 +161,7 @@ def render(request, say=lambda text: None, workers=None):
     played.notes = [n for n in played.notes if lowest <= n.pitch <= highest]
     if not played.notes:
         raise ScoreError("no note of this staff is in the range of the instrument")
-    count = len(played.notes)
+    count, share = len(played.notes), 1.0
     if kind == "keys":
         say(f"{count} notes on one keyboard. The whole piece is one computation, without steps")
         sound, first, lost = _keys(made, played)
@@ -167,7 +169,7 @@ def render(request, say=lambda text: None, workers=None):
         workers = workers or os.cpu_count() or 1
         with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn"), initializer=leave_with_parent) as pool:
             if kind == "bowed":
-                sound, first, lost = _bowed(made, lambda: instruments.build(request.instrument, request.strings, muted_body(request.body)), played, pool, workers, say)
+                sound, first, lost, share = _bowed(made, lambda: instruments.build(request.instrument, request.strings, muted_body(request.body)), played, pool, workers, say)
             else:
                 sound, first, lost = _plucked(made, played, pool, workers, say)
     if not np.all(np.isfinite(sound)):
@@ -183,7 +185,7 @@ def render(request, say=lambda text: None, workers=None):
     if not top:
         raise ScoreError("this staff makes no sound")
     refused = sorted(refused + lost, key=lambda n: n.on)
-    return Result((sound * (PEAK / top)).astype(np.float32), count - len(lost), refused, moved, played.remarks)
+    return Result((sound * (share * PEAK / top)).astype(np.float32), count - len(lost), refused, moved, played.remarks)
 
 
 def _groups(notes):
@@ -223,22 +225,25 @@ def _harmonics(notes, tuning, remarks):
 
 
 def _bowed(made, muted, played, pool, workers, say):
-    """Notes without the mute, then with it: another bridge is another instrument, and the two sounds are added."""
-    found, lost = [], []
+    """Notes without the mute, then with it: another bridge is another instrument, and the two sounds are added.
+    Also gives how much the mute lowers the peak, so that a staff with the mute from end to end is not brought back to full level."""
+    found, lost, levels = [], [], []
     for mute, each in ((False, lambda: made), (True, muted)):
         notes = [n for n in played.notes if n.mute == mute]
         if notes:
             sounds, out = _with_a_bridge(each(), notes, played, pool, workers, say)
             found += sounds
+            levels += [MUTED_LEVEL if mute else 1.0] * len(sounds)
             lost += out
     if not found:
         raise ScoreError("no note of this staff can be played on this instrument")
     first = min(start for _, start in found)
     at = [round((start - first) * FS) for _, start in found]
-    out = np.zeros(max(k + len(x) for k, (x, _) in zip(at, found)))
-    for k, (x, _) in zip(at, found):
-        out[k:k + len(x)] += x
-    return out, first, lost
+    full, out = np.zeros((2, max(k + len(x) for k, (x, _) in zip(at, found))))
+    for k, (x, _), level in zip(at, found, levels):
+        full[k:k + len(x)] += x
+        out[k:k + len(x)] += level * x
+    return out, first, lost, np.max(np.abs(out)) / max(np.max(np.abs(full)), 1e-30)
 
 
 def _with_a_bridge(made, notes, played, pool, workers, say):

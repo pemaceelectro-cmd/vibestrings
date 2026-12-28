@@ -141,7 +141,7 @@ two as expired; the first was not opened. None of this is a legal opinion.
 
 - **A staff of a score, played on an instrument and written as WAV, 48 kHz and 24 bits**, asked by Pierre. A command and a "Score" tab do the same work.
 - **Dry by default.** Staves are rendered one by one to be mixed; a room can be chosen. All the files of a score start at the same instant and follow the tempo of the whole score.
-- **Col legno and mute**, asked by Pierre: an option for the whole staff, and followed where the score writes them. The mute is an ordinary concert one, not a practice mute.
+- **Col legno and mute**, asked by Pierre: an option for the whole staff, and followed where the score writes them. The mute is an ordinary concert one, not a practice mute. Pierre found the first one too loud: its notes are 8 dB lower.
 - **Offline, in Python**, not in the plug-in.
 - **Open before distribution:** US11922911, PATENTS.md 6.21.
 - Pitch and level tested, listening pending.

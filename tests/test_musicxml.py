@@ -345,12 +345,15 @@ def test_the_wood_is_in_tune_and_softer_than_the_bow(tmp_path, id_, technique, s
 
 def test_the_mute_darkens_the_violin(tmp_path):
     path = written(tmp_path, ("Violin", [n("A4", 16)]))
-    share = []
+    share, level = [], []
     for mute in (False, True):
         x = render.render(ask(path, "violin", mute=mute), workers=1).sound[24000:90000]
         assert abs(period_cents(x, 48000, 440.0)[0]) < 10
+        level.append(20 * np.log10(np.sqrt(np.mean(x**2))))
         power, f = np.abs(np.fft.rfft(x)) ** 2, np.fft.rfftfreq(len(x), 1 / 48000)
         share.append(power[(f > 2000) & (f < 6000)].sum() / power.sum())
-    assert share[1] < 0.5 * share[0]
-    done = render.render(ask(written(tmp_path, ("Violin", [n("A4", 8) + words("con sord.") + n("A4", 8)])), "violin"), workers=1)
-    assert done.notes == 2 and not done.remarks
+    assert share[1] < 0.5 * share[0] and level[0] - level[1] > 4
+    done = render.render(ask(written(tmp_path, ("Violin", [n("A4", 8) + words("con sord.") + n("A4", 8)])), "violin", expression=0.0), workers=1)
+    assert done.notes == 2 and not done.remarks and 0.85 < np.max(np.abs(done.sound)) < 0.9
+    first, second = (np.sqrt(np.mean(done.sound[int((render.LEAD + t) * 48000):][:48000] ** 2)) for t in (0.1, 1.3))
+    assert 20 * np.log10(first / second) > 4

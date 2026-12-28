@@ -1072,11 +1072,12 @@ what the player does, `notation/render.py` plays it with the engine. These are p
   contact, faster and heavier than usual. It is 5 to 25 dB softer than the bow, with a pitch that comes and goes. No measurement of either contact was found: the values are assumed. The noise of the wood itself is not modelled.
 - **Mute**, where "con sord." is written, or for the whole staff, or never. It is a mass on top of the bridge ("Bridge of the violin family"): 6.44 g on the violin, a classic ebony mute weighed by Acta Acustica 2025. Those of the other
   instruments follow the mass of the bridge to the power 0.6, assumed: 8, 22 and 44 g. Muted and open notes are computed on two instruments and added. The violin and viola lose 11 to 16 dB from 1.5 to 6 kHz, the cello 5 to 8 dB from 0.7 to 3 kHz and the double bass about 4 dB from 0.3 to 3 kHz.
-  The change of the A-weighted level is only -0.7 to +3 dB with the same bow, where the article measured a violin 28 % less loud with this mute: ours changes the colour more than the level.
+  This mass changes the A-weighted level by only -0.7 to +3 dB with the same bow, where the article measured a violin 28 % less loud with this mute, about 5 phons. The muted notes are therefore lowered by 8 dB more, a plain gain
+  asked for by Pierre, not a model. It is kept when the whole staff is muted: the file then peaks at -9 dBFS instead of -1, and is 6 dB softer on average on a violin excerpt, 8 on a cello one.
 - **Plucked strings:** short slurs, hammer-ons, pull-offs, slides and ornaments are made by the left hand. Where the filters of a thick string leave no room for the curve (first string of the folk guitar five semitones up from the fourth fret, for instance), the arrival note is plucked again.
 - **Keyboards:** two staves can be chosen together. The sustain pedal is followed on the piano.
 - **Range:** a staff that does not fit moves by octaves, unless a transposition is given. A note that the hand cannot take is left out and named in the report.
-- **File:** 24-bit PCM, 48 kHz, peak at -1 dBFS, 0.2 s before the first instant of the score or of the bars chosen. Mono for a dry bowed or plucked instrument, stereo for keyboards and in a room.
+- **File:** 24-bit PCM, 48 kHz, peak at -1 dBFS without a mute, 0.2 s before the first instant of the score or of the bars chosen. Mono for a dry bowed or plucked instrument, stereo for keyboards and in a room.
   Each file has its own gain: the balance between staves is to be set in the mix.
 - **Tried:** 807 scores of the music21 corpus: 788 read, the 19 others hold no note. On four excerpts, the pitch of the measured notes is within 5 cents at the median, the resolution of the check;
   1 of 52 notes on the violin, 2 of 35 on the cello and 2 of 147 on the guitar were further off, short or covered by others. One minute of guitar takes 25 s on 4 cores, 30 s of cello about 20 s, 12 bars of piano 36 s. **Not listened to yet.**
