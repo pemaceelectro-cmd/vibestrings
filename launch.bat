@@ -6,7 +6,7 @@ title VibeStrings
 
 if exist ".venv\Scripts\python.exe" goto start
 echo VibeStrings is not installed yet.
-call install.bat nopause
+call .\install.bat nopause
 if errorlevel 1 goto stop
 
 :start
