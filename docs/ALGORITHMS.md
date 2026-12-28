@@ -174,7 +174,13 @@ the last stroke when the silence is under 0.2 s, since the string still moves wi
 period there, and the note jumps to the octave. These values were set on the model, by the periodicity of the sound and the slips under the hair, not measured on players.
 Irregular share of the time between 60 and 220 ms, eight detached notes on the G and D strings, 20 / 35 / 50 / 75 / 100 ms of silence: 20 / 10 / 11 / 14 / 17 % with
 one attack for all strings, 12 / 8 / 8 / 7 / 8 % with slower low strings, 0.4 / 5 / 4 / 3 / 6 % with both. The rest is mostly in loud notes. The A and E strings were clean before and stay so.
-The viola, the cello and the double bass use it too, unless `landing` is given.
+The viola, the cello and the double bass use it too.
+
+**Start on a silent string, double bass.** A bow at rest at first lets the thick strings scratch before they settle. The bow of the double bass now lands with 0.3 of its speed and
+half its force (`landing`), and presses the A string with 2.2 N instead of 1.8. Share of the time between 60 and 350 ms when a period does not look like the next one (correlation under 0.9),
+five stops, velocities 55 to 120; first note, then the same one again after 30 and 150 ms of silence: E string 20 / 2 / 20 % before, 6 / 2 / 7 % after; A string 6 / 1 / 5 % and 2 / 0 / 1 %. None
+of these notes jumps to the octave. With a landing at 0.3 of the force, 10 to 15 % of the notes did, and with 0.5 of the speed up to 35 %.
+On the cello, the viola and the violin the gain is small or none: they keep their start at rest.
 
 **Shortest attack, live and MIDI files.** A louder note has a faster bow, and the attack was also made shorter, so the string was started much faster, and scratched. `least_attack_s`,
 per string, is a time under which the bow never reaches its speed. A thick string also needs less force than was given at first: too much makes the first periods irregular. Both were set on the model by
@@ -223,8 +229,8 @@ from its strings.
 
 | Key, 1.5 m/s | A0 | D#1 | C2 | C3 | C4 | C5 | C6 | C7 | A7 |
 |---|---|---|---|---|---|---|---|---|---|
-| Last contact, ms | 2.4 | 5.5 | 3.3 | 2.9 | 2.1 | 1.7 | 1.1 | 0.6 | 0.4 |
-| Peak force, N, all strings | 22 | 20 | 23 | 15 | 20 | 23 | 24 | 24 | 21 |
+| Last contact, ms | 2.4 | 5.5 | 3.3 | 2.9 | 2.1 | 1.7 | 1.2 | 0.7 | 0.4 |
+| Peak force, N, all strings | 22 | 20 | 23 | 15 | 20 | 23 | 14 | 15 | 16 |
 
 Askenfelt and Jansson measured about 4 ms in the bass and less than 1 ms at the top, and on C4 about 20 % more or less from
 piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s.
@@ -239,8 +245,11 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
 - **Inharmonicity** follows from these dimensions. Against the recorded notes of another piano (Yamaha C5): within 20 %
   from C3 to C6 except F#2 (30 % low); in the bass it is 2 to 3 times lower. The C5 is shorter (about 2 m against 2.74 m).
 - **Hammers.** Mass, `K` and `p` of the same table. The five felts scatter a lot, so straight lines are fitted along the
-  keyboard. From C5 up they are made lighter (0.3 times at the top) and harder: with the plain lines the hammer stayed a whole period or more on the string and cancelled
-  the fundamental of some notes (A#6 30 dB too weak). Felt damping `h` = 0.10 s/m is assumed. The strike point is 12 to 13 % of the length, as published.
+  keyboard. From C5 up they are corrected: with the plain lines the hammer stayed a whole period or more on the string and cancelled
+  the fundamental of some notes (A#6 30 dB too weak). The hammers are lighter (0.23 times at F#6, 0.18 at the top), and their felt is soft when it is hardly pressed but stiffens
+  faster (`p` = 4.5 around C6). This makes the treble brighter when it is played louder, as on the recorded notes. Mean of A5, C6, D#6 and F#6, level of a partial against
+  the fundamental, soft / medium / loud: second partial -29 / -21 / -16 dB, recorded -26 / -18 / -12, and -27 / -27 / -25 with the hammers used before; third partial
+  -54 / -32 / -23, recorded -42 / -36 / -23, before -31 / -31 / -32. The light masses are assumed: they stand for all that this hammer does not have (width, shank). Felt damping `h` = 0.10 s/m is assumed. The strike point is 12 to 13 % of the length, as published.
 - **Unisons.** Strings are 0.35 cent apart (assumed) and always the same for a key. They push the
   bridge together, then drift apart: the fast then slow decay described by Weinreich comes from this.
 - **Tuning.** Octaves are stretched on the partials of the strings: -3 cents at A0, 0 at A4, 16 at C7, 33 at C8. The bridge pulls strings that
@@ -258,7 +267,7 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
   A few modes near a node of the board made neighbouring keys jump by up to 10 dB. `tools/voice_piano.py` corrects the radiation of each mode, in and out of phase, so that the partials
   of the 88 keys follow smooth curves of level along the keyboard; the result is written in `resonators/piano_voicing.py`. The curves are set on notes A0 to C8 of the
   Salamander Grand Piano (Yamaha C5, A. Holm, CC BY 3.0, microphones close to the strings). Only levels, decays and partial frequencies were measured: no sound is used
-  and nothing is converted into modes. Level of a key around its neighbours: 1.3 dB rms, 3 at most, against 3 and 11 before.
+  and nothing is converted into modes. Level of a key around its four neighbours at mezzo forte: 1.7 dB rms, 4.4 at most, against 3 and 11 without the correction. With the first hammers it was 1.5 and 4.1: the new ones are a little less even, A5 above all (4 dB weak), and more correction spoils the partials.
   The two microphones are about 1.8 rad apart, in a direction that turns with frequency: correlation 0.5 on average over the keys, 0.2 on the recorded notes (-0.8 to 0.7).
 - **Waves along the strings** (`axial_step`, keys up to F4). The transverse motion stretches the string: `T = EA (du/dx + y'^2 / 2)`. The square of the slope,
   mean over cells of one sample of longitudinal travel, feeds a small second waveguide with fixed ends (time constant 0.1 s, after Bank and Sujbert).
@@ -784,11 +793,15 @@ the score is not known.
 
 - **Filters.** Each string is prepared open and then at one stop out of four semitones. The moving delay does the semitones in between, the
   vibrato and the pitch wheel. A change of set changes the filters at the nut and keeps the waves, as when a finger lands. The prepared
-  sets are written to disk and depend on the code and on the preset: a second start takes a fraction of a second.
+  sets are written to disk and depend on the preset and on the code that its family runs (`rig.PRIVATE`): a second start takes a fraction of a second, and a change in the piano does not
+  prepare the violins again.
 - **Plucks.** Offline, the finger pulls the string for 20 to 80 ms before it lets go. A key cannot announce its note, so the string starts from the static
   shape of that slow pull: two straight lines, plus the stretch. Piano hammers and harpsichord jacks keep their own travel.
 - **Bow.** Speed and force follow the controls during the stroke. Overlapping keys are slurred, detached keys change the direction, keys pressed within 35 ms make a
-  double stop. A third key is refused. The flattening due to the bow is measured during the preparation, and the finger makes up for it.
+  double stop. A third key is refused.
+- **Tuning by ear** (`rig._tune`). During the preparation every stop of every string is played at velocity 80, without vibrato, and the finger is moved by what is heard, up to five times; an open string is
+  corrected by its peg. The bow flattens the notes, a pluck stretches the string, and near a resonance of the body the bridge moves some partials and not others: no filter computed
+  beforehand makes up for all that. The pitch heard is the mean of the first six partials, each with the weight of its amplitude (`calibration.pitch.heard_cents`). See the table below.
 - **Hand.** Same costs as "Fingering and articulations", one note at a time. A note with no free string is refused and reported; no
   sounding note is taken away. An earlier note of the same chord may move to another string during its first 35 ms.
 - **Piano and harpsichord.** Only the strings that move are solved with the soundboard. Those at rest load it as damping, spread over its modes, instead of being solved place by place.
@@ -829,6 +842,30 @@ above 1 is late, and the sound may be interrupted.
 | WASAPI, exclusive | 128 | 8.3 ms | 5.7 ms |
 
 These delays are computed from what the device announces; none was measured with a microphone, and the travel of the hammer or of the jack is not counted.
+
+Notes heard more than 1 cent from their pitch, at velocity 80, before and after the tuning by ear (`python python/tools/check_instruments.py --all`):
+
+| | Notes | Median, worst before, cents | Over 1 cent | Median, worst after | Over 1 cent |
+|---|---|---|---|---|---|
+| Violin | 88 | 1.06, 12 | 47 | 0.14, 3.5 | 3 |
+| Viola | 85 | 0.77, 21 | 41 | 0.14, 6.7 | 2 |
+| Cello | 88 | 1.82, 33 | 51 | 0.23, 4.3 | 5 |
+| Double bass | 79 | 1.01, 27 | 40 | 0.22, 7.1 | 3 |
+| Classical guitar | 120 | 3.32, 37 | 99 | 0.14, 8.7 | 14 |
+| Folk guitar | 126 | 2.76, 35 | 97 | 0.18, 10.2 | 7 |
+| Electric guitars, each | 132 | 1.6, 9.2 | 88 to 94 | 0.03, 0.05, 0.8 | 0 |
+| Basses with coils, each | 84 | 2.0, 11 | 59 to 65 | 0.03, 0.04, 8.6 | 1 |
+| Slap bass | 84 | 5.24, 25 | 78 | 0.18, 0.8 | 0 |
+| Fretless bass | 84 | 4.56, 9.3 | 83 | 0.04, 0.5 | 0 |
+| Grand piano, not tuned by ear | 88 | 0.41, 2.9 | 13 | 0.46, 2.9 | 14 |
+| Harpsichord, not tuned by ear | 61 | 0.99, 2.8 | 29 | 0.99, 2.8 | 29 |
+
+Over the 12 instruments with a neck: 36 notes of 1186 are left, about 840 before.
+
+- The notes that stay off are near a resonance of the body (F#3 on the A string of the folk guitar, for example): the pitch then changes from one take to the next by more than the
+  correction, and the best take is kept. Before, only the first partial was tuned on plucked strings, and ten stops of each string under the bow.
+- The bias hardly depends on the velocity; what is left is a spread of about 0.7 to 0.9 cent (median) from soft to loud, as the string stretches more.
+- The measure is the one that the tuning uses. The first partial alone, which a tuner would read, is within 0.2 to 0.9 cent (median), but up to 1.8 on the acoustic guitars.
 
 Limits of live playing: no MIDI keyboard was tried. On the low strings of the basses, harmonics 2 and 3 are refused, because the
 loop has no room for the light finger. The slow pull before a pluck, and its small noise, are missing. The hand does not know the next notes, so its choice can be worse than that of the

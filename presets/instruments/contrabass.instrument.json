@@ -28,7 +28,7 @@
         "detune_cents": 0.0,
         "pluck_force_n": 4.5,
         "pluck_with": "finger",
-        "bow_force_n": 1.8,
+        "bow_force_n": 2.2,
         "bow_to_bridge_m": 0.17,
         "least_attack_s": 0.19,
         "grip": 0.8
@@ -78,7 +78,10 @@
       "high_force": 0.5,
       "finger_loss": 3.0,
       "damping_n_s_per_m": 3.0,
-      "landing": null,
+      "landing": [
+        0.3,
+        0.5
+      ],
       "reach_semitones": 17,
       "top_reach_semitones": 24,
       "longest_stroke_s": 2.5,

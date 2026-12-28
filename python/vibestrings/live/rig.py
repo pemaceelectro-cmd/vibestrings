@@ -30,8 +30,19 @@ from .strings import LiveBowed, LivePlucked
 
 PACKAGE = Path(__file__).resolve().parents[1]
 CHANGES = ("acoustics", "calibration", "dsp", "electric", "exciters", "instruments", "live", "model", "performance", "presets", "resonators")
+# Files of these folders that only some families of instruments need: a change in one does not prepare the others again. A file that is
+# not here counts for all of them, which is always safe. tests/test_live.py checks that no family runs what is said not to be its own.
+PRIVATE = {
+    "acoustics/*": (), "dsp/band_filter": (), "exciters/sustainer": (), "live/engine": (), "live/midi": (), "live/rate": (), "live/server": (),
+    "performance/bowing": (), "performance/score": (), "presets/ensembles": (), "presets/library": (), "presets/microphones": (),
+    "model/piano": ("piano",), "instruments/grand_piano": ("piano",), "resonators/piano_voicing": ("piano",),
+    "model/harpsichord": ("harpsichord",), "instruments/harpsichord": ("harpsichord",), "resonators/harpsichord_board": ("harpsichord",),
+    "exciters/action_noise": ("piano", "harpsichord"), "live/keyboards": ("piano", "harpsichord"),
+    "electric/*": ("plucked",), "live/boards": ("plucked",), "dsp/board_kernel": ("plucked",), "instruments/fingerboard": ("plucked",),
+    "model/fingerboard": ("plucked",),
+}
 LEVEL = 0.10             # RMS of one mezzo forte note at the output, before the volume
-KEPT = 12                # kits kept on disk
+KEPT = 40                # kits kept on disk
 
 
 @dataclass
@@ -226,23 +237,30 @@ def prepare(made, work=map, told=lambda text: None):
 
 # --- on disk
 
-def _code():
-    """Changes with the code that the kits depend on."""
+def family(instrument):
+    """Of a preset: "piano", "harpsichord", "bowed" or "plucked"."""
+    p = instrument["parameters"]
+    return p["kind"] if p["kind"] in ("piano", "harpsichord") else "bowed" if p.get("bow") else "plucked"
+
+
+def concerns(path, family):
+    """If a file, "folder/name" without its suffix, matters to the kits of a family."""
+    return family in PRIVATE.get(path, PRIVATE.get(path.split("/")[0] + "/*", (family,)))
+
+
+def engine_version(family):
+    """Changes with the code that the kits of a family depend on."""
     digest = hashlib.sha256()
     for name in CHANGES:
         for path in sorted((PACKAGE / name).glob("*.py")):
-            digest.update(path.read_bytes())
-    return digest.hexdigest()
-
-
-def engine_version():
-    """Short name of the code that computes the kits."""
-    return _code()[:16]
+            if concerns(f"{name}/{path.stem}", family):
+                digest.update(path.read_bytes())
+    return digest.hexdigest()[:16]
 
 
 def key_of(instrument, strings, body):
     text = json.dumps([instrument, strings, body], sort_keys=True, default=str)
-    return hashlib.sha256((_code() + text).encode()).hexdigest()[:24]
+    return hashlib.sha256((engine_version(family(instrument)) + text).encode()).hexdigest()[:24]
 
 
 def folder():
@@ -275,4 +293,4 @@ def load(instrument, strings, body, work=map, told=lambda text: None):
     return kit
 
 
-__all__ = ["Clock", "Kit", "engine_version", "key_of", "load", "prepare", "sound", "take"]
+__all__ = ["Clock", "Kit", "concerns", "engine_version", "family", "key_of", "load", "prepare", "sound", "take"]

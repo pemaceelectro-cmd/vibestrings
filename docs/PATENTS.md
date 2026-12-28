@@ -491,6 +491,17 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
   - US12267668 (Yamaha, priority 2021-03-19): reflections played by loudspeakers around a listener, moved to where a loudspeaker can render them. Not used: there is no loudspeaker model.
 - No claim on the usual stereo arrays in a simulation was seen. A screening, not an exhaustive search, and not a legal opinion. VS-P04 stays as it is: the late network has no wall junctions.
 
+### 6.18 Tuning by ear, treble hammers, single precision (2026-12-28)
+
+- **Origin:** a musician who listens and corrects; own code. Each note of the simulated instrument is rendered beforehand, its pitch measured, and the offset of the finger kept in a table. The felt law `K d^p` of the hammers is the one
+  already there (Chabassier, Chaigne and Joly); only its numbers changed, set on levels of partials of recorded notes. Floats for the modes of the body are ordinary arithmetic.
+- **Searched** (web, two queries: automatic tuning of physical models by measuring their own notes; velocity and felt in hammer models):
+  - **US5461189** ("Waveguide electronic musical instrument employing pre-performance tuning"), the closest by its title to the tuning made here. Seen by its title only; its number places it in 1995, so its ordinary term
+    should be over, which was not checked in a register.
+  - US5466884 (string struck by a felt hammer, digital waveguide) and US5777255 (nonlinear excitations): 1995 and 1998 by their numbers. Seen by their titles only, terms not checked. Nothing of their commuted excitation is used.
+  - JP2991037 and KR0142008 (pitch adjustment of a synthesis device): titles only.
+- A screening, not an exhaustive search, and not a legal opinion. VS-P06 remains open for the engine.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:
@@ -756,4 +767,3 @@ This update is a proposal for the next implementation milestone. It does not sil
 **Validation status:** alternatives are documented, but no implementation, acoustic benchmark, official-register clearance, or legal approval has been performed as part of this revision.
 
 **Conclusion:** Begin research and prototyping using classical documented waveguide methods. Prioritize P1 patent claims before committing to the keyboard-instrument modal architecture, sympathetic resonance implementation, measured-IR modal workflow and VibeReverb spatial algorithm. Do not interpret this preliminary inventory as a guarantee of patent-free distribution.
-

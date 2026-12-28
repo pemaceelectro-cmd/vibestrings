@@ -45,7 +45,9 @@ def small(kind, name=None):
     p = replace(made.plucked, reach=5, top_reach=5)
     common = dict(lowest=p.tuning[0], highest=p.tuning[-1] + 5, articulations=LivePlucked.articulations, controls=LivePlucked.controls)
     if kind == "board":
-        return rig.Kit("board", 96000, {"plucked": p, "bank": BoardBank(p, 96000)}, **common), (doc, *parts)
+        bank = BoardBank(p, 96000)
+        bank.cents[2, 0], bank.cents[1, 3] = 4.0, -7.0             # the pegs and the finger, as `rig._tune` leaves them
+        return rig.Kit("board", 96000, {"plucked": p, "bank": bank}, **common), (doc, *parts)
     bank = rig._plucked_bank(p, 96000 if p.electric else 48000, map, ready)
     kit = rig.Kit("plucked", bank.fs, {"plucked": p, "bank": bank}, gain=2.5, **common)
     if kind == "bowed":

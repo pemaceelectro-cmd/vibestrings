@@ -29,6 +29,9 @@ the kernels. "Loaded" is reading and checking the file in C++, already in the ca
 | Grand piano | 33 s | 2.1 ms | 0.96 MB |
 | Harpsichord | 10 s | 2.3 ms | 0.93 MB |
 
+Since then every note is tuned by ear during the preparation, which makes it longer: 37 s for the violin, 51 s for the double bass, 13 to 22 s for the basses, 17 to 48 s for the guitars on the same kind of machine (2026-12-28).
+What is prepared is kept for 40 instruments, and is only made again when its preset changes, or the code that its family runs: a second export of everything takes seconds.
+
 ## In the plug-in
 
 ```cpp
@@ -117,6 +120,7 @@ The same names without sets, [string, …]. Strings from `first_fast` on are com
 
 | Name | Meaning |
 |---|---|
+| `cents` [string, stop] | What the finger, or the peg for an open string, adds so that each note is in tune by ear. Zero in a file that does not have it |
 | `<string>/grid/<set>/` | `cells`, `tension`, `stiffness`, `air`, `inner`, `share` [open or stopped, relaxation], and the sounding length `lengths` for `cents` |
 | `<string>/board`, `frets` | Open length, end of the board, height at the nut and at the bridge, hollow; places of the frets |
 | `<string>/body/…`, `<string>/read_…` | Modes of the neck, and coils |

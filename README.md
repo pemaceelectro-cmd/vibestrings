@@ -10,12 +10,13 @@ of their pickups. An electromagnetic sustainer can drive their strings. Fingerin
 spiccato, tremolo, hammer-ons, bends...) can be played. Ensembles of up to 100 bowed players sit in a room, heard through any number of
 microphones (stage 10). A window edits strings, bodies, instruments, ensembles and microphones, saved as presets, and plays them on demand, or live from a MIDI keyboard (stage 8).
 Live playing has not been tried yet with a real MIDI keyboard. An instrument can be exported, with all that was computed for it, to one file for
-the C++ plug-in: VST3, CLAP and a standalone application (`docs/PLUGIN.md`).
+the C++ plug-in: VST3, CLAP and a standalone application (`docs/PLUGIN.md`). `docs/ACCEPTANCE.md` says what is done and what is not against the specification.
 
     python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
     pip install -e "python[dev,gui]"
     python -m vibestrings.gui                         # the editors
     python -m pytest tests
+    python python/tools/check_instruments.py --all    # pitch and level of every note
     python python/tools/live_benchmark.py --device    # can this computer play live? load and latency
     python python/tools/render_samples.py samples
     python python/tools/render_room_demo.py room.wav   # dry, then in four rooms

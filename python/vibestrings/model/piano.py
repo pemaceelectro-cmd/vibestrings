@@ -31,6 +31,7 @@ MEASURED = {
     53: (0.326, 0.921e-3, 1.0, 7.90e-3, 2.6, 2.8e10, 0.039),
     71: (0.124, 0.794e-3, 1.0, 6.77e-3, 3.0, 2.3e11, 0.015),
 }
+TREBLE_KEYS = (52, 57, 61, 70, 74, 79, 84)     # where the hammers of the treble are corrected
 REFERENCE = 5e-4             # m, compression at which felts are compared
 
 
@@ -91,10 +92,13 @@ def _hammer(key, damping):
     exponent = float(np.polyval(np.polyfit(k, p, 1), key))
     firmness = np.log(stiff * REFERENCE**p)
     force = math.exp(np.polyval(np.polyfit(k, firmness, 1), key))
-    # With the published values alone the treble hammers stay too long: their contact lasts one and a half periods of some notes
-    # (A#6), which then lose their fundamental. Lighter and harder ones, assumed, set on the partials of recorded notes.
-    light, hard = np.interp(key, (52, 75, 84), (1.0, 0.5, 0.3)), 2 ** np.interp(key, (52, 64, 72, 80), (0.0, 2.0, 2.0, 5.0))
-    return Hammer(float(light * np.polyval(np.polyfit(k, mass, 1), key)), hard * force / REFERENCE**exponent, exponent, damping)
+    # With the published values alone the treble hammers stay too long: some notes (A#6) lose their fundamental. These corrections are
+    # assumed, and set on the second and third partials of recorded notes from soft to loud: lighter hammers, with a felt that is soft
+    # when it is hardly pressed and stiffens fast. From D5 up the notes are then dark when soft and bright when loud.
+    light = math.exp(np.interp(key, TREBLE_KEYS, np.log((1.0, 0.80, 0.42, 0.23, 0.27, 0.22, 0.18))))
+    hard = 2 ** np.interp(key, TREBLE_KEYS, (0.0, -0.7, -1.8, -1.3, 0.9, 2.9, 5.1))
+    rounder = float(np.interp(key, TREBLE_KEYS, (exponent, 3.8, 4.5, 4.5, 4.0, 4.0, 3.2)))
+    return Hammer(float(light * np.polyval(np.polyfit(k, mass, 1), key)), hard * force / REFERENCE**rounder, rounder, damping)
 
 
 @lru_cache
