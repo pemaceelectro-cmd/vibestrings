@@ -18,7 +18,7 @@ The figures come from `docs/ALGORITHMS.md` and `docs/PLUGIN.md`, where the condi
 | Tkinter window: zoom, editors, keyboard, oscilloscope, undo | partly | No oscilloscope |
 | Documented JSON formats and presets | yes | `PRESETS.md` |
 | Ensembles: 3D seats, 2D view, independent musicians, profiles | yes | In the plug-in: one bowed section of 1 to 16 |
-| Divisi, layouts, 46 players | yes | Offline only: too heavy in real time, and a live divisi waits for `PATENTS.md` 6.16 |
+| Divisi, layouts, 46 players | yes | Offline only: too heavy in real time, and there is no live divisi, see `PATENTS.md` 6.16 |
 | Room with one common late network, microphones, stereo mix | yes | In the plug-in without spot microphones, see `PATENTS.md` 6.17 |
 | Four quality levels, adaptive oversampling, load management | no | One quality. Strings at rest are not computed, and the keyboards let their weakest strings go when the load is high |
 | CPU and latency measures, automatic tests, documentation in English | yes | |
