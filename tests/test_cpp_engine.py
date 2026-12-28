@@ -82,10 +82,10 @@ def in_python(path, events, end):
     return np.concatenate(out)
 
 
-def in_cpp(built, path, events, end, folder, rate=48000, block=BLOCK, kind="fast"):
+def in_cpp(built, path, events, end, folder, rate=48000, block=BLOCK, kind="fast", threads=2):
     lines = [f"{at} tone {m[1]['tone']}" if m[0] == "circuit" else " ".join(map(str, (at, *m))) for at, m in events]
     (folder / "messages.txt").write_text("\n".join([*lines, f"{end} end"]) + "\n")
-    run = built("play_instrument", path, folder / "messages.txt", folder / "sound.f64", rate, block, kind=kind)
+    run = built("play_instrument", path, folder / "messages.txt", folder / "sound.f64", rate, block, threads, kind=kind)
     assert run.returncode == 0, run.stdout + run.stderr
     return np.fromfile(folder / "sound.f64").reshape(-1, 2)
 
@@ -206,6 +206,17 @@ def test_blocks_and_rates_do_not_change_the_sound(built, files, tmp_path):
     note = [(0, ("on", 45, 100))]
     level = {rate: np.sqrt(np.mean(in_cpp(built, path, note, rate, tmp_path, rate=rate) ** 2)) for rate in (44100, 48000, 50000, 192000)}
     assert max(level.values()) < 1.01 * min(level.values())
+
+
+def test_two_threads_do_not_change_the_sound(built, files, tmp_path):
+    """The strings over a fingerboard are shared between two threads: whoever computes them, not one bit changes."""
+    path = files("board")
+    events, end = script(load(path))
+    events += [(end + 64 * k, ("on", note, 100)) for k, note in enumerate(range(load(path).lowest, load(path).highest, 5))]      # all the strings at once
+    for block in (32, 256):
+        one, two = (in_cpp(built, path, events, end + 24000, tmp_path, block=block, threads=n) for n in (1, 2))
+        assert np.max(np.abs(one)) > 1e-3
+        np.testing.assert_array_equal(one, two)
 
 
 @pytest.mark.parametrize("kind", KINDS)

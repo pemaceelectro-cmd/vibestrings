@@ -8,6 +8,7 @@
 
 #include "BoardKernel.h"
 #include "Electrics.h"
+#include "Helper.h"
 #include "InstrumentFile.h"
 #include "StringKernel.h"
 
@@ -158,7 +159,7 @@ struct BoardBank {
 
 class BoardStrings final : public PluckedStrings {
 public:
-  explicit BoardStrings(const BoardBank& bank);
+  explicit BoardStrings(const BoardBank& bank, int threads = 2);
   void clear() override;
   double fs() const override { return bank_.fs; }
   int reach(int s) const override { return bank_.reach[static_cast<std::size_t>(s)]; }
@@ -182,16 +183,21 @@ private:
     bool awake = false;
     double place = 0.0, touchPlace = 0.0, end[2] = {};
     std::vector<double> displacement;
+    // For one call of `run`: what the string is given, and its speed at the coils.
+    Table out, ends;
+    std::vector<double> length;
+    std::unique_ptr<bool[]> stopped;
   };
   One& one(int s) { return strings_[static_cast<std::size_t>(s)]; }
   const One& one(int s) const { return strings_[static_cast<std::size_t>(s)]; }
   void pull(int s, double force, double angle, const PluckProfile& profile, double place);
+  void lead(int s, int n);
+  void move(int s, int n);
+  void listen(int s, int n, Table& emf);
 
   const BoardBank& bank_;
   std::vector<One> strings_;
-  Table out_, ends_;
-  std::vector<double> length_;
-  std::unique_ptr<bool[]> stopped_;
+  std::unique_ptr<Helper> helper_;                     // none on a computer with one core
   mutable Diagnostics diagnostics_;
 };
 

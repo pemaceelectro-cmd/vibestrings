@@ -1,9 +1,10 @@
 // The share of the real time that instruments take on this computer, played as music is and through the adapter of the plug-ins.
 //
-//     measure_load piano.vsinst violin.vsinst ... [--block 256] [--seconds 20]
+//     measure_load piano.vsinst violin.vsinst ... [--block 256] [--seconds 20] [--paced]
 //
 // Bowed: a scale with double stops. Plucked: a full chord twice a second, each string ringing. Keyboards: chords of both hands four times a
 // second, with a pedal changed every two seconds. A mean above 0.5, or many late blocks, will crackle.
+// --paced: each block waits for its time, as in a host. The second core of the basses then falls asleep between blocks, and must wake up.
 
 #include <algorithm>
 #include <chrono>
@@ -11,13 +12,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <thread>
 #include <vector>
 
 #include "Player.h"
 
 namespace vs = vibestrings;
 
-static bool measure(const char* path, int block, double seconds) {
+static bool measure(const char* path, int block, double seconds, bool paced) {
   auto file = std::make_shared<vs::InstrumentFile>();
   if (!file->load(path)) {
     std::printf("%s: %s\n", path, file->error().c_str());
@@ -35,6 +37,7 @@ static bool measure(const char* path, int block, double seconds) {
   std::vector<int> held;
   std::vector<double> left(static_cast<std::size_t>(block)), right(left), took;
   int step = 0, strings = 0;
+  const auto start = std::chrono::steady_clock::now();
   for (int k = 0; k * block < seconds * rate; ++k) {
     if (k % beat == 0) {
       std::vector<int> notes;
@@ -52,6 +55,7 @@ static bool measure(const char* path, int block, double seconds) {
       held = notes;
       ++step;
     }
+    if (paced) std::this_thread::sleep_until(start + std::chrono::microseconds(static_cast<long long>(1e6 * k * block / rate)));
     const auto begin = std::chrono::steady_clock::now();
     player.process(left.data(), right.data(), block);
     took.push_back(std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count() * rate / block);
@@ -70,17 +74,19 @@ static bool measure(const char* path, int block, double seconds) {
 int main(int count, char** arguments) {
   int block = 256;
   double seconds = 20.0;
+  bool paced = false;
   std::vector<const char*> files;
   for (int k = 1; k < count; ++k) {
     if (!std::strcmp(arguments[k], "--block") && k + 1 < count) block = std::max(16, std::atoi(arguments[++k]));
     else if (!std::strcmp(arguments[k], "--seconds") && k + 1 < count) seconds = std::atof(arguments[++k]);
+    else if (!std::strcmp(arguments[k], "--paced")) paced = true;
     else files.push_back(arguments[k]);
   }
   if (files.empty()) {
-    std::printf("measure_load <file.vsinst>... [--block 256] [--seconds 20]\n");
+    std::printf("measure_load <file.vsinst>... [--block 256] [--seconds 20] [--paced]\n");
     return 2;
   }
   bool good = true;
-  for (const char* path : files) good = measure(path, block, seconds) && good;
+  for (const char* path : files) good = measure(path, block, seconds, paced) && good;
   return good ? 0 : 1;
 }

@@ -24,7 +24,7 @@ namespace vibestrings {
 class Instrument {
 public:
   explicit Instrument(std::shared_ptr<const InstrumentFile> file);
-  std::unique_ptr<Voice> voice(Schedule& schedule) const;
+  std::unique_ptr<Voice> voice(Schedule& schedule, int threads = 2) const;
 
   const InstrumentFile& file() const { return *file_; }
   bool has(Articulation x) const { return std::find(articulations.begin(), articulations.end(), x) != articulations.end(); }
@@ -84,7 +84,8 @@ private:
 
 class Engine {
 public:
-  Engine(std::shared_ptr<const Instrument> instrument, double rate, int longest);
+  /// threads: 2 lets the strings that are computed point by point share two cores. The sound is the same with 1.
+  Engine(std::shared_ptr<const Instrument> instrument, double rate, int longest, int threads = 2);
   /// offset: samples of the host from the start of the next block.
   void send(int offset, Event event);
   /// Any number of frames up to `longest`. The outputs are replaced.
