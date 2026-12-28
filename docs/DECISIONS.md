@@ -96,3 +96,12 @@ wall junctions are not connected to each other. This is candidate A of PATENTS.m
 One web search added a family closer to a reverb shared by several sources: Creative,
 US 6,188,769, US 6,917,686 and US 7,561,699, priority 1998. Google Patents lists the last
 two as expired; the first was not opened. None of this is a legal opinion.
+
+### Calibration and load (stage 11, 2026-12-28)
+
+- **Bowed bodies stay at 96 kHz.** Computing them at 48 kHz would have saved 20 to 30 %, but changes the sound. Single precision saves as much and stays over 90 dB under the notes.
+- **The strings stay in double precision**, as the specification asks: a waveguide gains little from floats, and its delays and tuning need the digits. The engine can compute the bodies
+  in double too (`precise`), and is compared to Python that way.
+- **Not done:** several strings at a time in the bridge and the losses. For the piano only the all-passes are shared by four strings, which gave about 3 %.
+- **A kit depends on its family.** The list of private files (`rig.PRIVATE`) is written by hand, and a test traces what each family runs. A forgotten file only makes more work.
+- **What is left of the specification** is listed in `ACCEPTANCE.md`.

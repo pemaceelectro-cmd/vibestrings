@@ -25,28 +25,32 @@ struct Aligned {
   template <class U>
   bool operator!=(const Aligned<U>&) const { return false; }
 };
-using Buffer = std::vector<double, Aligned<double>>;
+template <class T>
+using BufferOf = std::vector<T, Aligned<T>>;
+using Buffer = BufferOf<double>;
 
 /// Rows of the same length, one after the other.
-class Table {
+template <class T>
+class TableOf {
 public:
-  Table() = default;
-  Table(int rows, int columns) { resize(rows, columns); }
+  TableOf() = default;
+  TableOf(int rows, int columns) { resize(rows, columns); }
   void resize(int rows, int columns) {
     rows_ = rows;
     columns_ = columns;
-    data_.assign(static_cast<std::size_t>(rows) * static_cast<std::size_t>(columns), 0.0);
+    data_.assign(static_cast<std::size_t>(rows) * static_cast<std::size_t>(columns), T(0));
   }
-  double* operator[](int row) { return data_.data() + static_cast<std::size_t>(row) * static_cast<std::size_t>(columns_); }
-  const double* operator[](int row) const { return data_.data() + static_cast<std::size_t>(row) * static_cast<std::size_t>(columns_); }
+  T* operator[](int row) { return data_.data() + static_cast<std::size_t>(row) * static_cast<std::size_t>(columns_); }
+  const T* operator[](int row) const { return data_.data() + static_cast<std::size_t>(row) * static_cast<std::size_t>(columns_); }
   int rows() const { return rows_; }
   int columns() const { return columns_; }
-  void clear() { std::fill(data_.begin(), data_.end(), 0.0); }
+  void clear() { std::fill(data_.begin(), data_.end(), T(0)); }
 
 private:
-  Buffer data_;
+  BufferOf<T> data_;
   int rows_ = 0, columns_ = 0;
 };
+using Table = TableOf<double>;
 
 /// Straight lines between the points (x, y), flat beyond them. x increases.
 inline double interpolate(double at, const double* x, const double* y, int n) {

@@ -1,11 +1,13 @@
 """Live playing: strings, hands, keyboards and engine, without a device nor a window."""
+import sys
 from collections import Counter
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from vibestrings.calibration.pitch import partial_frequency, period_cents
+from vibestrings.calibration.pitch import heard_cents, partial_frequency, period_cents
 from vibestrings.dsp import string_kernel
 from vibestrings.exciters.pluck import Pluck
 from vibestrings.instruments.grand_piano import Piano, Press, hammer_speed
@@ -64,7 +66,7 @@ def violin():
         "plucked": p, "style": replace(m.bowed, player=player), "pizzicato": rig._plucked_bank(p, FS * 2, map, lambda text: None),
         "bank": rig._bowed_bank(player, map, lambda text: None)}, lowest=55, highest=81, articulations=LiveBowed.articulations,
         controls=LiveBowed.controls)
-    kit.gain = rig.LEVEL / rig._tune_bow(kit, map, lambda text: None)
+    kit.gain = rig.LEVEL / rig._tune(kit, map, lambda text: None)
     return kit
 
 
@@ -810,6 +812,34 @@ def test_server_says_what_went_wrong(monkeypatch):
     assert pipe.last("loaded")["error"] == "no room for this string" and s.kit is None
 
 
+def test_pitch_heard_is_that_of_the_loudest_partials():
+    t, partials = np.arange(24000) / FS, 220 * np.arange(1, 5)
+    moved = 2 ** (np.array([30.0, 0.0, 0.0, -5.0]) / 1200)
+    for sizes in ((1, 1, 0, 0), (0.1, 1, 1, 0), (0, 0, 0, 1)):
+        x = np.array(sizes) @ np.sin(2 * np.pi * (partials * moved)[:, None] * t)
+        assert heard_cents(x, FS, partials) == pytest.approx(np.dot(sizes, [30.0, 0.0, 0.0, -5.0]) / sum(sizes), abs=0.3)
+
+
+@pytest.mark.parametrize("name", ["folk_guitar", "fretless_bass"])
+def test_every_stop_is_put_in_tune_by_ear(name):
+    """The pegs and the finger make up for what the bridge and the pluck do to the notes."""
+    library = Library()
+    doc = library.load("instrument", name)
+    p = replace(rig.presets.build(doc, *library.parts(doc)).plucked, reach=2, top_reach=2)
+    if name == "fretless_bass":
+        kit = rig.Kit("board", 96000, {"plucked": p, "bank": BoardBank(p, 96000)})
+    else:
+        bank = rig._plucked_bank(p, FS, map, lambda text: None)
+        kit = rig.Kit("plucked", bank.fs, {"plucked": p, "bank": bank})
+    stops = [(s, stop) for s in range(len(p.strings)) for stop in range(3)]
+    before = [abs(rig.take(kit, *at)[0]) for at in stops]
+    assert rig._tune(kit, map, lambda text: None) > 0
+    after = [abs(rig.take(kit, *at)[0]) for at in stops]
+    assert np.median(after) < rig.IN_TUNE < np.max(before)
+    assert np.mean(np.array(after) < 1) > 0.85
+    assert np.max(np.abs(kit.parts["bank"].cents)) < rig.FARTHEST
+
+
 def test_kits_are_kept_and_made_again_when_the_preset_changes(tmp_path, monkeypatch):
     monkeypatch.setenv("VIBESTRINGS_HOME", str(tmp_path))
     calls = Counter()
@@ -819,9 +849,50 @@ def test_kits_are_kept_and_made_again_when_the_preset_changes(tmp_path, monkeypa
         return rig.Kit("plucked", FS, {})
     monkeypatch.setattr(rig, "prepare", prepare)
     monkeypatch.setattr(rig.presets, "build", lambda *a: None)
-    for doc in ({"a": 1}, {"a": 1}, {"a": 2}):
-        rig.load(doc, {}, {})
+    def doc(a):
+        return {"a": a, "parameters": {"kind": "acoustic"}}
+    for a in (1, 1, 2):
+        rig.load(doc(a), {}, {})
     assert calls["n"] == 2
     for path in rig.folder().glob("*.kit"):
         path.write_bytes(b"damaged")
-    assert rig.load({"a": 1}, {}, {}).kind == "plucked" and calls["n"] == 3
+    assert rig.load(doc(1), {}, {}).kind == "plucked" and calls["n"] == 3
+
+
+def test_a_change_of_code_only_concerns_the_instruments_that_run_it():
+    files = {f"{name}/{path.stem}" for name in rig.CHANGES for path in (rig.PACKAGE / name).glob("*.py")}
+    for path in rig.PRIVATE:
+        assert path in files or path.endswith("/*") and any(f.startswith(path[:-1]) for f in files), path
+    assert rig.concerns("model/piano", "piano") and not rig.concerns("model/piano", "bowed")
+    assert all(rig.concerns("dsp/string_kernel", x) for x in ("piano", "harpsichord", "bowed", "plucked"))
+    kinds = {e.id: rig.family(Library().load("instrument", e.id)) for e in Library().list("instrument")}
+    assert kinds["grand_piano"] == "piano" and kinds["harpsichord"] == "harpsichord" and kinds["cello"] == "bowed"
+    assert kinds["slap_bass"] == kinds["folk_guitar"] == "plucked"
+
+
+@pytest.mark.parametrize("name", ["grand_piano", "harpsichord", "violin", "classical_guitar", "two_coil_bass", "slap_bass"])
+def test_no_family_runs_the_files_that_are_not_its_own(name, monkeypatch):
+    library, ran = Library(), set()
+    doc = library.load("instrument", name)
+    parts = library.parts(doc)
+    monkeypatch.setattr(rig, "Piano", lambda keys, **kw: Piano((40, 52), **kw))
+    monkeypatch.setattr(rig, "Harpsichord", lambda keys, settings: Harpsichord((20, 32), settings))
+    monkeypatch.setattr(rig, "_loudness", lambda kit: rig.Clock(kit).run(0.1).std() or 1.0)
+
+    def watch(frame, event, _):
+        if event == "call":
+            ran.add(frame.f_code.co_filename)
+    before = sys.getprofile()
+    sys.setprofile(watch)
+    try:
+        made = rig.presets.build(doc, *parts)
+        if made.plucked:
+            made = replace(made, plucked=replace(made.plucked, reach=1, top_reach=1))
+        if made.bowed:
+            made = replace(made, bowed=replace(made.bowed, player=replace(made.bowed.player, reach=1, top_reach=1)))
+        rig.prepare(made)
+    finally:
+        sys.setprofile(before)
+    ran = {Path(f).relative_to(rig.PACKAGE).with_suffix("").as_posix() for f in ran if f.startswith(str(rig.PACKAGE))}
+    assert "live/rig" in ran
+    assert not [f for f in ran if f.split("/")[0] in rig.CHANGES and not rig.concerns(f, rig.family(doc))]

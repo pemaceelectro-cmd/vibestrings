@@ -82,10 +82,10 @@ def in_python(path, events, end):
     return np.concatenate(out)
 
 
-def in_cpp(built, path, events, end, folder, rate=48000, block=BLOCK, kind="fast", threads=2):
+def in_cpp(built, path, events, end, folder, rate=48000, block=BLOCK, kind="fast", threads=2, precise=False):
     lines = [f"{at} tone {m[1]['tone']}" if m[0] == "circuit" else " ".join(map(str, (at, *m))) for at, m in events]
     (folder / "messages.txt").write_text("\n".join([*lines, f"{end} end"]) + "\n")
-    run = built("play_instrument", path, folder / "messages.txt", folder / "sound.f64", rate, block, threads, kind=kind)
+    run = built("play_instrument", path, folder / "messages.txt", folder / "sound.f64", rate, block, threads, int(precise), kind=kind)
     assert run.returncode == 0, run.stdout + run.stderr
     return np.fromfile(folder / "sound.f64").reshape(-1, 2)
 
@@ -98,9 +98,19 @@ CLOSE = {"plucked": 1e-9, "electric": 1e-7, "board": 1e-6, "piano": 1e-9, "harps
 def test_same_sound_as_python(kind, built, files, tmp_path):
     path = files(kind)
     events, end = script(load(path))
-    wanted, got = in_python(path, events, end), in_cpp(built, path, events, end, tmp_path)
+    wanted, got = in_python(path, events, end), in_cpp(built, path, events, end, tmp_path, precise=True)
     assert got.shape == wanted.shape and np.max(np.abs(wanted)) > 1e-3
     assert np.max(np.abs(got - wanted)) < CLOSE[kind] * np.max(np.abs(wanted))
+
+
+@pytest.mark.parametrize("kind", ["plucked", "electric", "piano", "harpsichord"])
+def test_single_precision_is_not_heard(kind, built, files, tmp_path):
+    """The plug-in computes the bodies with floats: the difference is over 90 dB under the notes."""
+    path = files(kind)
+    events, end = script(load(path))
+    exact, light = (in_cpp(built, path, events, end, tmp_path, precise=x) for x in (True, False))
+    assert np.any(exact != light)
+    assert np.std(exact - light) < 10 ** (-90 / 20) * np.std(exact)
 
 
 @pytest.mark.parametrize("velocity, close", [(90, 1e-6), (120, 1e-3)])
@@ -109,7 +119,7 @@ def test_bow_starts_as_in_python_then_sounds_the_same(built, files, tmp_path, ve
     It grows faster while the bow scratches at the start of a loud note."""
     path, note = files("bowed"), 64
     events, end = [(0, ("control", "vibrato", 0.0)), (0, ("on", note, velocity))], 48000 // BLOCK * BLOCK
-    wanted, got = in_python(path, events, end)[:, 0], in_cpp(built, path, events, end, tmp_path)[:, 0]
+    wanted, got = in_python(path, events, end)[:, 0], in_cpp(built, path, events, end, tmp_path, precise=True)[:, 0]
     start = 2400                                       # 50 ms
     assert np.max(np.abs(got - wanted)[:start]) < close * np.max(np.abs(wanted))
     spectra = [np.abs(np.fft.rfft(x[24000:] * np.hanning(len(x) - 24000))) for x in (wanted, got)]

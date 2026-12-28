@@ -30,7 +30,7 @@ struct BowStyle {
 
 class Bowed final : public Voice {
 public:
-  Bowed(const BowStyle& style, const StringBank& bank, std::unique_ptr<Plucked> pizzicato, Schedule& schedule);
+  Bowed(const BowStyle& style, const StringBank& bank, std::unique_ptr<Plucked> pizzicato, Schedule& schedule, bool precise = false);
   void noteOn(int note, int velocity) override;
   void noteOff(int note) override;
   void bend(double semitones) override;

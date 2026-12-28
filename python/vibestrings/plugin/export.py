@@ -169,7 +169,7 @@ def _board(bank):
     """`BoardBank`: a grid for each string and range of stops, and the fingerboard."""
     e = bank.plucked.electric
     b, count, sets = e.board, len(bank.plucked.strings), 1 + max(k for _, k in bank.grids)
-    out = dict(fs=bank.fs, axes=2, reach=bank.reach, first_stop=[0, *(1 + STEP * k for k in range(sets - 1))], stops_per_set=STEP,
+    out = dict(fs=bank.fs, axes=2, reach=bank.reach, cents=bank.cents, first_stop=[0, *(1 + STEP * k for k in range(sets - 1))], stops_per_set=STEP,
                name="\n".join(s.id for s in bank.plucked.strings),
                physics=table(bank.plucked.strings, PHYSICS), keep=np.exp(-2 * np.pi * RELAXATIONS / bank.fs), hardness=reals(b.hardness), friction=reals(b.friction),
                fret_hardness=reals(b.fret_hardness), fret_height=reals(b.fret_height if bank.fretted else 0.0))
@@ -205,7 +205,7 @@ def _resamplers(fs):
 def entries(kit, instrument, strings, body):
     """{name: value} of the whole file, for a kit made from these presets."""
     parts = kit.parts
-    out = {"id": instrument["id"], "name": instrument["name"], "program": __version__, "engine": rig.engine_version(), "kind": kit.kind,
+    out = {"id": instrument["id"], "name": instrument["name"], "program": __version__, "engine": rig.engine_version(rig.family(instrument)), "kind": kit.kind,
            "preset": json.dumps({**instrument, "embedded": [*strings.values(), body]}, ensure_ascii=False, allow_nan=False),
            "fs": reals(kit.fs), "gain": reals(kit.gain), "lowest": kit.lowest, "highest": kit.highest, "channels": 2 if kit.stereo else 1,
            "articulations": "\n".join(kit.articulations), "controls": "\n".join(kit.controls), "pressure_factor": AIR_DENSITY / (2 * np.pi),

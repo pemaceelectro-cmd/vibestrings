@@ -66,8 +66,8 @@ BowStyle::BowStyle(const InstrumentFile& file) : neck(file, "stroke", 4.0) {
   habit = {x[0], x[1], x[2], x[3], x[4]};
 }
 
-Bowed::Bowed(const BowStyle& style, const StringBank& bank, std::unique_ptr<Plucked> pizzicato, Schedule& schedule)
-    : Voice(schedule), style_(style), strings_(bank), pizzicato_(std::move(pizzicato)), hand_(limited(style.neck, bank)) {
+Bowed::Bowed(const BowStyle& style, const StringBank& bank, std::unique_ptr<Plucked> pizzicato, Schedule& schedule, bool precise)
+    : Voice(schedule), style_(style), strings_(bank, precise), pizzicato_(std::move(pizzicato)), hand_(limited(style.neck, bank)) {
   for (int s = 0; s < kStrings; ++s)
     sways_.emplace_back(style.habit, style.vibratoRate, style.vibratoCents, style.vibratoLife, false, static_cast<std::uint64_t>(s));
   clear();
@@ -189,11 +189,8 @@ void Bowed::attack(int s, int stop, int velocity, Articulation kind, bool slurre
   const Point caught{t + fast, 0.9 * v, (bite + grip) * w}, settled{t + fast + 0.12, v, 1.05 * w};
   const Point freed = grip > 0.0 ? Point{t + fast + kGripRelease, 0.925 * v, bite * w} : caught;      // the same point twice: no grip
   if (fresh) {
-    double moving = style_.landing[0];
-    if (!style_.moving) {                              // a bow that starts at rest on a ringing string fights with it, and scratches
-      moving = slurred ? 0.3 : 0.0;
-      moving += (kBack - moving) * std::exp(-(t - left_[s]) / kRinging);
-    }
+    double moving = style_.moving ? style_.landing[0] : slurred ? 0.3 : 0.0;
+    moving += (kBack - moving) * std::exp(-(t - left_[s]) / kRinging);      // at rest on a ringing string, it would fight with it and scratch
     tracks_[s].count = 0;
     tracks_[s].add({t, moving * v, style_.landing[1] * w});
     set(s, {caught, freed, settled});
@@ -334,7 +331,7 @@ void Bowed::noteOn(int note, int velocity) {
   for (int k = 0; k < kStrings; ++k)
     if (under_[k] && k != s) leave(k);
   if (!slurred) {
-    if (style_.moving || under_[s] || t - left_[s] > kRetaken) direction_ = -direction_;      // else the string still moves with the last stroke
+    if (under_[s] || t - left_[s] > kRetaken) direction_ = -direction_;      // else the string still moves with the last stroke
     since_ = t;
   }
   if (!moved_) {

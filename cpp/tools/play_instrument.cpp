@@ -1,6 +1,6 @@
 // Plays a list of messages with an exported instrument, and writes the sound: the tests compare it with that of the Python engine.
 //
-//     play_instrument violin.vsinst messages.txt sound.f64 [rate] [block] [threads]
+//     play_instrument violin.vsinst messages.txt sound.f64 [rate] [block] [threads] [precise]
 //
 // One message per line: "sample what values". The output is raw doubles, left then right for each sample, so that nothing is rounded.
 //     0 on 60 100          note, velocity        4800 off 60
@@ -63,11 +63,12 @@ void apply(vs::Engine& engine, const Line& line, int offset) {
 
 int main(int count, char** arguments) {
   if (count < 4) {
-    std::cerr << "play_instrument <file.vsinst> <messages.txt> <sound.f64> [rate] [block] [threads]\n";
+    std::cerr << "play_instrument <file.vsinst> <messages.txt> <sound.f64> [rate] [block] [threads] [precise]\n";
     return 2;
   }
   const double rate = count > 4 ? std::stod(arguments[4]) : 48000.0;
   const int block = count > 5 ? std::stoi(arguments[5]) : 256, threads = count > 6 ? std::stoi(arguments[6]) : 2;
+  const bool precise = count > 7 && std::stoi(arguments[7]) != 0;
   std::vector<Line> script;
   std::ifstream text(arguments[2]);
   for (std::string line; std::getline(text, line);) {
@@ -87,7 +88,7 @@ int main(int count, char** arguments) {
     using Clock = std::chrono::steady_clock;
     const auto since = [](Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); };
     auto begin = Clock::now();
-    vs::Engine engine(std::make_shared<const vs::Instrument>(file), rate, block, threads);
+    vs::Engine engine(std::make_shared<const vs::Instrument>(file), rate, block, threads, precise);
     const double ready = since(begin);
     std::vector<double> left(static_cast<std::size_t>(block)), right(left), out;
     double worst = 0.0, total = 0.0;

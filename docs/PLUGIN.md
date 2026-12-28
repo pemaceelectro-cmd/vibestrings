@@ -72,6 +72,8 @@ The engine is built for AVX2, which processors have had since about 2013; `-DVIB
 - **Second thread.** Only for the basses over a fingerboard, and only with two cores or more. It sleeps when it has nothing to do. Both threads take the strings
   one by one from the same list, so that the thread of the sound computes by itself what the other did not take, and waits only for a string that is already begun.
   The strings are added in their own order: the sound is the same, to the last bit, as with one thread. On Windows it has the priority of audio threads.
+- **Precision.** The strings are in double precision, the modes of the bodies and soundboards in single, eight at a time (`engine/Modes.h`): over 90 dB under the notes.
+  What is computed is the change of speed of each mode, not the speed itself, or floats would lose the damping. `Engine(..., precise = true)` keeps doubles everywhere.
 - **Rate.** The strings keep their own rate, 48 or 96 kHz. The latency told to the host is that of the conversion: 0 to 25 samples at 48 kHz and below.
 - **Blocks.** Notes start at the sample asked, to within 16 samples of the strings (0.17 or 0.33 ms). A finger that moves and the pitch wheel glide over one
   block, 512 samples of the strings at most.
@@ -80,7 +82,7 @@ The engine is built for AVX2, which processors have had since about 2013; `-DVIB
 
 ## The same sound as Python
 
-`tests/test_cpp_engine.py` plays every articulation and control in both engines from the same file, without the noises that chance makes, and compares the samples.
+`tests/test_cpp_engine.py` plays every articulation and control in both engines from the same file, with the bodies in double precision and without the noises that chance makes, and compares the samples.
 Largest difference on the complete instruments of the repository, relative to the peak (2026-12-27, Linux):
 
 | Instruments | Difference | |
@@ -123,6 +125,21 @@ four strings ringing. Each cell: mean, 99 % of the blocks below, late blocks. On
 
 One string alone gains nothing. When other programs keep every core busy (tried on the cloud machine only), the mean is still a little lower, but there are more late blocks than with one core
 (870 against 594 for the slap bass): the sound must then wait for a string that the second thread has begun.
+
+**Single precision and other savings (2026-12-28).** Cloud machine, one Xeon at 2.1 GHz, Linux, shared with others, blocks of 128, median of three runs. Mean load and the value that 99 % of the blocks stay below.
+It was not measured again on the laptop, whose figures above are older.
+
+| Instrument | Before | After | Mean |
+|---|---|---|---|
+| Violin | 0.11, 0.15 | 0.09, 0.11 | -18 % |
+| Viola | 0.12, 0.17 | 0.10, 0.14 | -17 % |
+| Cello | 0.16, 0.23 | 0.12, 0.19 | -25 % |
+| Double bass | 0.21, 0.29 | 0.15, 0.22 | -29 % |
+| Harpsichord | 0.19, 0.29 | 0.13, 0.20 | -32 % |
+| Grand piano | 0.46, 0.84 | 0.39, 0.65 | -15 % |
+| Acoustic guitars | 0.04 | 0.03 to 0.04 | |
+| Electric guitars | 0.12 to 0.14 | 0.13 to 0.15 | +0.01: their bodies have four modes, and gain nothing |
+| Basses | not changed, within the noise of the measure | | |
 
 ## Before any distribution
 

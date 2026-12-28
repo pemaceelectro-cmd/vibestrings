@@ -191,6 +191,7 @@ def _board(e, plucked):
     bank = BoardBank.__new__(BoardBank)
     count = len(plucked.tuning)
     bank.plucked, bank.fs, bank.fretted, bank.reach = plucked, b["fs"].item(), plucked.by == "fret", b["reach"].tolist()
+    bank.cents = b["cents"] if "cents" in b else np.zeros((count, max(bank.reach) + 1))
     bank.grids, bank.bodies, bank.coils = {}, [], []
     for i in range(count):
         one = part(b, str(i))

@@ -30,39 +30,6 @@ void inUse(const double* x, int n, int& first, int& last) {
   while (last > first && x[last - 1] == 0.0) --last;
 }
 
-/// One sample of the modes under their forces; returns what they radiate. `history` is their speed without the new force.
-double moveModes(const Body& b, const double* force, const double* history, double* q, double* v, double* before, double fs, double* across) {
-  const Pack half = Pack::all(0.5), step = Pack::all(0.5 / fs), rate = Pack::all(fs);
-  Pack rad = Pack::all(0.0), late = rad, side = rad;
-  int k = 0;
-  for (; k + Pack::kSize <= b.modes; k += Pack::kSize) {
-    const Pack f = Pack::load(force + k), old = Pack::load(v + k);
-    const Pack now = Pack::fma(Pack::load(b.cf + k), f, Pack::load(history + k));
-    const Pack change = now - old, sum = now + old, mean = half * sum;
-    rad = Pack::fma(Pack::load(b.radiation + k), change, rad);
-    late = Pack::fma(Pack::load(b.velocityRadiation + k), mean, late);
-    if (across) {
-      side = Pack::fma(Pack::load(b.side + k) * rate, change, side);
-      side = Pack::fma(Pack::load(b.side + b.modes + k), mean, side);
-    }
-    Pack::fma(step, sum, Pack::load(q + k)).store(q + k);
-    now.store(v + k);
-    f.store(before + k);
-  }
-  double r = rad.sum(), l = late.sum(), a = side.sum();
-  for (; k < b.modes; ++k) {
-    const double now = history[k] + b.cf[k] * force[k], change = now - v[k], mean = 0.5 * (now + v[k]);
-    r += b.radiation[k] * change;
-    l += b.velocityRadiation[k] * mean;
-    if (across) a += b.side[k] * fs * change + b.side[b.modes + k] * mean;
-    q[k] += 0.5 / fs * (now + v[k]);
-    v[k] = now;
-    before[k] = force[k];
-  }
-  if (across) *across = a;
-  return r * fs + l;
-}
-
 /// Mean over each cell of scale * (slope of the string)^2, from the waves around the middle of the history of the bridge: those that came
 /// after it, and those that came before it, the nearest first.
 void stretchCells(const double* after, const double* before, int half, int cells, double scale, double* square) {
@@ -86,8 +53,9 @@ std::size_t padded(int n) { return (static_cast<std::size_t>(n) + 7) / 8 * 8; } 
 
 }  // namespace
 
-void StringKernel::prepare(const StringLayout& given) {
+void StringKernel::prepare(const StringLayout& given, const Body& body, const Table& ports) {
   layout = given;
+  layout.modes = body.modes;
   const int count = layout.strings, ports_n = 2 * count;
   sets.resize(static_cast<std::size_t>(count));
   strings.assign(static_cast<std::size_t>(count), StringState());
@@ -131,8 +99,10 @@ void StringKernel::prepare(const StringLayout& given) {
   }
   along_.assign(static_cast<std::size_t>(cells), 0.0);
 
-  const auto modes = static_cast<std::size_t>(layout.modes);
-  for (Buffer* x : {&q, &v, &force, &modeForce_, &history_}) x->assign(modes, 0.0);
+  if (layout.precise) exact_.prepare(body, ports.rows(), layout.fs);
+  else light_.prepare(body, ports.rows(), layout.fs);
+  carry(body, ports, ports.rows());
+  struck_.reserve(hammers.size());
   for (Buffer* x : {&arrived_, &bridgeSpeed_, &portForce_}) x->assign(static_cast<std::size_t>(ports_n), 0.0);
   const std::size_t places = layout.keyboard ? static_cast<std::size_t>(count) : 0;
   for (Buffer* x : {&twice_, &drop_, &moveSpeed_, &moveForce_, &pushed_}) x->assign(places, 0.0);
@@ -142,11 +112,21 @@ void StringKernel::prepare(const StringLayout& given) {
   diagnostics = Diagnostics();
 }
 
+void StringKernel::carry(const Body& body, const Table& ports, int places) {
+  const auto to = [&](auto& modes) {
+    modes.load(body);
+    for (int j = 0; j < places; ++j) std::copy(ports[j], ports[j] + body.modes, modes.shares[j]);
+  };
+  if (layout.precise) to(exact_);
+  else to(light_);
+}
+
 /// Everything at rest, with the memory that is already there.
 void StringKernel::clear() {
   std::fill(memory_.begin(), memory_.end(), 0.0);
   std::fill(axialMemory_.begin(), axialMemory_.end(), 0.0);
-  for (Buffer* x : {&q, &v, &force}) std::fill(x->begin(), x->end(), 0.0);
+  exact_.clear();
+  light_.clear();
   for (Axial& w : waves_) w.slow = 0.0, w.at = 0;
   std::fill(axialOn.begin(), axialOn.end(), char(0));
   for (Hammer& h : hammers) h = Hammer();
@@ -185,15 +165,16 @@ double StringKernel::axialStep(std::size_t row, double wave) {
 }
 
 /// Bridge of a keyboard: vb = 2 a + solve (history - 2 a), for the places that move.
-void StringKernel::solveMoving() {
-  const int places = moving.places, modes = body.modes;
+template <class T>
+void StringKernel::solveMoving(Modes<T>& body) {
+  const int places = moving.places;
   double *twice = twice_.data(), *drop = drop_.data(), *speed = moveSpeed_.data(), *f = moveForce_.data(), *pushed = pushed_.data();
   std::fill(twice, twice + places, 0.0);
   for (int j = 0; j < moving.count; ++j) {
     const auto k = static_cast<std::size_t>(j);
     twice[moving.place[k]] += 2.0 * moving.share[k] * arrived_[static_cast<std::size_t>(2 * moving.string[k])];
   }
-  project(moving.ports, places, history_.data(), modes, drop);
+  project(body.shares, places, body.free.data(), body.count, drop);
   for (int j = 0; j < places; ++j) drop[j] -= twice[j];
   bool push = false;
   for (std::size_t r = 0; r < axial.size(); ++r) {
@@ -217,14 +198,15 @@ void StringKernel::solveMoving() {
     bridgeSpeed_[static_cast<std::size_t>(2 * moving.string[k])] = speed[moving.place[k]];
   }
   for (int j = 0; j < places && push; ++j) f[j] += pushed[j];
-  spread(modeForce_.data(), moving.ports, places, f, modes);
+  spread(body.pushed.data(), body.shares, places, f, body.count);
 }
 
 /// Bridge of a few strings: all of them with all the modes.
-void StringKernel::solveAll() {
+template <class T>
+void StringKernel::solveAll(Modes<T>& body) {
   const int n = 2 * layout.strings;
   double* seen = portForce_.data();                    // free until the forces are known
-  project(ports, n, history_.data(), body.modes, seen);
+  project(body.shares, n, body.free.data(), body.count, seen);
   for (int j = 0; j < n; ++j) {
     const double *s = solve + j * n, *d = drive + j * n;
     double x = 0.0;
@@ -233,7 +215,8 @@ void StringKernel::solveAll() {
   }
 }
 
-void StringKernel::bridge(int i, double* bodyOut, double* sideOut) {
+template <class T>
+void StringKernel::bridge(Modes<T>& body, int i, double* bodyOut, double* sideOut) {
   const int size = layout.lineSize, slow = static_cast<int>(position % size), fast = static_cast<int>(2 * position % size);
   const int axes = layout.axes, awake = static_cast<int>(awake_.size());
   for (int one = 0; one < awake; ++one) {
@@ -244,27 +227,15 @@ void StringKernel::bridge(int i, double* bodyOut, double* sideOut) {
           s < layout.fast ? x.r1[a][wrap(slow - d, size)]
                           : 0.5 * (x.r1[a][wrap(fast - d, size)] + x.r1[a][wrap(wrap(fast + 1, size) - d, size)]);
   }
-  {
-    int k = 0;
-    const int modes = body.modes;
-    for (; k + Pack::kSize <= modes; k += Pack::kSize) {
-      const Pack x = Pack::load(body.cv + k) * Pack::load(v.data() + k) - Pack::load(body.cq + k) * Pack::load(q.data() + k);
-      Pack::fma(Pack::load(body.cf + k), Pack::load(force.data() + k), x).store(history_.data() + k);
-    }
-    for (; k < modes; ++k) {
-      const auto m = static_cast<std::size_t>(k);
-      history_[m] = body.cv[k] * v[m] - body.cq[k] * q[m] + body.cf[k] * force[m];
-    }
-  }
-  std::fill(modeForce_.begin(), modeForce_.end(), 0.0);
-  if (layout.keyboard) solveMoving();
+  body.begin();
+  if (layout.keyboard) solveMoving(body);
   else {
-    solveAll();
+    solveAll(body);
     for (int j = 0; j < 2 * layout.strings; ++j) {
       const auto p = static_cast<std::size_t>(j);
       portForce_[p] = sets[p / 2].impedance * (2.0 * arrived_[p] - bridgeSpeed_[p]);
     }
-    spread(modeForce_.data(), ports, 2 * layout.strings, portForce_.data(), body.modes);
+    spread(body.pushed.data(), body.shares, 2 * layout.strings, portForce_.data(), body.count);
   }
   for (int one = 0; one < awake; ++one) {
     const int s = awake_[static_cast<std::size_t>(one)], d = sets[static_cast<std::size_t>(s)].dist;
@@ -280,20 +251,24 @@ void StringKernel::bridge(int i, double* bodyOut, double* sideOut) {
       }
     }
   }
-  bodyOut[i] = moveModes(body, modeForce_.data(), history_.data(), q.data(), v.data(), force.data(), layout.fs, sideOut ? sideOut + i : nullptr);
+  bodyOut[i] = body.end(sideOut ? sideOut + i : nullptr);
 }
 
 /// Nut filters of a string, and the waves that reach its contact point.
-void StringKernel::arrive(int s, int i, long long step, int at, const Controls& c, double close) {
+/// The waves that come out of the delay, before the filters.
+void StringKernel::read(int s, int i, long long step, int at, const Controls& c, double close) {
   const StringSet& p = sets[static_cast<std::size_t>(s)];
   StringState& x = strings[static_cast<std::size_t>(s)];
   Now& now = now_[static_cast<std::size_t>(s)];
-  const int size = layout.lineSize, axes = layout.axes;
+  const int size = layout.lineSize;
   x.damper += close * (x.damperTarget - x.damper);
   x.absorb += close * (x.absorbTarget - x.absorb);
   now.open = 1.0 / (1.0 + x.damper / (2.0 * p.impedance));
   // Mean stretch -> tighter string -> shorter round trip.
-  const int turn = static_cast<int>(step % p.period);
+  const double each = 1.0 / p.period;
+  int turn = static_cast<int>(step - p.period * static_cast<long long>(static_cast<double>(step) * each));      // step % period, much faster
+  if (turn < 0) turn += p.period;
+  if (turn >= p.period) turn -= p.period;
   if (turn == 0) {                                     // exact refresh, no drift
     double sum = 0.0;
     for (int m = 0; m < p.period; ++m) sum += x.square[m];
@@ -304,7 +279,7 @@ void StringKernel::arrive(int s, int i, long long step, int at, const Controls& 
   x.squareSum += wave - x.square[turn];
   x.square[turn] = wave;
   // The window is one period at rest, not at the raised pitch: smooth over two periods, or the leftover ripple can pump energy in.
-  x.smooth += (x.squareSum - x.smooth) / (2.0 * p.period);
+  x.smooth += (x.squareSum - x.smooth) * (0.5 * each);
   const double far = p.farDelay + (c.bend ? c.bend[i] : 0.0), floor = 3.0 + p.nutGap, limit = std::min(0.08 * p.period, far - floor);
   double shift = p.stretch * x.smooth;
   if (shift > limit) {
@@ -315,11 +290,24 @@ void StringKernel::arrive(int s, int i, long long step, int at, const Controls& 
   const int whole = static_cast<int>(now.delay) - 2;
   double taps[6];
   lagrange5(now.delay - whole, taps);
-  double in[2] = {0.0, 0.0};
-  for (int a = 0; a < axes; ++a)
-    for (int m = 0; m < 6; ++m) in[a] += taps[m] * x.n2[a][wrap(at - whole - m, size)];
-  Pair y = Pair::load(in);                             // both axes go through the same filters
-  for (int m = 0; m < p.sections; ++m) {               // all-pass, transposed form II
+  const int from = wrap(at - whole, size);
+  now.wave[0] = now.wave[1] = 0.0;
+  for (int a = 0; a < layout.axes; ++a)
+    if (from >= 5) {
+      const double* line = x.n2[a] + from;
+      for (int m = 0; m < 6; ++m) now.wave[a] += taps[m] * line[-m];
+    } else {
+      for (int m = 0; m < 6; ++m) now.wave[a] += taps[m] * x.n2[a][wrap(from - m, size)];
+    }
+}
+
+/// All-passes of the stiffness, transposed form II. Both axes go through the same filters.
+void StringKernel::disperse(int s, int from) {
+  const StringSet& p = sets[static_cast<std::size_t>(s)];
+  StringState& x = strings[static_cast<std::size_t>(s)];
+  double* wave = now_[static_cast<std::size_t>(s)].wave;
+  Pair y = Pair::load(wave);
+  for (int m = from; m < p.sections; ++m) {
     const Pair a1 = Pair::all(p.allpass[2 * m]), a2 = Pair::all(p.allpass[2 * m + 1]);
     double* state = x.allpass + 4 * m;
     const Pair out = a2 * y + Pair::load(state);
@@ -327,11 +315,44 @@ void StringKernel::arrive(int s, int i, long long step, int at, const Controls& 
     (y - a2 * out).store(state + 2);
     y = out;
   }
-  y.store(in);
+  y.store(wave);
+}
+
+/// The same for four strings. Each section waits for the one before it: the processor has time for four strings instead of one.
+void StringKernel::disperse(const int* four) {
+  const StringSet* p[4];
+  double *state[4], *wave[4];
+  for (int j = 0; j < 4; ++j) {
+    const auto s = static_cast<std::size_t>(four[j]);
+    p[j] = &sets[s], state[j] = strings[s].allpass, wave[j] = now_[s].wave;
+  }
+  const int common = std::min({p[0]->sections, p[1]->sections, p[2]->sections, p[3]->sections});
+  Pack y[2] = {join(wave[0], wave[1]), join(wave[2], wave[3])};
+  for (int m = 0; m < common; ++m)
+    for (int h = 0; h < 2; ++h) {
+      const double *f = p[2 * h]->allpass + 2 * m, *g = p[2 * h + 1]->allpass + 2 * m;
+      double *u = state[2 * h] + 4 * m, *v = state[2 * h + 1] + 4 * m;
+      const Pack a1 = join(f[0], g[0]), a2 = join(f[1], g[1]), out = a2 * y[h] + join(u, v);
+      part(a1 * (y[h] - out) + join(u + 2, v + 2), u, v);
+      part(y[h] - a2 * out, u + 2, v + 2);
+      y[h] = out;
+    }
+  part(y[0], wave[0], wave[1]);
+  part(y[1], wave[2], wave[3]);
+  for (int j = 0; j < 4; ++j)
+    if (p[j]->sections > common) disperse(four[j], common);
+}
+
+/// The waves that arrive at the contact point, after the losses.
+void StringKernel::arrive(int s, int i, int at, const Controls& c) {
+  const StringSet& p = sets[static_cast<std::size_t>(s)];
+  StringState& x = strings[static_cast<std::size_t>(s)];
+  Now& now = now_[static_cast<std::size_t>(s)];
+  const int size = layout.lineSize, k = wrap(at - p.dist, size);
   x.lossAt = x.lossAt == 0 ? layout.taps - 1 : x.lossAt - 1;
-  for (int a = 0; a < axes; ++a) {
+  for (int a = 0; a < layout.axes; ++a) {
     double* history = x.lossHistory[a];
-    history[x.lossAt] = history[x.lossAt + layout.taps] = in[a];
+    history[x.lossAt] = history[x.lossAt + layout.taps] = now.wave[a];
     x.n3[a][at] = -dot(p.loss, history + x.lossAt, p.taps) * (1.0 - x.absorb);      // rigid nut
     if (c.endSpeed[a]) x.n3[a][at] += c.endSpeed[a][i];                             // or an end that is moved
     now.arriving[a][0] = x.n3[a][wrap(at - p.nutGap, size)];
@@ -594,6 +615,9 @@ void StringKernel::run(int n, const Controls* controls, double* bodyOut, double*
     if (x.warmFrom == x.warmTo) x.warmFrom = from, x.warmTo = to;
     else if (to > from) x.warmFrom = std::min(x.warmFrom, from), x.warmTo = std::max(x.warmTo, to);
   }
+  struck_.clear();
+  for (std::size_t k = 0; k < hammers.size(); ++k)
+    if (hammers[k].on) struck_.push_back(static_cast<int>(k));
   const int awake = static_cast<int>(awake_.size());
   const double dt = 1.0 / layout.fs, close[2] = {1.0 - std::exp(-dt / kLanding), 1.0 - std::exp(-0.5 * dt / kLanding)};
   for (int i = 0; i < n; ++i) {
@@ -601,20 +625,22 @@ void StringKernel::run(int n, const Controls* controls, double* bodyOut, double*
     // their two forces. The work given on one side is exactly the work received on the other. The first step comes before the bridge,
     // which needs the wave of the second.
     for (int part = awakeSlow_ < awake ? 0 : 1; part < 3; ++part) {
-      if (part == 1) bridge(i, bodyOut, sideOut);
+      if (part == 1) layout.precise ? bridge(exact_, i, bodyOut, sideOut) : bridge(light_, i, bodyOut, sideOut);
       const bool slow = part == 2;
       const int first = slow ? 0 : awakeSlow_, last = slow ? awakeSlow_ : awake;
       if (first == last) continue;
       const long long step = slow ? position : 2 * position + part;
       const double t = slow ? dt : 0.5 * dt, landing = close[slow ? 0 : 1];
       const int at = static_cast<int>(step % layout.lineSize);
-      for (int one = first; one < last; ++one) {
-        const int s = awake_[static_cast<std::size_t>(one)];
-        if (!strings[static_cast<std::size_t>(s)].resting) arrive(s, i, step, at, of(s), landing);
-      }
-      for (Hammer& h : hammers)
-        if (h.on && (h.strings[0] < layout.fast) == slow) strike(h, t);
-      for (int one = first; one < last; ++one) {
+      const int* turn = awake_.data();                 // a string that has just come to rest is computed until the end of the call: it is empty
+      for (int one = first; one < last; ++one) read(turn[one], i, step, at, of(turn[one]), landing);
+      int one = first;
+      for (; one + 4 <= last; one += 4) disperse(turn + one);
+      for (; one < last; ++one) disperse(turn[one], 0);
+      for (one = first; one < last; ++one) arrive(turn[one], i, at, of(turn[one]));
+      for (const int k : struck_)
+        if (Hammer& h = hammers[static_cast<std::size_t>(k)]; h.on && (h.strings[0] < layout.fast) == slow) strike(h, t);
+      for (one = first; one < last; ++one) {
         const int s = awake_[static_cast<std::size_t>(one)];
         if (!strings[static_cast<std::size_t>(s)].resting) leave(s, i, at, t, of(s), landing);
       }

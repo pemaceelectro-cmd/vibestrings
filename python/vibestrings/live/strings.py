@@ -303,12 +303,9 @@ class LiveBowed:
             return
         points = []
         if fresh:
+            moving, weight = self.player.landing or (0.3 if slurred else 0.0, 0.5)
             # A bow that starts at rest on a ringing string fights with it, and scratches.
-            moving, weight = 0.3 if slurred else 0.0, 0.5
-            if self.player.landing:
-                moving, weight = self.player.landing
-            else:
-                moving += (self.BACK - moving) * math.exp(-(t - self.left[s]) / self.RINGING)
+            moving += (self.BACK - moving) * math.exp(-(t - self.left[s]) / self.RINGING)
             self.tracks[s] = [(t, moving * v, weight * w)]
         elif not slurred:
             points.append((t + 0.3 * fast, 0.0, 0.6 * w))
@@ -430,7 +427,7 @@ class LiveBowed:
         for other in [x for x in self.under if x != s]:
             self._leave(other)
         if not slurred:
-            if self.player.landing or s in self.under or t - self.left[s] > self.RETAKEN:       # else the string still moves with the last stroke
+            if s in self.under or t - self.left[s] > self.RETAKEN:       # else the string still moves with the last stroke
                 self.direction = -self.direction
             self.since = t
         if not self.moved:

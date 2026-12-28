@@ -250,7 +250,7 @@ class LiveStrings:
         self.sim.ap_state = np.zeros((2 * count, self.p.ap_coef.shape[1], 2))       # room for every set
         self.fs, self.count = bank.fs, count
         self.stop_at = np.zeros(count)               # semitones, where each finger is
-        self.target, self.pitch, self.pace = np.zeros(count), np.zeros(count), np.zeros(count)
+        self.target, self.pitch, self.pace = bank.cents[:, 0].copy(), bank.cents[:, 0].copy(), np.zeros(count)
         self.sway = np.zeros(count)                  # cents of vibrato and pitch wheel, at the end of the block
         self.swayed = np.zeros(count)                # the same, reached
         self.pushes = []                             # ends that move: (string, samples left, across, along)
