@@ -3,7 +3,7 @@
 **Project:** VibeStrings v0.0.1  
 **Scope:** Python/Numba reference engine, future C++/iPlug2 port, GPL-3.0 distribution  
 **Review date:** 2026-12-24  
-**Revision:** 1 — alternative architectures and implementation gates  
+**Revision:** 2 (2026-12-28) — granted claims compared with the code, section 1.1  
 **Document status:** Preliminary technical patent screening — not a freedom-to-operate (FTO) opinion  
 **Languages:** English, as specified for the project's technical documentation.
 
@@ -20,6 +20,8 @@ However, several newer patent families deserve claim-by-claim analysis before th
 | P1 | [US8530736B2](https://patents.google.com/patent/US8530736B2/en) — Yamaha (added 2026-12-26) | String as a delay loop, force on its support, body in modal coordinates: the core of the engine, for every instrument |
 | P1 | [EP3800630B1](https://patents.google.com/patent/EP3800630B1/en), [US11562723B2](https://patents.google.com/patent/US11562723B2/en) — Casio | Sympathetic resonance through coupled pitch-specific feedback loops |
 | P1 | [US8908875B2](https://patents.google.com/patent/US8908875B2/en) — King's College London | Scattering delay network (SDN) room reverberation, if present in VibeReverb |
+| P1 | [US8895831B2](https://patents.google.com/patent/US8895831/en) — Yamaha (added 2026-12-28) | Piano dampers and soft pedal |
+| P1 | [US11961499B2](https://patents.google.com/patent/US11961499B2/en) — Yamaha (raised to P1 on 2026-12-28) | Order of the string and of the key noise |
 | P1/P2 | [US9805704B1](https://patents.google.com/patent/US9805704B1/en), [US11049482B1](https://patents.google.com/patent/US11049482B1/en) and related documents | Modal filter identification from room impulse responses; spatially varying modal reverberation |
 | P2 | [US8729376B2](https://patents.google.com/patent/US8729376B2/en) — Yamaha | Resonant delay-loop excitation from processed recordings |
 | P2 | [US8648240B2](https://patents.google.com/patent/US8648240B2/en) | Virtual retuning of physical string-instrument signals |
@@ -36,7 +38,28 @@ These are qualitative engineering review priorities, not findings of infringemen
 
 Section 9 adds concrete alternative architectures, comparison points, tests and release gates to the patent inventory. They are candidate engineering designs, not legal clearance.
 
-This document does **not** establish that all VibeStrings algorithms are patent-free. No implementation was inspected: the analysis is against the project's specification, and the actual VibeReverb source is not available.
+This document does **not** establish that all VibeStrings algorithms are patent-free. Sections 3 to 5 were first written against the specification; section 1.1 and the "Compared with the code" notes look at the code itself.
+
+### 1.1 Granted claims compared with the code (2026-12-28)
+
+Independent claims read in the granted publications (PDF text, or page images for US11961499); those of US11922911, US7728213, US7109406, US11893968 and US7572972 only through an extraction of the published text, not word for word. The comparison is an engineer's, not a legal opinion; dates and status are the estimates
+of Google Patents, and **no official register was consulted**. "Close" means that no clear difference was found on at least one independent claim.
+
+| Patent, indexed end | What decides | Against the code | Result |
+|---|---|---|---|
+| US8530736 (Yamaha), 2031-12-02 | Delay loop, force on a support, body in modal coordinates, sound from the modes | Each element of claims 1, 5 and 6 has a counterpart: 3, VS-P06 | **Close: the whole engine** |
+| EP3800630 (Casio), 2040-09-10 | Loops of two keys summed, own signal subtracted, result returned to the loop | The bridge gives each string its velocity minus the wave that arrived: 3, VS-P03 | **Close: every instrument with several strings, in Europe** |
+| US8895831 (Yamaha), 2030-10-07 | Damper coefficient varied in time from the key and the pedal | The piano damper lands in about 4 ms when the key or the pedal moves: 3, VS-P07 | **Uncertain: piano** |
+| US11961499 (Yamaha), 2040-04-15 | Two sounds per key whose order reverses with the acceleration of the key | Offline piano and harpsichord only: the key noise and a string change order with the speed: 3, VS-P08 | **Close, easy to avoid** |
+| US11922911 (StaffPad), 2042-12-02 | One map per characteristic of the score, a ledger of levels of the dynamics | Lines of tempo and level in `notation/interpret.py`: 6.21 | **Uncertain: scores only** |
+| US8115092 (Yamaha), 2030-06-06 | String displacement **in modal coordinates**, and pressure by **convolution** with an impulse response | Neither is there: 3, VS-P02 | Two elements absent |
+| US7915515 (Modartt), 2027-10-20 | Frequency and damping of each **partial** computed beforehand; sound made of these partials | Strings are delay loops; no partial is computed for synthesis: 3, VS-P01 | Main element absent |
+| US7702116 (microphone bleed), 2029-02-18 | Low-pass filter, delay and attenuator in series for each spot microphone, **and** a reverb, room microphones with the same series, a multiplexer | No low-pass filter on a direct path: 6.17 | Element absent |
+| US7728213 and US7109406 (divisi), 2025-03-29 for the first | Live, iterative allocation of channels to notes; allocation tables | No allocation; and the first is indexed as expired: 6.16 | Not used |
+| US11893968 (Casio, stroke sound), 2042 | Window-multiplied **waveform data**, stroke **data** without the partials | Nothing recorded, no waveform data: 6.6 | Element absent |
+| US7572972 (Softube), expired for fees | Loop through an amplifier, a **room** and a string | No amplifier with loudspeaker or room in the loop: 6.7 | Element absent |
+
+An absent element is a good sign, not a clearance: equivalents and dependent claims are for a specialist. The five first lines are the questions to give to one, **before any public distribution**.
 
 ## 2. Legal scope and research methodology
 
@@ -103,6 +126,10 @@ The review prioritizes French/European and US publications because the project i
 
 **Action:** Do not adopt a precomputed whole-instrument additive partial renderer for piano/harpsichord without a US claim chart. Keep explicit time-domain string state and causal contact dynamics as the baseline; have the resulting architecture assessed. Verify FR and national validations of the EP grant separately; the non-active EP/FR indexing does NOT mean the US patent is expired. Recheck all territories and the US adjusted date before release.
 
+**Compared with the code (2026-12-28), US claim 1, the only independent one besides the recording medium of claim 24:** it needs a presynthesis module that gives the frequency and the damping of each exponentially damped
+sinusoidal partial from a soundboard parameter and a string parameter, and sound composed of these partials. The piano and the harpsichord compute delay loops and body modes sample by sample; what is prepared beforehand is filters.
+The modes of the body are damped sinusoids too, but they are those of the soundboard, driven by the strings, not the partials of a sound. Main element absent, equivalents to be judged. Indexed end: 2027-10-20.
+
 ### VS-P02 — Yamaha: modal string/body/radiation synthesis
 
 | Field | Observation |
@@ -126,6 +153,10 @@ The review prioritizes French/European and US publications because the project i
 
 **Action:** Compare claims 1 and relevant apparatus/system claims with the proposed waveguide-string/modal-body architecture, including exact coordinates, force/displacement exchange and radiation path. Direct waveguide state propagation is a technically meaningful distinction from solving string modal coordinates, but no non-infringement conclusion follows without a chart. The project already excludes instrument directivity and intends modal rather than convolution-based body rendering; preserve those choices unless an explicit review permits changes. Verify EP national status and the additional related applications.
 
+**Compared with the code (2026-12-28), independent claims 1 and 9:** both need the displacement of the string on a **modal coordinate system** and the sound pressure as a sum of **convolutions** with an impulse or frequency response. The strings
+are delay loops (finite differences for the fretless and slap basses), and the pressure is a weighted sum of the motion of the modes. Two elements absent. Keep both: no modal string and no radiation by convolution.
+**Family:** a divisional, US8895831, has different claims: VS-P07. Google Patents gives EP2261891B1 as not in force, EP2365481A1 as withdrawn and CN101908333B as lapsed for fees; CN103531192B was not checked.
+
 ### VS-P03 — Casio: closed-loop sympathetic resonance synthesis
 
 | Field | Observation |
@@ -144,6 +175,14 @@ The review prioritizes French/European and US publications because the project i
 - Pitch-dependent feedback and control of resonance amplitude.
 
 **Action:** Do not select the specific global-sum/self-subtraction loop feedback structure without claim analysis. The proposed physical coupling via a mechanical bridge and independently modelled body resonances should be reviewed as a concrete alternative, not assumed free from the claim. Ensure the final matrix/network and its algebraically equivalent implementations are examined. Confirm whether EP protection is actually valid in France and other markets.
+
+**Compared with the code (2026-12-28), EP claim 1:** for two keys pressed, a loop per pitch; (a) an integration signal made from the two loop outputs; (b) the signal circulating in the first loop subtracted from it; (c) the result returned to the first loop, whose
+output then carries components of the other pitch. In `dsp/string_kernel.py` and `cpp/engine`, the waves of all the strings drive the modes of the body, whose bridge velocity `vb` returns to each string as `vb - a_in`, `a_in` being the wave of that same string.
+
+- (b) and (c) have a direct counterpart. For (a), `vb` is not a sum of the outputs: it is the answer of the modes to the sum of the forces. Whether "integrating" covers that is **the question for a specialist**. **No clear difference: close.**
+- It touches live playing of any instrument whose strings share a body, in the countries where the European patent is in force. **France was not checked**: this is the first register to consult.
+- **For validity:** this subtraction is the ordinary junction of digital waveguides (outgoing wave = velocity of the junction minus incoming wave), for which US4984276, expired, is the reference of section 4 (its text was not read again). The guitar bridge of Bank and Karjalainen
+  ([DAFx 2010](https://www.dafx.de/paper-archive/2010/DAFx10/BankKarjalainen_DAFx10_P60.pdf)) sends a reflected velocity wave back to each delay line from modes in parallel. Both are earlier than the priority of 2019.
 
 ### VS-P04 — King's College London: SDN digital reverberator
 
@@ -200,20 +239,54 @@ Academic references for study, not licenses:
 | US | [US8530736B2](https://patents.google.com/patent/US8530736B2/en), granted 2013-09-10; indexed active, anticipated expiry 2031-12-02 |
 | Other members | Not established: no EP or FR member was seen, which does not prove that there is none |
 
-**Claim 1, paraphrased from the [Justia text](https://patents.justia.com/patent/8530736):** an excitation based on performance information enters a
-closed loop with a delay element and an element that changes amplitude or frequency; the signal of the loop gives the
-force of the string on a support; this force drives an equation of motion of the body in modal coordinates; the sound is
-calculated from the displacement of the modes or its derivatives. Claim 2 adds the motion of the support fed back to the loop.
-Claim 5 is a storage medium. The rest of the claims was not read in full.
+**Independent claims 1 (method), 5 (storage medium) and 6 (apparatus)**, read in the granted text on 2026-12-28, carry the same elements:
 
-**Potential overlap:** the whole engine, not the piano only. `dsp/string_kernel.py` has delay loops with loss and
-dispersion filters, a bridge force, and modal bodies from which the sound is read. No clear technical distinction from
-claim 1 has been identified. The alternatives of section 9, and in particular the use of waveguides against VS-P01 and VS-P02, do not
-answer it.
+| Element | In VibeStrings |
+|---|---|
+| A string and a body with two supports, the vibration going through at least one | Bridge and nut; the bridge moves |
+| Excitation from performance information, put in a closed loop with a delay element | `r1`, `l1`, `n2`, `n3` in `dsp/string_kernel.py`; `StringKernel.cpp` |
+| An element that changes amplitude or frequency characteristics in the loop | Loss and dispersion filters |
+| Force of the string on a support, from the signal of the loop | `force_b = z0 (2 a_in - vb)` |
+| Displacement of each mode of the body, or a derivative, in modal coordinates, from an equation of motion under this force | `move_modes`: `q`, `v` |
+| Sound calculated from these modes | `radiation`, `velocity_radiation` |
 
-**Action:** have the claims, their validity against earlier work and the territories reviewed by a qualified person before any public
-distribution. Look for family members in Europe and Japan. Candidate directions if needed: a body that is not computed in
-modal coordinates, or strings that are not delay loops; neither has been studied.
+Claim 2 (motion of the support fed back to the loop) also has a counterpart. Claim 3 adds a hammer, claim 4 a convolution, which is not used. **All the elements of the independent claims seem present, in Python and in C++.**
+
+**Territory:** Google Patents lists only US publications (US20120137857A1 and this grant). No European or French member was seen, which has to be confirmed in a register: it would decide whether the question exists in France at all.
+
+**For validity**, published before the priority of 2010-12-02 and to be compared by a specialist:
+
+- B. Bank and M. Karjalainen, [Passive admittance matrix modeling for guitar synthesis](https://www.dafx.de/paper-archive/2010/DAFx10/BankKarjalainen_DAFx10_P60.pdf), DAFx-10, 6 to 10 September 2010: strings as digital waveguides with loss filters, bridge
+  as a sum of second-order modal filters, reflected wave returned to the strings, output taken as the bridge velocity. **The closest found.** It is less than three months older, and US law before 2013 could let the inventors show an earlier invention.
+- Older work named in B. Bank's [thesis](https://home.mit.bme.hu/~bank/phd/phd.pdf) (2006, section 2.5.1): Cuzzucoli and Lombardo 1999 (guitar body with three modes), Woodhouse 2004 (modal guitar body). Seen through the thesis only; whether their strings are delay loops was not checked.
+
+**Action:** have these claims, their validity and the territories reviewed by a qualified person before any public distribution. Candidate directions if needed: a body that is not computed in
+modal coordinates, or strings that are not delay loops (the fretless and slap basses already use finite differences); neither has been studied for the other instruments.
+
+### VS-P07 — Yamaha: piano dampers and soft pedal (found 2026-12-28)
+
+[US8895831B2](https://patents.google.com/patent/US8895831/en), Eiji Tominaga, a divisional of VS-P02: priority 2009-06-03, granted 2014-11-25, indexed active until 2030-10-07. Four independent claims, read in the granted text. **None asks for modal
+coordinates or a convolution**, so the differences noted for VS-P02 do not help here.
+
+- **Claims 1 and 2 (damper):** from the stroke of the key and of the damper pedal, the resistance of the damper on the string is found by varying the value of its viscous coefficient over time. In the piano, `Damp` events from the key and the pedal move the
+  share of the wave that the damper absorbs towards its target, with a time constant of 4 ms. There are differences: key and pedal are only up or down (threshold at 64, no half-pedal), and the absorption is not a viscous coefficient. **Overlap uncertain.**
+- **Claims 3 and 4 (soft pedal):** the elasticity of the hammer is varied from the stroke of the pedal. Not used: with `UNA_CORDA` the hammer misses one string of three and its felt does not change.
+- **Do not add before a review:** half-pedalling, a damper resistance that follows the travel of the key, or a softer felt with the soft pedal.
+- The harpsichord has no damper pedal, which both damper claims require.
+
+### VS-P08 — Yamaha: order of the string and the key noise (claims read 2026-12-28)
+
+[US11961499B2](https://patents.google.com/patent/US11961499B2/en), priority 2018-09-14, indexed active until 2040-04-15; members outside the United States not checked. Independent claims 1, 10 and 11: a key gives two different sound signals; the
+decay of the first is controlled apart from that of the second, by the pedal or the release of the key; their timing depends on a physical quantity of the key press that **includes an acceleration**; the first sounds **before** the second when the
+acceleration is small and **after** it when it is large.
+
+- **Offline piano** (`exciters/action_noise.py`, `bottom_delay`): the noise of the key bottom comes 12 ms after the hammer when soft and 3 ms before it when loud, so the order reverses as in the claims, and the dampers act on the strings, not on this noise. The quantity is the
+  speed of the hammer, from the MIDI velocity, not an acceleration: **the only difference seen.**
+- **Offline harpsichord, registrations with several choirs:** the noise comes 12 ms after the first choir at every speed, and the next choirs later when the key is slow (`STAGGER / speed`: 24 ms at 0.05 m/s,
+  4 ms at 0.3 m/s. The noise is before the second choir when slow and after it when fast: the order reverses here too, from the speed of the jack.
+- **Play tab and plug-in:** on the piano the delay is never below zero (`max(0, ...)`); on the harpsichord the noise starts with the first choir. The order never reverses: that element is absent.
+- **For validity:** the reversal is a measured fact of the piano, published by Askenfelt and Jansson in [1990](https://www.speech.kth.se/music/5_lectures/askenflt/keybott.html).
+- **Proposed:** the timing of the Play tab offline too. The noise moves by 3 ms at most on loud piano notes, and by 12 ms on the harpsichord. Not done: it changes the sound, so it waits for Pierre.
 
 ## 4. Historical patent references — core synthesis
 
@@ -365,8 +438,8 @@ Use this table during technical design and code review.
   discretisation. Noise: damped modes with random frequencies, set on levels per band. No recording is played, and no impulse response is converted into modes (VS-P05).
 - **Not done, on purpose (VS-P02):** the longitudinal motion is not computed in modal coordinates.
 - **Searched** (web, four queries on longitudinal waves and on key and action noise in synthesis):
-  - US11893968B2 (Casio, priority 2020-03-17, indexed active to 2042): a sampled stroke sound combined with string loops, from its description. **Its claims could not be read: open.** Here the noise is not a
-    sample and does not enter the strings.
+  - US11893968B2 (Casio, priority 2020-03-17, indexed active to 2042): a sampled stroke sound combined with string loops, from its description. Claims 1, 7 and 9, read on Justia on 2026-12-28, need window-multiplied
+    waveform data, string sound data made from it, and stroke sound data without the partials. Here nothing is recorded: element absent.
   - US8729376B2 (excitation of a loop from a recorded waveform), US11138961B2 (three stored signals shifted in pitch differently): claims seen through a summary, both on stored sounds. US7642445B2 (Kawai) is indexed as expired for fees.
   - US10978031B2 and US7429699B2 could not be opened: **not checked**.
   - VS-P01, VS-P02 (its text names longitudinal vibration) and VS-P06 remain open. A screening, not an exhaustive search.
@@ -426,7 +499,7 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
   response is converted into modes (VS-P05).
 - **Searched** (web, queries on harpsichord synthesis, jacks and plectra, two signals per key):
   - US11961499B2 (Yamaha, priority 2018-09-14, indexed active to 2040-04-15): a keyboard instrument that makes two sound signals with different decays, from its
-    description. **Its claims could not be read: open.** Here a key plucks strings that are computed; there are no key sensors and no pair of stored sounds.
+    description. **Claims read on 2026-12-28: see VS-P08**, for the piano first and for the second choir of the harpsichord offline.
   - JP6149354B2 (priority 2012, indexed active): key switches and a delay before each sound. Claims seen only in summary, about organ feet that follow each other; the harpsichord is in the description. **To be read** before a
     distribution in Japan: here the choirs of a key also start one after the other, from the height of their plectra and the speed of the jack.
   - US4418601A (string snubbing, 1983) is expired. JPH0363079 and US5003859 came up and were not read.
@@ -470,8 +543,9 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
 - **Searched** (web, two queries on ensemble synthesis with several virtual performers and on divisi or note allocation):
   - US7728213 and US7109406 (Stone; the first filed 2006-04-25 as a continuation in part of an application of 2003-10-10): notes shared among a fixed number of players, a sampled
     orchestra. Claims 1 and 16 of the first were read only in summary: in real time, all the simultaneous notes are examined, and an iterative process gives each note its channels, then
-    passes the channels left over to the next turn. **Status not checked: open.** Here there is no live allocation, no channel and no sample: ranks take lines in turn, over a whole passage of a
-    known score. **To be read before any live divisi**, in the Play tab or the plug-in.
+    passes the channels left over to the next turn. Google Patents gives the first as expired on 2025-03-29. Claims 1 and 16 read on
+    Justia on 2026-12-28: they need this live iterative process. US7109406: tables that allot channels to notes; status not checked. Here there is no live allocation, no channel and no sample: ranks take lines in turn, over a whole passage of a
+    known score. **A live divisi** would still need the status of US7109406 (filed 2003-10-10) in a register.
   - US9418641 (Swap Divisi, provisional 2013-07-26): sampled groups swapped as notes are added, with volume compensation. Google Patents lists it as expired for fees; claims not read. Not used: no samples, no groups.
   - US4205580 (ensemble effect, chorus) dates from 1980. Not used.
 - No claim on independent physical models of the players of a section was seen. A screening, not an exhaustive search, and not a legal opinion. VS-P02 and VS-P06 remain open for the engine.
@@ -481,10 +555,10 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
 - **Origin:** VibeReverb (same author) for the arrays and the coherence of two microphones in a diffuse field (Cook et al. 1955); image sources (Allen and Berry 1979); recording practice for ORTF, NOS, Decca tree and spots;
   Blumlein 1931. Virtual microphones in a simulated room were published by Braasch, Peters and Valente (2008). The mix of the diffuse field for several microphones is own code, from textbook statistics.
 - **Searched** (web, three queries on virtual microphones in a simulated room, virtual orchestra seating, and spot microphones):
-  - **US7702116** (Stone and Davis, "Microphone bleed simulator", priority 2005-08-22): indexed as active, reinstated, until 2029-02-18. **Open, the most important of this list.** The granted claims could not be read. Those of the
-    application (US20070041586) were read in summary: several processors for a spot or room microphone, each with a **low-pass filter, a delay and an attenuator in series**, then a multiplexer that sums them. Here the path from
-    a player to a microphone is a delay and a gain given by the geometry, **without any filter**; only wall reflections are filtered, on the sum of all the players. Do not add a low-pass filter (air loss, distance)
-    on the direct path to a spot before a professional has read the granted claims.
+  - **US7702116** (Stone and Davis, "Microphone bleed simulator", priority 2005-08-22): indexed as active, reinstated, until 2029-02-18. **Granted claims read on 2026-12-28.** There is one independent claim,
+    narrower than the application: spot microphone processors, each with a low-pass filter, a delay and an attenuator **in series**; **and** a reverb; **and** room microphone processors fed by it, each with the same three elements; **and** a multiplexer that
+    sums subsets of them. Here the path from a player to a microphone is a delay and a gain given by the geometry, without any low-pass filter; only reflections are filtered, on the sum of all the players. **Element absent**, so spot microphones as they are
+    look possible in the plug-in too. Still do not add a low-pass filter (air loss, distance) on the direct path to a spot. The interpolation of the delay between two samples is not meant as a filter, but a specialist should know of it.
   - US6188769 (Creative, priority 1998-11-13): one reverberation block shared by several sources. Indexed as expired.
   - US20030152237 / WO0188901 (Nielsen, TC Electronic, priority 2000-05-18): a room simulated through components with different directivities, then combined. Status not checked; its ordinary term of 20 years from the 2001 filing
     ended in 2021.
@@ -505,12 +579,12 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
 ### 6.19 Ensembles, room and sustainer in the plug-in (2026-12-28)
 
 - **Ensembles.** The musicians of 6.16, in real time. Every player plays every note that arrives; the only thing that depends on the player is a delay, small differences of the instrument and of the gestures. **No note is assigned
-  to a player or a channel**, which is what the claims of US7728213, read in summary, are about. Its status stays open: read it before any live divisi. When the computer is too slow, whole players stop; this looks at the load, never at the notes.
-- **Room.** The method of 6.17, written again in C++, with the late network of VibeReverb read before its matrix. The direct path stays a delay and a gain, without a filter. Spot microphones are left out, because the granted claims
-  of US7702116 could not be read. A new scene is a cross-fade of the inputs of two rooms, which is ordinary practice.
+  to a player or a channel**, which is what the claims of US7728213, read in summary, are about. It is indexed as expired since 2025-03-29 (6.16). When the computer is too slow, whole players stop; this looks at the load, never at the notes.
+- **Room.** The method of 6.17, written again in C++, with the late network of VibeReverb read before its matrix. The direct path stays a delay and a gain, without a filter. Spot microphones were left out because the granted claims
+  of US7702116 had not been read; they have been since (6.17). A new scene is a cross-fade of the inputs of two rooms, which is ordinary practice.
 - **Sustainer.** The coils and the saturated amplifier of the offline model, on one string at a time. The new part eases the force as the motion of the string comes near a level: an ordinary automatic gain control. The harmonics
   come from the sign and the place of the coil.
-  - US7572972 (simulation of acoustic feedback) was seen by its title only, **not read, status not checked: open**. Here nothing goes through air or a loudspeaker: the model is the electromagnet held over a string.
+  - US7572972 (simulation of acoustic feedback) is indexed as expired for fees. Its independent claims, read on Justia on 2026-12-28, need an amplifier and loudspeaker, a room and a string in the loop. Here nothing goes through air or a loudspeaker: the model is the electromagnet held over a string.
 - A screening, not an exhaustive search, and not a legal opinion. VS-P06 remains open for the engine.
 
 ### 6.20 Round robin (2026-12-28)
@@ -525,17 +599,27 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
 ### 6.21 Playing a MusicXML score (2026-12-28)
 
 - **Origin:** a published file format, usual music theory (what a slur or a dynamic means) and the idea of the KTH performance rules (Friberg, Bresin, Sundberg, 2006), with our own values. Own code, no recording.
-- **Open: US11922911** (Staffpad Ltd, "Method and system for performing musical score", priority 2022-12-02). Google Patents gives it as **active, until 2042-12-02**, which it calls an assumption. Claim 1 was read **in summary only**:
+- **Open: US11922911** (Staffpad Ltd, "Method and system for performing musical score", priority 2022-12-02). Google Patents gives it as **active, until 2042-12-02**, which it calls an assumption. Claims read on 2026-12-28 in a list made from the USPTO file, not word for word. Claims 1 (method) and 14 (system):
   score maps made from the score, each for one characteristic (note position, dynamics, tempo, harmony, layout, articulation), processed into playback maps, with a ledger of values of the overall intensity of the dynamics.
   - The words are broad. `interpret.loudness` turns dynamics into a line of levels and `interpret.tempo` tempo marks into a table of times, **which may be read as such maps: overlap uncertain**.
   - Score programs published before the priority date do comparable things: MuseScore 2.0.3 and 3.2.3 have a list of velocities filled from dynamics and hairpins (`libmscore/velo.h`,
     [Debian sources](https://sources.debian.org/src/musescore/2.0.3+dfsg1-2/libmscore/velo.h), found by title, code not studied). This bears on validity and scope, for a specialist to judge.
-  - The full claims, the family outside the United States and the official register must be read **before any public distribution**.
+  - Neither claim asks for sound: the maps alone are enough. The difference to argue is that there is no map per characteristic turned into a playback map: `interpret` reads the signs and writes notes directly. **Uncertain.**
+  - The international application WO2024115897 is listed as "PCT designated stage expired"; whether a European application followed was not established.
+  - The full text, the family outside the United States and the official register must be read **before any public distribution**.
 - **Expired according to Google Patents:** US7105733 and US7439441 ("Musical notation system", priority 2002-06-11). US7589271, same family: page not read.
 - **Not used:** US6911591 (rendition style found from the lengths and gaps of the notes), seen in summary, dates not seen. Here the score states the articulations.
 - **Col legno and mute** (one web query): the struck string, the bow and the mass on the bridge are those of the engine, with other values. The query gave US5359146 (smoothly varying parameters, priority 1991-02-19: expired according to Google Patents)
   and US4449438 and US4667560, which are mutes to put on an instrument, not sound synthesis; claims not read. Nothing on synthesis of either was seen.
 - A screening, not an exhaustive search, and not a legal opinion. VS-P06 remains open for the engine.
+
+### 6.22 Bow friction and legato from MIDI (2026-12-28)
+
+- **Thermal friction, hair and torsion of the bow** (one query): only academic work came back, such as Smith and Woodhouse's thermal model and the finite-width bow of ICMC 2014. No patent on a simulated thermal friction was seen.
+- **Arco legato and arco sustain** (one query; overlapping keys share a bow, separate keys turn it): US4332183 (automatic legato keying) and US6316710 (expressive phrasing), old by their numbers and seen by their titles only.
+  EP3288021A1 (retrigger from a presumed legato or staccato) could not be opened: **not checked**.
+- US8391504 (reverberation with dispersive delays), named in DECISIONS.md, could not be opened either: **not checked**.
+- A screening, not an exhaustive search, and not a legal opinion.
 
 ## 7. Required pre-implementation/pre-release workflow
 
@@ -577,9 +661,9 @@ For each P1 feature:
 
 ## 8. Go/no-go checklist
 
-- [ ] Official register evidence obtained for VS-P01 through VS-P05 in intended territories.
+- [ ] Official register evidence obtained for VS-P01 through VS-P08 in intended territories (France first for EP3800630).
 - [ ] Modartt US adjusted expiry and EP/FR status verified; no inference from the FR result alone.
-- [ ] Yamaha modal mechanical coupling and Casio resonance claims compared with the actual engine.
+- [x] Yamaha modal mechanical coupling and Casio resonance claims compared with the actual engine (2026-12-28, section 1.1): **overlap found, opinion of a specialist needed**.
 - [ ] Modal IR fitting workflow and any related active US families reviewed.
 - [ ] VibeReverb code acquired and SDN/FDN topology checked against grants.
 - [ ] Historical and newer improvement patents distinguished.

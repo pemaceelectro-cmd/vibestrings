@@ -15,7 +15,7 @@
 | Room reverb | Simplified VibeReverb rewritten in `acoustics/`, one shared network; not a binding to the C++ plug-in | Tested, listening pending |
 | Microphones | Any number, each with two signed gains to the stereo outputs; one shared tail matched to what they hear in a diffuse field, instead of one tail per microphone | Tested, listening pending |
 | Microphone presets | Their own files, `.microphones.json`, with places counted from the conductor | Proposed in the specification, now used |
-| No filter on the path of a spot microphone | US 7,702,116 (indexed as active until 2029) claims a low-pass filter, a delay and an attenuator in series for each spot: see PATENTS.md 6.17 | Provisional, claims to be read |
+| No filter on the path of a spot microphone | US 7,702,116 (indexed as active until 2029) claims a low-pass filter, a delay and an attenuator in series for each spot: see PATENTS.md 6.17 | Granted claims read on 2026-12-28: keep |
 | Moving a microphone while the sound plays | In the plug-in: the input fades in 50 ms from the old room to the new one, and the old one rings out. A slow drag is a series of such fades, without the change of pitch of a moving microphone. The editors mix again between two sounds | Tested, listening pending |
 | Room coordinates | x left to right facing the stage, y from the stage to the back, z up, as in VibeReverb | Proposed |
 | Bow | Hair 10 mm wide by default (0 = one point), thermal rosin friction, torsion, trajectories of speed and force | Tested, listening pending |
@@ -55,9 +55,9 @@
 ## Patent review status
 
 The design follows the candidate alternatives ALT-01, 02, 03, 05 and 06 of PATENTS.md.
-No claim chart has been written and no legal status has been checked. VS-P02 (string
-and body coupling) and VS-P03 (sympathetic resonance) must be compared with
-`dsp/string_kernel.py` before any public distribution.
+The granted claims were compared with the code on 2026-12-28 (PATENTS.md 1.1). VS-P06 (string loop and modal body) and VS-P03
+(sympathetic resonance) are close to the engine, VS-P08 to the offline piano and harpsichord; VS-P07 (piano dampers) and US 11,922,911 (scores) are
+uncertain. No official register was consulted. A specialist must answer before any public distribution.
 
 A quick web search on tension variation in string synthesis (2026-12-25) showed no
 obviously matching patent. It covers little and clears nothing.
@@ -109,7 +109,8 @@ two as expired; the first was not opened. None of this is a legal opinion.
 ### Room, ensembles and sustainer in the plug-in (stage 12, 2026-12-28)
 
 - **One section per plug-in**, of one instrument. An orchestra is several tracks. 46 bowed players would need about eleven cores of the machines measured.
-- **No live divisi and no spot microphone**, until US 7,728,213 and US 7,702,116 have been read by a professional (`PATENTS.md` 6.16, 6.17 and 6.19).
+- **No live divisi and no spot microphone**, at first because of US 7,728,213 and US 7,702,116. Read on 2026-12-28: the first is indexed as expired, and the
+  granted claim of the second needs a filter that is not there (`PATENTS.md` 6.16 and 6.17). Neither feature is built.
 - **Fewer players rather than crackles.** The limit follows the load averaged over 0.1 s, not one late block, and players come back only in a silence: an entry inside a note would be heard.
 - **Room off and one player by default**, so that existing sessions keep their sound.
 - **The files of the instruments did not change:** what the ensembles and the sustainer need is computed when the plug-in opens them.
