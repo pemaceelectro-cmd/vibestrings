@@ -248,6 +248,7 @@ void Player::render(Seat& seat, double* left, double* right, int frames) {
   double gain = decibels <= kLowest ? 0.0 : std::pow(10.0, decibels / 20.0);
   if (!replaced(seat, Setting::Volume)) gain *= midiVolume_;
   seat.section.setTogether(get(Setting::Together));
+  seat.section.setVariation(get(Setting::Variation));
   sound(seat, left, right, frames, reached_ < 0.0 ? gain : reached_, gain);
   reached_ = gain;
   const double took = std::chrono::duration<double>(Clock::now() - begin).count() * rate_ / std::max(1, frames);

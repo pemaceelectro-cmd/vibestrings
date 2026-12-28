@@ -911,6 +911,14 @@ Cost, 46 players, 4 cores in a container: 370 s for the 38 s of ten bars, about 
 **In the plug-in** (`cpp/engine/Person`, `Section`): one bowed section of 1 to 16 players, with the same differences of instrument, pitch, level and gesture. The attacks come after the key instead of around the beat,
 and all the players take all the notes. Load in `PLUGIN.md`.
 
+## Round robin of the plug-in
+
+`Voice::vary` in `cpp/engine`: at each attack, a few quantities of the gesture are multiplied by `exp(share x spread x n)`, with `n` a normal number kept within 2. Spreads at 100 %, all assumed: pluck, force 10 %, slip-off time 20 %, direction 0.1 rad,
+place 5 mm; bow, force 8 %, speed 5 %, place 8 %, first moment 20 %, and half of the pitch and level drift of an ensemble player; hammer, speed 6 %, felt 15 %; jack, speed 5 %, quill 3 %. The place of a pluck on the waveguides does not
+move, as the lines are cut there. The desktop program does not have it.
+
+Six repeated notes at 50 %, standard deviation of the level: classical guitar 0.60 dB (0.06 without), electric guitar 0.37 (0.02), piano middle C 0.33 (0.17, from the noise of the keys), harpsichord 0.19 (0.02), violin 0.19 (0.00), cello 0.48 (0.00).
+
 ## Known limits
 
 - Room: rectangular only, sources without directivity, no obstacle and no air loss on the direct sound. Moving something prepares a new reverb: it is done

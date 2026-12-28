@@ -154,7 +154,7 @@ std::unique_ptr<Voice> Instrument::voice(Schedule& schedule, int threads, bool p
   const Circuit* pots = electric ? &circuit : nullptr;
   if (board_) return std::make_unique<Plucked>(*pluck_, std::make_unique<BoardStrings>(*board_, threads), board_->thumb, pots, schedule);
   if (!bow_) return std::make_unique<Plucked>(*pluck_, std::make_unique<WaveStrings>(*strings_, precise), false, pots, schedule);
-  auto finger = std::make_unique<Plucked>(*pluck_, std::make_unique<WaveStrings>(who ? who->pizzicato : *pizzicato_, precise), false, nullptr, schedule);
+  auto finger = std::make_unique<Plucked>(*pluck_, std::make_unique<WaveStrings>(who ? who->pizzicato : *pizzicato_, precise), false, nullptr, schedule, who ? who->seed : 0);
   if (!who) return std::make_unique<Bowed>(*bow_, *strings_, std::move(finger), schedule, precise);
   return std::make_unique<Bowed>(who->style, who->strings, std::move(finger), schedule, precise, Deviations{who->amount, who->sharp, who->level, who->seed});
 }

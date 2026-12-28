@@ -5,11 +5,13 @@ import pytest
 from test_cpp_engine import built, files, in_cpp  # noqa: F401
 
 HALL, ROOM_LEVEL, ARRAY, BACK, HEIGHT, ANGLE, DISTANCE, PLAYERS, DIFFERENCES, TOGETHER = range(14, 24)          # adapters/Assignments.h
+VARIATION = 25
 STILL = [(0, "controller", 77, 0)]
 
 
 def scene(built, path, messages, end, folder, rate=48000, block=256, kind="fast"):  # noqa: F811
-    """messages: (sample, words of tools/play_scene.cpp)."""
+    """messages: (sample, words of tools/play_scene.cpp). Without round robin, unless they ask for it."""
+    messages = [(0, "set", VARIATION, 0), *messages]
     (folder / "scene.txt").write_text("\n".join(" ".join(map(str, m)) for m in [*messages, (end, "end")]) + "\n")
     run = built("play_scene", path, folder / "scene.txt", folder / "scene.f64", rate, block, kind=kind)
     assert run.returncode == 0, run.stdout + run.stderr[-3000:]

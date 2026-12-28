@@ -19,6 +19,9 @@ constexpr double kTravel = 0.03;                       // s, time constant of th
 constexpr double kDrift = 4.0;                         // s, memory of the pitch and of the level of a musician
 constexpr double kPitchDrift = 3.0, kPitchNote = 4.0, kLevelDrift = 0.08;             // cents, cents, share: standard deviations
 
+// Round robin, standard deviations of a full one, shares: force, speed, place and first moment of a stroke. Assumed.
+constexpr double kForceSpread = 0.08, kSpeedSpread = 0.05, kPlaceSpread = 0.08, kRiseSpread = 0.20;
+
 // The grip of a loud attack, as in python/vibestrings/performance/bowed.py: it starts above the first velocity and is whole at the second.
 constexpr double kGripFrom = 96.0, kGripFull = 127.0;
 constexpr double kGripHaste = 0.5;                     // the bow then reaches its speed in this share of the usual time
@@ -103,6 +106,7 @@ void Bowed::clear() {
     cents_[s] = 0.0;
   }
   loud_ = own_.level;
+  stroke_ = {};
 }
 
 Diagnostics Bowed::diagnostics() const {
@@ -124,11 +128,11 @@ double Bowed::weight(int s, double stop, Articulation kind) const {
   const double place = usualPlace(kind) * place_;
   const double high = 1.0 - (1.0 - style_.highForce) * std::min(1.0, std::max(0.0, stop - 10.0) / 3.0);
   const double force = style_.force[static_cast<std::size_t>(s)] * std::pow(2.0, -stop * style_.highRelief / 12.0) * high;
-  return force * std::pow(place, place < 1.0 ? -0.5 : -1.2) * (kind == Articulation::Harmonic ? style_.harmonicForce : 1.0);
+  return stroke_.force * force * std::pow(place, place < 1.0 ? -0.5 : -1.2) * (kind == Articulation::Harmonic ? style_.harmonicForce : 1.0);
 }
 
 double Bowed::spot(int s, Articulation kind) const {
-  double x = usualPlace(kind) * place_;
+  double x = usualPlace(kind) * place_ * stroke_.place;
   if (kind == Articulation::Harmonic && harmonics_[s]) x *= std::min(1.0, 1.8 / harmonics_[s]);
   return std::min(kFarthest, std::max(kNearest, x));
 }
@@ -136,10 +140,10 @@ double Bowed::spot(int s, Articulation kind) const {
 /// Seconds to reach the speed of the bow. haste: factor on the usual time, under 1 for a sharper attack.
 double Bowed::rise(int s, double haste) const {
   const auto k = static_cast<std::size_t>(s);
-  return std::max(haste * style_.attack[k], style_.leastAttack[k]);
+  return std::max(haste * stroke_.rise * style_.attack[k], style_.leastAttack[k]);
 }
 
-double Bowed::pace(Articulation kind) const { return std::pow(std::min(1.0, usualPlace(kind) * place_), 0.75); }
+double Bowed::pace(Articulation kind) const { return stroke_.speed * std::pow(std::min(1.0, usualPlace(kind) * place_), 0.75); }
 
 Bowed::Point Bowed::Track::at(double time) const {
   if (count == 0) return {time, 0.0, 0.0};
@@ -238,11 +242,17 @@ void Bowed::turn() {
 
 /// The pitch and the level of a musician wander from one note to the next.
 void Bowed::deviate() {
-  if (own_.amount <= 0.0) return;
+  stroke_ = {};
+  if (variation_ > 0.0) {
+    const auto about = [&](double spread) { return std::exp(variation_ * spread * chance_.mild()); };
+    stroke_.force = about(kForceSpread), stroke_.speed = about(kSpeedSpread), stroke_.place = about(kPlaceSpread), stroke_.rise = about(kRiseSpread);
+  }
+  loud_ = own_.level;
+  if (wander() <= 0.0) return;
   const double keep = std::exp(-std::max(0.0, now() - drifted_) / kDrift), rest = std::sqrt(1.0 - keep * keep);
   drifted_ = now();
   for (double& x : drift_) x = keep * x + rest * std::min(2.2, std::max(-2.2, chance_.normal()));
-  loud_ = own_.level * (1.0 + own_.amount * kLevelDrift * drift_[1]);
+  loud_ = own_.level * (1.0 + wander() * kLevelDrift * drift_[1]);
 }
 
 /// The left hand goes to a stop, before the sound on a silent string.
@@ -254,7 +264,7 @@ void Bowed::finger(int s, int stop) {
   if (strings_.quiet(s)) strings_.jump(s, stop);
   else strings_.stop(s, stop);
   sways_[static_cast<std::size_t>(s)].start();
-  cents_[s] = stop == 0 || own_.amount <= 0.0 ? 0.0 : own_.sharp + own_.amount * (kPitchDrift * drift_[0] + kPitchNote * std::min(2.2, std::max(-2.2, chance_.normal())));
+  cents_[s] = stop == 0 || wander() <= 0.0 ? 0.0 : own_.sharp + wander() * (kPitchDrift * drift_[0] + kPitchNote * std::min(2.2, std::max(-2.2, chance_.normal())));
   alone(s);
   beside_[s] = -1;
   ++fingered_[s];

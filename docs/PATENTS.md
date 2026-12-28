@@ -513,6 +513,15 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
   - US7572972 (simulation of acoustic feedback) was seen by its title only, **not read, status not checked: open**. Here nothing goes through air or a loudspeaker: the model is the electromagnet held over a string.
 - A screening, not an exhaustive search, and not a legal opinion. VS-P06 remains open for the engine.
 
+### 6.20 Round robin (2026-12-28)
+
+- **Origin:** small random changes of the gesture at each note, as any player makes; own code, ordinary random numbers. No sample is chosen or alternated.
+- **Searched** (web, two queries on random variation of repeated notes, in physical models and in samplers):
+  - US4148239 (randomness in tone elements): Google Patents gives it as expired, lifetime. Claims not read.
+  - US7342166 (randomized variation of musical data, priority 1998-01-28): given as expired for fees, term ended in January 2019 at the latest. Claims not read.
+  - US5521325 (random modulation of a waveform signal) and US5225619 (random reading of waveform segments): titles only; their numbers place them before 1997, so their ordinary terms should be over, which was not checked.
+- A screening, not an exhaustive search, and not a legal opinion. VS-P06 remains open for the engine.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

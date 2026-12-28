@@ -26,7 +26,7 @@ constexpr std::pair<int, vs::Control> kMoved[] = {
     {kDynamics, vs::Control::Dynamics}, {kVibrato, vs::Control::Vibrato}, {kVibratoRate, vs::Control::VibratoRate}, {kBowPlace, vs::Control::BowPlace}};
 
 /// Between the units of the parameters and those of the player.
-double unit(int index) { return index == kDifferences || index == kTogether ? 0.01 : 1.0; }
+double unit(int index) { return index == kDifferences || index == kTogether || index == kVariation ? 0.01 : 1.0; }
 
 double fraction(double percent) { return percent < 0.0 ? -1.0 : 0.01 * percent; }
 
@@ -68,6 +68,7 @@ VibeStrings::VibeStrings(const InstanceInfo& info) : iplug::Plugin(info, MakeCon
   GetParam(kPlayers)->InitInt("Players", 1, 1, vs::Section::kMost);
   number(kDifferences, "Differences", 1.0, "%");
   number(kTogether, "Together", 1.0, "%");
+  number(kVariation, "Round robin", 1.0, "%");
   GetParam(kSustainer)->InitEnum("Sustainer", 0, {"Off", "On the note", "On a harmonic"});
   for (int k = 0; k < kNumParams; ++k) OnParamChange(k);
 
@@ -240,6 +241,7 @@ int VibeStrings::UnserializeState(const IByteChunk& chunk, int start) {
     if (k < NParams() && std::isfinite(value)) GetParam(k)->Set(value);
   }
   for (int k = count; k < NParams(); ++k) GetParam(k)->SetToDefault();
+  if (count <= kVariation) GetParam(kVariation)->Set(0.0);        // a session from before the round robin keeps its sound
   OnParamReset(kPresetRecall);
   player_.assignments().clear();
   for (int k = 0; version >= 2 && k < count; ++k) {
@@ -450,7 +452,8 @@ void VibeStrings::Layout(IGraphics* graphics) {
   knob(kLevel4, "Pickup 4", "Volume of the fourth pickup");
   knob(kTone, "Tone", "Tone knob of the electric instrument");
   knob(kKnob, "Knob", "Volume knob of the electric instrument. With a passive circuit it changes the tone a little too.");
-  knob(kBendRange, "Bend range", "Semitones at the end of the pitch wheel");
+  knob(kVariation, "R. robin", "Round robin: each note is played a little differently from the last one, in force, place and angle. At 0, the same key always makes the same gesture.");
+  knob(kBendRange, "Bend", "Semitones at the end of the pitch wheel");
   knob(kVolume, "Volume", "Of the output. It changes nothing in the instrument.");
 
   // The room: its plan on the left, what surrounds the instrument on the right.

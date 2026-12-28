@@ -18,6 +18,9 @@ constexpr int kSympathy[] = {-12, 12, -19, 19, -24, 24, 7, -7, 28, -28, 31, -31,
 constexpr int kMostPiano = 130, kMostHarpsichord = 120;      // strings computed at once
 
 /// m/s: 0.3 at velocity 0, 1.2 at 64, 5 at 127 (grand_piano.py).
+// Round robin, standard deviations of a full one, shares: speed and felt of the hammer, speed of the jack, force of the quill. Assumed.
+constexpr double kHammerSpread = 0.06, kFeltSpread = 0.15, kJackSpread = 0.05, kQuillSpread = 0.03;
+
 double hammerSpeed(int velocity) { return 0.3 * std::pow(5.0 / 0.3, velocity / 127.0); }
 /// m/s: 0.05 to 0.3 (harpsichord.py).
 double jackSpeed(int velocity) { return 0.05 * std::pow(6.0, velocity / 127.0); }
@@ -330,7 +333,7 @@ void KeyboardStrings::damp(int s, double resistance, double absorption) {
 }
 
 /// The hammer arrives on its strings. The row of the hammer is that of its first string.
-void KeyboardStrings::strike(const int* strings, int count, const KeyboardBank::Key& key, double speed) {
+void KeyboardStrings::strike(const int* strings, int count, const KeyboardBank::Key& key, double speed, double hardness) {
   for (Hammer& h : kernel_.hammers)                    // struck again before the hammer has left
     for (int k = 0; k < 3 && h.on; ++k)
       for (int j = 0; j < count; ++j)
@@ -339,6 +342,7 @@ void KeyboardStrings::strike(const int* strings, int count, const KeyboardBank::
   h = Hammer();
   h.mass = key.hammerMass;
   h.law = key.felt;
+  h.law.stiffness *= hardness;
   h.speed = speed;
   h.on = true;
   for (int j = 0; j < count; ++j) {
@@ -352,9 +356,10 @@ void KeyboardStrings::strike(const int* strings, int count, const KeyboardBank::
   if (const int r = bank_.axialOf[static_cast<std::size_t>(strings[0])]; r >= 0) kernel_.axialOn[static_cast<std::size_t>(r)] = 1;
 }
 
-void KeyboardStrings::pluck(int s, const KeyboardBank::Jack& jack, double speed) {
+void KeyboardStrings::pluck(int s, const KeyboardBank::Jack& jack, double speed, double more) {
   const double* const port[2] = {bank_.ports[bank_.place[static_cast<std::size_t>(s)]], nullptr};
-  release(kernel_, s, port, jack.force, 0.0, bank_.quill, speed * kPluckReference / jack.force, jack.place);
+  const double force = more * jack.force;
+  release(kernel_, s, port, force, 0.0, bank_.quill, speed * kPluckReference / force, jack.place);
 }
 
 void KeyboardStrings::brush(int s, const KeyboardBank::Jack& jack) {
@@ -468,22 +473,25 @@ void Keyboard::noteOn(int note, int velocity) {
   waiting_[static_cast<std::size_t>(row)] = 0;
   if (!bank_.piano) {
     // The jacks of a key do not pluck together: the next choirs come a little later.
-    const double speed = jackSpeed(velocity);
+    const double speed = jackSpeed(velocity) * about(kJackSpread);
     for (int order = 0; order < k.count; ++order) {
       const int s = k.strings[order];
-      if (order == 0) strings_.pluck(s, bank_.jacks[static_cast<std::size_t>(s)], speed);
+      if (order == 0) quill(s, speed);
       else later(order * bank_.apart / speed, Quill, s, press_, speed);
     }
     noise_.blow(false, row, speed / bank_.bottomSpeed);
     return;
   }
-  const double speed = hammerSpeed(velocity);
+  const double speed = hammerSpeed(velocity) * about(kHammerSpread);
   if (k.damped)
     for (int j = 0; j < k.count; ++j) strings_.wake(k.strings[j]);
-  strings_.strike(k.strings, soft_ && k.count == 3 ? 2 : k.count, k, speed);
+  strings_.strike(k.strings, soft_ && k.count == 3 ? 2 : k.count, k, speed, about(kFeltSpread));
   later(bottomDelay(speed), Bottom, row, 0, speed / bank_.bottomSpeed);
   if (sustain_) sympathy(row);
 }
+
+/// One quill plucks its string. It does not hold it quite alike each time.
+void Keyboard::quill(int s, double speed) { strings_.pluck(s, bank_.jacks[static_cast<std::size_t>(s)], speed, about(kQuillSpread)); }
 
 /// The pedal frees all the strings. Those that share partials with this key ring with it, one per key.
 void Keyboard::sympathy(int row) {
@@ -526,7 +534,7 @@ void Keyboard::remind(const Reminder& what) {
   }
   const int s = what.a, row = bank_.jacks[static_cast<std::size_t>(s)].key;
   if (what.what == Quill) {
-    if (held_[static_cast<std::size_t>(row)] == what.b) strings_.pluck(s, bank_.jacks[static_cast<std::size_t>(s)], what.x);
+    if (held_[static_cast<std::size_t>(row)] == what.b) quill(s, what.x);
   } else apply(s, row, what.what == Brush);
 }
 

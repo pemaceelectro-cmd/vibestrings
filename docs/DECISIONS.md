@@ -113,3 +113,7 @@ two as expired; the first was not opened. None of this is a legal opinion.
 - **Fewer players rather than crackles.** The limit follows the load averaged over 0.1 s, not one late block, and players come back only in a silence: an entry inside a note would be heard.
 - **Room off and one player by default**, so that existing sessions keep their sound.
 - **The files of the instruments did not change:** what the ensembles and the sustainer need is computed when the plug-in opens them.
+
+### Round robin (2026-12-28)
+
+- **Light, and on by default at 50 %**, asked by Pierre. The gestures change, not recordings. Older sessions keep it at 0, and their sound to the last bit. Tested, listening pending.

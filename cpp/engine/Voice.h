@@ -88,6 +88,8 @@ public:
   virtual void articulate(Articulation) {}
   /// The electromagnetic sustainer, for the notes to come.
   virtual void device(Device) {}
+  /// Round robin: how much each attack differs from the one before, 0 to 1. At 0 the same key always gives the same gesture.
+  virtual void vary(double share) { variation_ = share; }
   virtual void panic() = 0;
   virtual void remind(const Reminder& what) = 0;
   /// Everything as when the instrument was made.
@@ -106,6 +108,7 @@ protected:
   double now() const { return schedule_.seconds(); }
   void later(double seconds, int what, int a = 0, int b = 0, double x = 0.0) { schedule_.later(seconds, {this, what, a, b, x}); }
   Schedule& schedule_;
+  double variation_ = 0.0;
 };
 
 /// Keys that are down and where they went, oldest first. Its memory is taken once.

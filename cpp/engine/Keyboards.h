@@ -66,8 +66,8 @@ public:
   void wake(int s);
   void damp(int s, double resistance, double absorption);
   void rest(int s) { state(s).restIn = 1; }
-  void strike(const int* strings, int count, const KeyboardBank::Key& key, double speed);
-  void pluck(int s, const KeyboardBank::Jack& jack, double speed);
+  void strike(const int* strings, int count, const KeyboardBank::Key& key, double speed, double hardness = 1.0);
+  void pluck(int s, const KeyboardBank::Jack& jack, double speed, double more = 1.0);
   /// The quill of a string passes back over it.
   void brush(int s, const KeyboardBank::Jack& jack);
   bool touched(int s) const { return kernel_.hammers[static_cast<std::size_t>(s)].on || state(s).stage != Stage::Idle; }
@@ -125,6 +125,8 @@ private:
   enum { Bottom, Return, Brush, Fall, Quill };
   const KeyboardBank::Key& key(int row) const { return bank_.keys[static_cast<std::size_t>(row)]; }
   int rowOf(int note) const;
+  void quill(int s, double speed);
+  double about(double spread) { return variation_ > 0.0 ? std::exp(variation_ * spread * chance_.mild()) : 1.0; }
   bool down(int row) const { return held_[static_cast<std::size_t>(row)] != 0; }
   void lay(int row, bool forced);
   void apply(int s, int row, bool quill);
@@ -137,6 +139,7 @@ private:
   const KeyboardBank& bank_;
   KeyboardStrings strings_;
   KeyNoise noise_;
+  Random chance_{61};                        // for the round robin
   std::vector<int> held_;                    // number of the press, 0: up
   std::vector<int> order_;                   // keys that are down, oldest first
   std::vector<char> kept_, waiting_;         // by the sostenuto pedal; harpsichord: keys up, held by the pedal

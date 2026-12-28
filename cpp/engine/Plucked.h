@@ -26,7 +26,8 @@ struct PluckStyle {
 class Plucked final : public Voice {
 public:
   /// circuit: of an electric instrument; none: the pressure is heard.
-  Plucked(const PluckStyle& style, std::unique_ptr<PluckedStrings> strings, bool slapped, const Circuit* circuit, Schedule& schedule);
+  Plucked(const PluckStyle& style, std::unique_ptr<PluckedStrings> strings, bool slapped, const Circuit* circuit, Schedule& schedule,
+          std::uint64_t seed = 0);
   void noteOn(int note, int velocity) override;
   void noteOff(int note) override;
   void bend(double semitones) override { wheel_ = 100.0 * semitones; }
@@ -70,6 +71,7 @@ private:
   double drive_ = 0.0, pull_ = 0.0, ease_ = 1.0, held_ = 0.0, lifted_ = 0.0;     // N; N, the pluck that it should equal; how near it is held; when the device came, and when it leaves
   int turn_[kMostStrings] = {}, velocity_[kMostStrings] = {}, count_;
   std::vector<Sway> sways_;
+  Random chance_;                            // for the round robin
   Electronics electronics_;
   Table emf_;
 };

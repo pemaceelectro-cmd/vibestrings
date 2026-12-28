@@ -14,6 +14,8 @@ constexpr double kDriveLevel = 0.3, kMostLevel = 0.6;        // motion of the st
 constexpr double kLowest = 82.0;             // Hz, under which the level is the lowest: a slack string driven harder sounds sharp, 40 cents at twice the level
 constexpr double kNearest = 16.0;            // most force to get there
 constexpr double kLiftTime = 0.05;           // s, for the sustainer to leave the string
+// Round robin, standard deviations of a full one: force and time to slip off (shares), direction (radians), place (m). Assumed.
+constexpr double kForceSpread = 0.10, kSlipSpread = 0.20, kAngleSpread = 0.10, kPlaceSpread = 0.005;
 constexpr double kFingerCents = 12.0, kFingerRate = 4.8;    // vibrato of a plucked note with the wheel full up
 
 Neck limited(Neck neck, const PluckedStrings& strings) {
@@ -34,9 +36,10 @@ PluckStyle::PluckStyle(const InstrumentFile& file) : neck(file, "pluck", 0.0) {
   fretted = file.number("pluck/fretted") != 0.0;
 }
 
-Plucked::Plucked(const PluckStyle& style, std::unique_ptr<PluckedStrings> strings, bool slapped, const Circuit* circuit, Schedule& schedule)
+Plucked::Plucked(const PluckStyle& style, std::unique_ptr<PluckedStrings> strings, bool slapped, const Circuit* circuit, Schedule& schedule,
+                 std::uint64_t seed)
     : Voice(schedule), style_(style), strings_(std::move(strings)), hand_(limited(style.neck, *strings_)), slapped_(slapped),
-      electric_(circuit != nullptr), count_(style.neck.strings()) {
+      electric_(circuit != nullptr), count_(style.neck.strings()), chance_(seed + 0x9A17u) {
   for (int s = 0; s < count_; ++s)
     sways_.emplace_back(style.fretted ? kFrettedHabit : kViolinHabit, kFingerRate, kFingerCents, 1.0, style.fretted, static_cast<std::uint64_t>(s));
   if (circuit) {
@@ -199,9 +202,16 @@ void Plucked::strike(int s, int stop, int velocity, Articulation kind, int parti
   if (touched_[s]) unTouch(s);
   sways_[static_cast<std::size_t>(s)].start();
   strings_->jump(s, stop);
-  const double force = style_.force[static_cast<std::size_t>(s)] * std::max(0.1, velocity / 100.0);
+  double force = style_.force[static_cast<std::size_t>(s)] * std::max(0.1, velocity / 100.0), angle = style_.angle;
+  PluckProfile profile = style_.profile[static_cast<std::size_t>(s)];
+  if (variation_ > 0.0) {                              // no hand does the same thing twice
+    force *= std::exp(variation_ * kForceSpread * chance_.mild());
+    profile.slipLength *= std::exp(variation_ * kSlipSpread * chance_.mild());
+    angle += variation_ * kAngleSpread * chance_.mild();
+    strings_->shift(variation_ * kPlaceSpread * chance_.mild());
+  } else strings_->shift(0.0);
   if (slapped_) strings_->slap(s, force);
-  else strings_->pluck(s, force, style_.angle, style_.profile[static_cast<std::size_t>(s)]);
+  else strings_->pluck(s, force, angle, profile);
   if (partial) {
     touched_[s] = strings_->touch(s, node(strings_->length(s, stop), partial, 0.5 * style_.place), 1.0);
     later(0.09, Lift, s, turn);
