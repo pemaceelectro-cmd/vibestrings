@@ -1061,8 +1061,10 @@ name of the notes and the bar; with `--skip-unplayable`, those notes are left ou
 what the player does, `notation/render.py` plays it with the engine. These are plain rules, not a model of a musician.
 
 - **Read:** `.musicxml`, `.xml`, `.mxl`, by parts or by measures; notes, ties, voices, chords, grace notes, transposing parts, octave signs, repeats, endings, D.C., D.S., Fine and Coda, files with several movements.
-- **Time** comes from the whole score, never from one staff, so that staves played one by one stay together: tempo marks, else tempo words (usual values), else 100 quarter notes a minute; rit. and accel.
-  (down to 72 % or up to 130 % over two bars), fermatas (1.8 times longer), and a last bar that slows down when the score says nothing there.
+- **Time** comes from the whole score, never from one staff, so that staves played one by one stay together: the playback tempo of the file, else the metronome mark (drawn, or typed
+  as in "♩. = 72", "noire = 66", "M.M. 80", "ca. 120-132"), else tempo words in Italian, French, German and English (usual values, shaded by "molto", "poco", "ma non troppo"), else 100 quarter notes a minute.
+  Then "più mosso", "langsamer" (12 % faster or slower), "doppio movimento", "l'istesso tempo", "quarter = dotted quarter", "a tempo" and "Tempo I". Rit. and accel. go down to 72 % or up to 130 %, less with "poco" and more with "molto",
+  over their dashes, else two bars, or up to the next sign with "poco a poco". A repeated bar has the tempo of the first time. `notation/tempi.py` has the words. Also fermatas (1.8 times longer), and a last bar that slows down when the score says nothing there.
 - **Loudness:** each dynamic has a level, from pp 32 to ff 108 around mf 76 on the scale of MIDI velocities. A hairpin, or cresc. and dim., goes to the next dynamic, or changes by 16 without one. Accents add to it.
 - **Expression**, which can be set from 0 to 200 %: the first beat of a bar a little louder, slurs that grow and fade, higher notes slightly louder. These follow the general idea of the KTH performance rules, with our own values, set by judgement and not yet by listening.
 - **Bow:** a slur is one bow, notes without slur have their own. Hairpins change speed and force inside a note. Staccato, spiccato, tremolo, sul ponticello, sul tasto, pizzicato, natural and

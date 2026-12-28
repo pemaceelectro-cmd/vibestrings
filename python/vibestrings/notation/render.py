@@ -103,6 +103,7 @@ class Result:
     remarks: list = field(default_factory=list)      # what is written and not played
 
     ways: dict = field(default_factory=dict)         # notes by technique, apart from the plain bow
+    tempo: str = ""              # what was understood in the score
 
     @property
     def seconds(self):
@@ -113,6 +114,8 @@ class Result:
         out = [f"{self.notes} notes, {int(self.seconds // 60)} min {self.seconds % 60:02.0f} s"]
         if self.ways:
             out.append("of which " + ", ".join(f"{count} {name}" for name, count in self.ways.items()))
+        if self.tempo:
+            out.append(self.tempo)
         if self.moved:
             out.append(f"moved by {self.moved:+d} semitones to fit the instrument")
         if self.refused:
@@ -192,7 +195,7 @@ def render(request, say=lambda text: None, workers=None):
     if not top:
         raise ScoreError("this staff makes no sound")
     refused = sorted(refused + lost, key=lambda n: n.on)
-    return Result((sound * (share * PEAK / top)).astype(np.float32), count - len(lost), refused, moved, played.remarks, dict(ways))
+    return Result((sound * (share * PEAK / top)).astype(np.float32), count - len(lost), refused, moved, played.remarks, dict(ways), played.tempo)
 
 
 def _groups(notes):

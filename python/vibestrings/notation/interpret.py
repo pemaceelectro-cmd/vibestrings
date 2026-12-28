@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from ..performance.score import Sound
+from . import tempi
 from .musicxml import QUARTER, ScoreError
 
 USUAL = 76                       # velocity of a mezzo forte
@@ -20,12 +21,6 @@ DYNAMICS = {"pppppp": 12, "ppppp": 14, "pppp": 16, "ppp": 20, "pp": 32, "p": 48,
 ACCENTED = {"sf", "sfz", "sffz", "fz", "rf", "rfz", "sfp", "sfpp", "fp", "pf", "sfzp"}
 # Level of a bow for a velocity, in dB of `Bowed.level`: the bow keeps the ratio of its speed and force, so soft notes still speak.
 BOW_DB = ((1, 20, 32, 48, 62, USUAL, 92, 108, 127), (-26, -22, -18, -13, -8.5, -4.5, -1.0, 1.2, 2.4))
-TEMPI = (("grave", 40), ("largo", 48), ("larghetto", 60), ("lento", 52), ("langsam", 56), ("adagietto", 68), ("adagio", 58), ("lent", 52), ("andantino", 84),
-         ("andante", 76), ("moderato", 100), ("modere", 96), ("mäßig", 96), ("menuet", 116), ("minuet", 116), ("allegretto", 108),
-         ("allegro vivace", 144), ("allegro molto", 144), ("allegro", 128), ("vivace", 150), ("vivo", 150), ("vif", 144), ("anime", 126), ("lebhaft", 138),
-         ("schnell", 144), ("prestissimo", 190), ("presto", 172), ("tempo di valse", 156), ("tempo di marcia", 112))
-SLOWER = re.compile(r"\b(rit|ritard|ritardando|riten|ritenuto|rall|rallent|rallentando|allarg|allargando|slentando|calando|morendo|smorz|smorzando|cedez|cédez|retenu)\b")
-FASTER = re.compile(r"\b(accel|accelerando|string|stringendo|stretto|pressez|serrez)\b")
 LOUDER = re.compile(r"\b(cresc|crescendo)\b")
 _MUTE = r"(sord|sord[io]n\w*|surdin\w*|sourdin\w*|mutes?|muted|(ge)?dämpf\w*)\b"
 MUTED = re.compile(rf"\b{_MUTE}")
@@ -67,6 +62,7 @@ class Played:
     start: int                   # tick where the recording starts
     pedals: list = field(default_factory=list)       # (tick, down)
     remarks: list = field(default_factory=list)      # what was seen and is not played
+    tempo: str = ""              # what was understood, for the person
 
 
 class Time:
@@ -167,52 +163,111 @@ class Flow:
         return ((at, self.score.bars[i]) for at, i in zip(self.starts, self.order))
 
 
-def tempo(flow, reading):
-    """`Time` of the whole score. Every part is read: a sign is often written over the first staff only."""
-    marks, words, fermatas = {}, {}, []
+def _tempo_signs(flow):
+    """What is written about the tempo in any part, by tick: {tick: words}, {tick: (quarter notes a minute, is it printed?)}, {tick: ratio}, {tick: end of its
+    dashes}, and the fermatas [(start, end)]."""
+    words, marks, relations, dashes, fermatas = {}, {}, {}, {}, []
     for part in flow.score.parts:
+        begun, before = {}, None
         for at, d in flow.items(part.directions):
-            if d.kind == "tempo":
-                marks.setdefault(at, min(600.0, max(10.0, d.value)))
+            if d.kind in ("tempo", "playback tempo"):
+                shown = d.kind == "tempo"
+                if at not in marks or shown and not marks[at][1]:
+                    marks[at] = min(tempi.FASTEST, max(tempi.SLOWEST, d.value)), shown
             elif d.kind == "words":
-                words.setdefault(at, []).append(plain(d.value))
+                said = plain(d.value)
+                if said not in words.setdefault(at, []):
+                    words[at].append(said)
+            elif d.kind == "relation":
+                relations.setdefault(at, d.value)
+            elif d.kind == "dashes":
+                way, number = d.value
+                if way == "start":
+                    # They continue the words written just before them.
+                    begun[number] = at if before and before[1].kind == "words" and before[0] == at else None
+                elif way == "stop" and begun.get(number) is not None:
+                    dashes.setdefault(begun.pop(number), at)
+            before = at, d
         fermatas += [(at, at + e.length) for at, e in flow.items(part.events) if "fermata" in e.marks and e.length]
+    return {at: " ".join(them) for at, them in words.items()}, marks, relations, dashes, fermatas
+
+
+def tempo(flow, reading):
+    """`Time` of the whole score, and a sentence about it. Every part is read: a sign is often written over the first staff only."""
+    words, marks, relations, dashes, fermatas = _tempo_signs(flow)
     bars = list(flow.bars())
     starts = [at for at, _ in bars]
 
     def bar_at(tick):
         return bars[max(0, bisect_right(starts, tick) - 1)][1]
-    for at in sorted(set(marks) | set(words)):
-        said = " ".join(words.get(at, ()))
-        if at not in marks:
-            found = next((bpm for name, bpm in TEMPI if re.search(rf"\b{name}\b", said)), None)
-            if found and not re.search(r"\btempo (primo|i)\b", said):
-                marks[at] = found * (0.93 if "non " in said else 1.0) * bar_at(at).beat / QUARTER
-    changes = sorted(set(marks) | {at for at, them in words.items() if any(SLOWER.search(w) or FASTER.search(w) or "tempo" in w or "mosso" in w for w in them)})
-    usual = first = marks[changes[0]] if changes and changes[0] in marks and changes[0] <= flow.start else 100.0
-    line = Line(usual)
+    said, known = {}, False
+    for at in sorted(set(words) | set(marks) | set(relations)):
+        found = tempi.understand(words.get(at, ""), bar_at(at).beat / QUARTER, not known and at not in marks)
+        if found.kind or at in marks or at in relations:
+            said[at] = found
+            known = known or at in marks or found.kind in ("mark", "set")
+    # A bar played again has the tempo of the first time, whatever came in between, and "piu mosso" does not add up.
+    visits = {}
+    for k, (at, i) in enumerate(zip(starts, flow.order)):
+        visits.setdefault(i, at)
+        if k and i <= flow.order[k - 1]:
+            said.setdefault(at, tempi.Said("again"))
+
+    def first_time(tick):
+        k = bisect_right(starts, tick) - 1
+        return tick - starts[k] + visits[flow.order[k]]
+    changes = sorted(said)
+    usual = first = tempi.MIDDLE
+    line, bending, story, movement = Line(usual), False, [(0, usual, "")], 0
     for k, at in enumerate(changes):
-        said = " ".join(words.get(at, ()))
-        after = changes[k + 1] if k + 1 < len(changes) else None
-        if at in marks:
-            usual = marks[at]
-            line.step(at, usual)
-            continue
-        if SLOWER.search(said) or FASTER.search(said):
-            end = min(flow.end, at + 2 * bar_at(at).nominal)
-            change = (0.72 if SLOWER.search(said) else 1.3)
-            change = change ** 0.5 if "poco" in said or "un peu" in said else change
-            line.ramp(at, min(end, after) if after else end, line(at), usual * change)
-            if after is None or after > end:
+        what, after = said[at], changes[k + 1] if k + 1 < len(changes) else flow.end
+        mark, printed = marks.get(at, (None, False))
+        if mark is None and what.kind == "mark":
+            mark, printed = what.value, True
+        # A new movement has its own first tempo.
+        opens = max((start for (start, _), (_, last) in zip(bars[1:], bars) if last.final and start <= at), default=0)
+        new = opens > movement or len(story) == 1
+        if what.kind == "bend" and (mark is None or abs(mark / line(at) - 1) < 0.03):
+            end = flow.end if what.until_end else dashes.get(at) or (after if what.long else at + 2 * bar_at(at).nominal)
+            end = min(end, flow.end, after)
+            now = line(at)
+            line.ramp(at, end, now, now * what.value if bending else usual * what.value)
+            bending = True
+            if end < after:
                 line.step(end, usual)
-        elif re.search(r"\btempo (primo|i|1)\b", said):
-            usual = first
-            line.step(at, usual)
-        elif "a tempo" in said or "au mouvement" in said:
-            line.step(at, usual)
-        elif "mosso" in said:
-            usual *= 1.12 if "piu" in said else 0.88 if "meno" in said else 1.0
-            line.step(at, usual)
+                bending = False
+            continue
+        if mark is not None:
+            line.step(at, mark)
+            # Programs write a ritardando as a run of playback tempos: the usual tempo is still the one before.
+            if what.kind == "bend" or bending and not printed and not what.kind:
+                bending = True
+                continue
+            usual, why = mark, "written" if printed else "set for playback"
+        elif what.kind == "again" or first_time(at) < at and (at in relations or what.kind in ("scale", "same")):
+            value = [x for x in story if x[0] <= first_time(at)][-1][1]
+            if value == usual and not bending:
+                continue
+            usual, why = value, "as the first time"
+        elif at in relations:
+            usual, why = usual * relations[at], "from the relation of two notes"
+        elif what.kind == "set":
+            # Slow music is counted in short beats: an adagio in 6/8 or 2/2 is not in dotted quarters or halves.
+            beat = bar_at(at).beat
+            usual, why = what.value * (min(beat, QUARTER) if what.value < 90 else beat) / QUARTER, f'from "{words[at]}"'
+        elif what.kind == "scale":
+            usual, why = usual * what.value, f'from "{words[at]}"'
+        elif what.kind == "same":
+            usual, why = usual * bar_at(at).beat / bar_at(max(0, at - 1)).beat, f'from "{words[at]}"'
+        elif what.kind == "first":
+            usual, why, new = first, f'from "{words[at]}"', False
+        else:
+            why = f'from "{words[at]}"'
+        usual, bending = min(tempi.FASTEST, max(tempi.SLOWEST, usual)), False
+        line.step(at, usual)
+        if new:
+            first, movement = usual, opens
+        story.append((at, usual, why))
     edges = np.unique(np.concatenate([np.arange(0, flow.end + CELL, CELL), changes, *fermatas]).astype(np.int64))
     middles = (edges[1:] + edges[:-1]) / 2
     pace = 60.0 / QUARTER / np.array([line(m) for m in middles]) / reading.pace        # s per tick
@@ -227,7 +282,28 @@ def tempo(flow, reading):
         near = (middles > flow.end - span) & ~held
         if not any(at > flow.end - 2 * last.nominal for at in changes) and not held.any():
             pace[near] *= 1 + 0.3 * reading.expression * ((middles[near] - flow.end + span) / span) ** 2
-    return Time(edges, np.concatenate([[0.0], np.cumsum(np.diff(edges) * pace)]), 0.004 * min(1.0, reading.expression))
+    told = _tell(story, flow, sum(w.kind == "bend" for at, w in said.items() if at >= flow.start), reading.pace)
+    return Time(edges, np.concatenate([[0.0], np.cumsum(np.diff(edges) * pace)]), 0.004 * min(1.0, reading.expression)), told
+
+
+def _tell(story, flow, bends, pace):
+    """What the person should know of the tempo, from [(tick, quarter notes a minute, reason)]."""
+    _, value, why = [x for x in story if x[0] <= flow.start][-1]
+    later = [x for before, x in zip(story, story[1:]) if x[0] > flow.start and round(x[1]) != round(before[1])]
+    out = [f"tempo: {value:.0f} quarter notes a minute" + (f", {why}" if why else ", as the score does not say" + (" at the start" if later else ""))]
+    if later:
+        shown = [f"{v:.0f} in bar {flow.score.bars[flow.order[bisect_right(flow.starts, at) - 1]].number}" for at, v, _ in later[:4]]
+        out.append("then " + ", ".join(shown) + (f" and {len(later) - 4} more change{'s' * (len(later) > 5)}" if len(later) > 4 else ""))
+    if bends:
+        out.append(f"{bends} rit. or accel.")
+    if pace != 1:
+        out.append(f"all played at {100 * pace:.0f} %")
+    return ", ".join(out)
+
+
+def tempo_of(score, reading=Reading()):
+    """A sentence about the tempo of a score."""
+    return tempo(Flow(score, reading), reading)[1]
 
 
 def loudness(flow, part, staff):
@@ -457,7 +533,7 @@ def interpret(score, staves, reading=Reading(), kind="bowed"):
     if len(chosen) != len(set(staves)):
         raise ScoreError(f"choose staves from 1 to {len(score.staves)}")
     flow = Flow(score, reading)
-    time = tempo(flow, reading)
+    time, told = tempo(flow, reading)
     voices, notes, remarks, pedals, much = _Voices(flow, time), [], set(), [], reading.expression
     bars = list(flow.bars())
     starts = [at for at, _ in bars]
@@ -490,7 +566,7 @@ def interpret(score, staves, reading=Reading(), kind="bowed"):
     for at, what in sorted(pedals):
         moves += {"start": [(at, True)], "resume": [(at, True)], "stop": [(at, False)], "discontinue": [(at, False)],
                   "change": [(at, False), (time.later(at, 0.06), True)]}.get(what, [])
-    return Played(notes, time, max(first.nominal, QUARTER), flow.start, moves, sorted(remarks))
+    return Played(notes, time, max(first.nominal, QUARTER), flow.start, moves, sorted(remarks), told)
 
 
 def _sound(n, line, hits, way, bar, time, kind, much, middle, remarks):

@@ -166,6 +166,77 @@ def test_rallentando_then_a_tempo(tmp_path):
     assert steps[1] > 1.1 * steps[0] and steps[2] == pytest.approx(steps[0], rel=1e-6)
 
 
+def quarters(path, count, **kw):
+    """Quarter notes a minute of each bar of 4/4, as played, and the sentence about it."""
+    p = interpret(musicxml.read(path), [1], Reading(**{"expression": 0.0, **kw}))
+    return [round(240 / x, 1) for x in np.diff([p.seconds(k * 4 * QUARTER) for k in range(count + 1)])], p.tempo
+
+
+def metronome(inside, sound=""):
+    return f"<direction><direction-type><metronome>{inside}</metronome></direction-type>{sound}</direction>"
+
+
+BAR = n("G4", 16)
+
+
+@pytest.mark.parametrize("sign, value", [
+    (metronome("<beat-unit>quarter</beat-unit><per-minute>72</per-minute>"), 72), (metronome("<beat-unit>quarter</beat-unit><beat-unit-dot/><per-minute>60</per-minute>"), 90),
+    (metronome("<beat-unit>half</beat-unit><per-minute>ca. 60</per-minute>"), 120), (metronome("<beat-unit>quarter</beat-unit><per-minute>120-132</per-minute>"), 126),
+    (metronome("<beat-unit>quarter</beat-unit><per-minute>72</per-minute>", '<sound tempo="75"/>'), 75), (words("Allegro (♩ = 132)"), 132), (words("♩. = 60"), 90),
+    (words("noire = 66"), 66), (words("M.M. = 80"), 80), (words("Vif ( = 144)"), 144), (words("120 bpm"), 120), (words("Allegro"), 128), (words("Très lent"), 46.8),
+    (words("Adagio ma non troppo"), 62.1), (words("Allegro ma non troppo"), 119), (words("Nicht schnell"), 100), (words("Tempo di Menuetto"), 116), (words("Maestoso"), 84),
+    (words("on the G string"), 100), (words("(3 x)"), 100), ("", 100)])
+def test_tempo_written_in_many_ways(tmp_path, sign, value):
+    found, told = quarters(written(tmp_path, ("Violin", [sign + BAR, BAR])), 2)
+    assert found == [pytest.approx(value, abs=0.1)] * 2
+    assert told.startswith(f"tempo: {value:.0f} quarter notes a minute") and ("does not say" in told) == (value == 100 and "Nicht" not in sign)
+
+
+def test_tempo_changes_in_words(tmp_path):
+    bars_ = [words("Allegro", '<sound tempo="120"/>') + BAR, words("più mosso") + BAR, words("un poco meno mosso") + BAR, words("a tempo") + BAR, words("doppio movimento") + BAR, words("Tempo I°") + BAR,
+             words("cantabile") + BAR]
+    found, told = quarters(written(tmp_path, ("Violin", bars_)), 7)
+    assert found == pytest.approx([120, 134.4, 126.1, 126.1, 252.2, 120, 120], abs=0.1)
+    assert "then 134 in bar 2, 126 in bar 3, 252 in bar 5, 120 in bar 6" in told
+
+
+@pytest.mark.parametrize("text, value", [("Allegro", 192), ("Adagio", 58), ("♩. = 60", 90), ("(= 60)", 90)])
+def test_slow_words_count_short_beats(tmp_path, text, value):
+    time = "<attributes><time><beats>12</beats><beat-type>8</beat-type></time></attributes>"
+    p = played(tmp_path, time + words(text) + n("G4", 24))
+    assert 240 / p.seconds(4 * QUARTER) == pytest.approx(value, rel=1e-3)
+
+
+def test_the_beat_keeps_its_length(tmp_path):
+    relation = metronome("<beat-unit>quarter</beat-unit><beat-unit>quarter</beat-unit><beat-unit-dot/>")
+    swing = metronome("<metronome-note><metronome-type>eighth</metronome-type></metronome-note>" * 2 + "<metronome-relation>equals</metronome-relation>"
+                      + "<metronome-note><metronome-type>quarter</metronome-type></metronome-note><metronome-note><metronome-type>eighth</metronome-type></metronome-note>")
+    assert quarters(written(tmp_path, ("Violin", [words("♩ = 80") + BAR, relation + BAR, swing + BAR])), 3)[0] == [80, 120, 120]
+
+
+def test_a_ritardando_lasts_as_long_as_its_dashes(tmp_path):
+    def dash(way):
+        return f'<direction><direction-type><dashes type="{way}" number="1"/></direction-type></direction>'
+    bars_ = [words("♩ = 100") + BAR, words("rit.") + dash("start") + BAR, BAR, BAR, BAR + dash("stop"), BAR]
+    found, told = quarters(written(tmp_path, ("Violin", bars_)), 6)
+    assert found[0] == found[5] == 100 and 100 > found[1] > found[2] > found[3] > found[4] > 72 and "1 rit. or accel." in told
+    slight, much = (quarters(written(tmp_path, ("Violin", [BAR, words(text) + BAR, BAR])), 3)[0][2] for text in ("poco rit.", "molto rit."))
+    assert slight > found[4] > much
+
+
+def test_a_ritardando_of_playback_tempos_ends_a_tempo(tmp_path):
+    def heard(value):
+        return f'<sound tempo="{value}"/>'
+    bars_ = [words("Andante", heard(80)) + BAR, words("rit.", heard(70)) + BAR, heard(60) + BAR, words("a tempo") + BAR, words("rit.", heard(80)) + BAR, BAR, BAR]
+    found, _ = quarters(written(tmp_path, ("Violin", bars_)), 7)
+    assert found[:4] == [80, 70, 60, 80] and 80 > found[4] > found[5] and found[6] == 80
+
+
+def test_a_repeat_has_the_tempo_of_the_first_time(tmp_path):
+    again = '<barline location="right"><repeat direction="backward"/></barline>'
+    assert quarters(written(tmp_path, ("Violin", [words("♩ = 100") + BAR, words("più mosso") + BAR + again, BAR])), 5)[0] == [100, 112, 100, 112, 112]
+
+
 def test_the_end_slows_down_only_with_expression(tmp_path):
     bars_ = [n("G4", 16)] * 4
     plain, usual = (np.diff([p.seconds(k * 4 * QUARTER) for k in range(5)]) for p in (played(tmp_path, *bars_), played(tmp_path, *bars_, expression=1.0)))
