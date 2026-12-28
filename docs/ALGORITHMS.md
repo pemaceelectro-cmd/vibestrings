@@ -195,6 +195,23 @@ double bass a second, smaller slip per period stays frequent, before as after. H
 their level within 2 dB on average, but notes of 0.12 s are softer, since the bow has no time to reach its speed: by 4 dB on average, 8 on the cello. The velocity no longer sharpens the attack on these strings, only its force.
 The times are gestures of this model, not measured on players.
 
+**Grip of loud notes, live and MIDI files.** With these settings a loud note was only louder: its start was as smooth as that of a soft one. Above velocity 96 the bow now catches the string. The attack gets shorter, down to
+half at velocity 127, even under the shortest attack, and the bow reaches its speed with an extra force, `grip` times the usual one, that it lets go in 30 ms. Both grow linearly with the velocity; up to 96 nothing changes, to the
+last bit. Slurred notes, spiccato, tremolo and harmonics do not have it. The extra force is set per string: 0.8, 0.8, 3 and 4 on the violin, 0.8, 0.8, 1.2 and 3.5 on the viola, 0.6, 0.8, 0.9 and 0.5 on the cello, 0.8, 0.8,
+0.8 and 0.6 on the double bass. The thin strings of the violin and viola settle within 20 ms, and need more for the scratch to be heard.
+At velocity 127, single notes, nine per string, before and after:
+
+| | First 80 ms, level | The same, high frequencies | Time to become periodic |
+|---|---|---|---|
+| Violin, G and D | +8 and +2 dB | +6 and +3 dB | 57 to 44, 50 to 49 ms |
+| Violin, A and E | 0 and +2 dB | +1 and 0 dB | 18 to 43, 14 to 29 ms |
+| Viola, from C to A | +5, +4, +2, 0 dB | +6, +4, +3, 0 dB | 91 to 98, 51 to 53, 31 to 33, 22 to 42 ms |
+| Cello, from C to A | +4, +5, +5, +3 dB | +8, +6, +4, +2 dB | 86 to 106, 67 to 77, 48 to 51, 56 to 50 ms |
+| Double bass, from E to G | +5, +5, +5, +3 dB | +8, +6, +4, +5 dB | 146 to 177, 96 to 102, 70 to 85, 57 to 70 ms |
+
+Levels are relative to the held note. Guettler gives about 50 ms of scratch as accepted on the violin. The cost is on repeated notes of the low strings: the irregular share of the time between 60 and 220 ms goes from 10 to 23 % on the G string
+of the cello and from 50 to 66 % on the E string of the double bass, at velocity 127. Some notes also settle on another of their regimes, up to 17 cents away, as they already did from one velocity to the next. The values are set on the model, not measured on players.
+
 ## Hammer
 
 `exciters/hammer.py`, solved in `dsp/string_kernel.py`. The hammer is a free mass `M` that arrives at a given

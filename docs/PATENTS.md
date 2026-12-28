@@ -458,6 +458,12 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
 - **Searched** (web, two queries on open-string vibrato in bowed-string models and electronic instruments): only mechanical vibrato devices for guitars (such as US7718873) and sympathetic strings
   (US10733965, US10891925), read by their titles. No patent on this gesture was seen. This is not a full search, and does not change VS-P06.
 
+### 6.15 Grip of loud bowed notes (2026-12-28)
+
+- **Origin:** an ordinary accent of string players: more bow force at the start of the stroke, then released. Here only the force and speed curves of the simulated bow change with the MIDI velocity; the friction model is the one already there. Own code.
+- **Searched** (web, one query on bow force, velocity and attack in physical models of bowed strings): US5179242, US5290966, US5396025, US5167179, US5403970 and EP0440174, on controllers and sound sources for
+  electronic string instruments. Seen by their titles only, not read; their numbers place them in the early 1990s, so their ordinary terms should be over, which was not checked in a register. This is not a full search, and does not change VS-P06.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

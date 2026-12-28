@@ -14,7 +14,7 @@ The session of the host holds the whole instrument (0.3 to 1 MB): it opens on an
 | Control | MIDI | Meaning |
 |---|---|---|
 | Articulation | Silent keys, from a C under the lowest note | Those of the instrument |
-| Dynamics | 1, bowed | Far left: the level follows the velocity. Else the control sets the level, and the velocity the attack only |
+| Dynamics | 1, bowed | Far left: the level follows the velocity. Else the control sets the level, and the velocity the attack only. In both cases the bow catches the string at the start of the notes above velocity 96, more and more up to 127 |
 | Vibrato, its rate | 77 and 76; 1 and 76 for the plucked ones | Half way: the usual vibrato of a bowed instrument, and the usual rate. On a bowed open string, a finger vibrates on the string beside it |
 | Bow place | 74 | Left: near the bridge. Right: over the fingerboard |
 | Pickups, their volumes, tone, knob | | The passive circuit of an electric instrument, computed: the knobs act on each other |

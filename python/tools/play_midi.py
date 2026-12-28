@@ -29,19 +29,20 @@ from vibestrings.exciters.bow import BowStroke
 from vibestrings.exciters.finger import PitchCurve
 from vibestrings.exciters.pluck import Damp
 from vibestrings.performance import fingering, vibrato
-from vibestrings.performance.bowed import Style
+from vibestrings.performance.bowed import GRIP_RELEASE, Style
 from vibestrings.performance.fingering import Neck
 from vibestrings.performance.left_hand import beside_open
 
 
 # Forces and shortest attacks of the bow per string, low ones first: a thick string started fast, or pressed hard, scratches for
 # 0.1 to 0.4 s before its waves settle. A bow that is too light, or too near the bridge, makes loud or short notes speak at the octave.
+# The grip is the scratch that is wanted on the loudest notes: the thin strings settle sooner, and need more to be heard.
 STYLES = {
-    "violin": Style(replace(VIOLIN, force=(0.38, 0.60, 0.41, 0.23), least_attack=(0.16, 0.085, 0.0, 0.0)), fingering.VIOLIN, 0.20, 3.3),
-    "viola": Style(replace(VIOLA, force=(0.65, 0.54, 0.43, 0.54), least_attack=(0.18, 0.11, 0.08, 0.0)), fingering.VIOLIN, 0.20, 3.0),
-    "cello": Style(replace(CELLO, force=(0.60, 0.68, 0.72, 0.75), least_attack=(0.20, 0.13, 0.10, 0.08)), fingering.CELLO, 0.22, 3.0),
+    "violin": Style(replace(VIOLIN, force=(0.38, 0.60, 0.41, 0.23), least_attack=(0.16, 0.085, 0.0, 0.0), grip=(0.8, 0.8, 3.0, 4.0)), fingering.VIOLIN, 0.20, 3.3),
+    "viola": Style(replace(VIOLA, force=(0.65, 0.54, 0.43, 0.54), least_attack=(0.18, 0.11, 0.08, 0.0), grip=(0.8, 0.8, 1.2, 3.5)), fingering.VIOLIN, 0.20, 3.0),
+    "cello": Style(replace(CELLO, force=(0.60, 0.68, 0.72, 0.75), least_attack=(0.20, 0.13, 0.10, 0.08), grip=(0.6, 0.8, 0.9, 0.5)), fingering.CELLO, 0.22, 3.0),
     "bass": Style(replace(CONTRABASS, force=(1.70, 1.80, 1.60, 1.14), least_attack=(0.30, 0.19, 0.14, 0.10), distance=(0.19, 0.17, 0.17, 0.17),
-                          landing=None), fingering.BASS, 0.25, 2.5),
+                          grip=(0.8, 0.8, 0.8, 0.6), landing=None), fingering.BASS, 0.25, 2.5),
 }
 RING = 1.5                # s, kept after each part
 TAKES = 4
@@ -150,14 +151,18 @@ def gestures(style, notes, fixes, seed=0):
             x = n.pitch - player.open[s]
             f = player.weight(s, x, n.level)
             f *= 1.3 if n.roll else 1.0
-            fast = min(player.attack_on(s), 0.2 * (b - a))
+            grip, haste = player.grip_on(s, n.velocity) if k == n.stroke and not slur and not n.roll else (0.0, 1.0)
+            fast = min(haste * player.attack_on(s), 0.2 * (b - a))
+            bite = 1.0 if slur else player.bite
             new = []
             if not points:
                 new.append((a, moving * v, weight * f))
             elif not slur:
                 new.append((max(a, points[-1][0] + 1e-3) + 0.3 * fast, 0.0, 0.6 * f))
-            new.append((a + fast, 0.9 * v, (1.0 if slur else player.bite) * f))
-            new.append((a + max(fast + 0.01, 0.45 * (b - a)), v, 1.05 * f))
+            new.append((a + fast, 0.9 * v, (bite + grip) * f))
+            if grip:
+                new.append((a + fast + GRIP_RELEASE, 0.9 * v, bite * f))
+            new.append((a + max(fast + (GRIP_RELEASE if grip else 0.0) + 0.01, 0.45 * (b - a)), v, 1.05 * f))
             new.append((b - 0.25 * fast, 0.85 * v, 0.9 * f))
             points += [(*p, usual[s] * player.closer(x)) for p in new] if travels else new
             before = b, k

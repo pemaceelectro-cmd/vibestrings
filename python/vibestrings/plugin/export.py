@@ -190,7 +190,7 @@ def _bowed(style):
     p = style.player
     return under("stroke", dict(
         tuning=p.open, force=reals(p.force), place=np.broadcast_to(np.asarray(p.distance, float), (len(p.open),)), longest=reals(style.stroke),
-        landing=reals(() if p.landing is None else p.landing), least_attack=reals(p.least_attack), vibrato_habit=table([p.vibrato_habit], HABIT)[0],
+        landing=reals(() if p.landing is None else p.landing), least_attack=reals(p.least_attack), grip=reals(p.grip), vibrato_habit=table([p.vibrato_habit], HABIT)[0],
         **{name: reals(getattr(p, name)) for name in STROKE}, reach=p.reach, top_reach=p.top_reach, **_hand(style.hand)))
 
 

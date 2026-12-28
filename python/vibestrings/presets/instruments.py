@@ -40,6 +40,8 @@ BOWED_STRING = (
     Field(("bow_to_bridge_m",), "Bow to bridge", "mm", 5e-3, 0.5, 1e3, log=True),
     Field(("least_attack_s",), "Shortest attack", "ms", 0.0, 0.5, 1e3, optional=True,
           help="However loud the note, the bow takes this time to reach its speed. A thick string that is started faster scratches."),
+    Field(("grip",), "Grip of a loud attack", "%", 0.0, 6.0, 1e2, optional=True,
+          help="Extra bow force at the start of the notes of velocity 127. It fades down to velocity 96: under it, no grip."),
 )
 LEFT = ("Left hand", (
     Field(("left_hand", "stop"), "Notes stopped by", kind="choice", choices=("finger", "fret")),
@@ -296,6 +298,7 @@ def _with_strings(doc, kind, p, string_docs, body_doc):
         force=tuple(row["bow_force_n"] for row in rows), distance=tuple(row["bow_to_bridge_m"] for row in rows),
         speed=bow["speed_m_per_s"], attack=bow["attack_s"], attack_growth=bow.get("attack_growth", 0.0),
         least_attack=tuple(row.get("least_attack_s", 0.0) for row in rows) if any("least_attack_s" in row for row in rows) else (),
+        grip=tuple(row.get("grip", 0.0) for row in rows) if any("grip" in row for row in rows) else (),
         vibrato_cents=bow["vibrato_cents"], vibrato_rate=bow["vibrato_rate_hz"],
         ear_partial=0, high_relief=bow["force_relief"], lift=bow["lift"], rehearsals=bow["rehearsals"],
         damping=bow["damping_n_s_per_m"], landing=tuple(landing) if landing else None, bite=bow["bite"],

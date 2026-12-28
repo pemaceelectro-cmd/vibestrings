@@ -40,6 +40,7 @@ pickups and the circuit, describe the rest. An electric instrument can have a `f
 hollow, end, hardness, friction, and optionally height and hardness of the frets). Without frets, its strings then hit the board. With frets, they hit them when
 `pluck.technique` is `slap`; it is `fingers` when missing. Without this block the strings touch nothing, and cannot be slapped.
 `bow.attack_s` is the time to reach the bow speed on the highest string; `bow.attack_growth`, 0 when missing, makes it longer on the lower ones. `least_attack_s` of a string, optional, is the shortest time, however loud the note.
+`grip` of a string, optional, is the extra bow force at the end of the attack of the loudest notes, as a share of the usual one (0.8: 80 % more). It grows from velocity 96, where there is none, to 127; the attack is then shorter too, down to half, even under `least_attack_s`.
 `bow.landing` gives the shares of the speed and force of the bow when it meets a string; when null, the bow starts at rest with half the force, or moving on a string that it has just left. The piano and the harpsichord keep their strings, hammers and jacks in the code and only expose their settings.
 
 `python python/tools/build_presets.py` writes the bodies and the instruments of the repository from the definitions in the code.

@@ -103,13 +103,15 @@ def test_same_sound_as_python(kind, built, files, tmp_path):
     assert np.max(np.abs(got - wanted)) < CLOSE[kind] * np.max(np.abs(wanted))
 
 
-def test_bow_starts_as_in_python_then_sounds_the_same(built, files, tmp_path):
-    """The bow slips and sticks: a difference in the last bit grows until the waves are apart, in Python too. The note stays the same one."""
+@pytest.mark.parametrize("velocity, close", [(90, 1e-6), (120, 1e-3)])
+def test_bow_starts_as_in_python_then_sounds_the_same(built, files, tmp_path, velocity, close):
+    """The bow slips and sticks: a difference in the last bit grows until the waves are apart, in Python too. The note stays the same one.
+    It grows faster while the bow scratches at the start of a loud note."""
     path, note = files("bowed"), 64
-    events, end = [(0, ("control", "vibrato", 0.0)), (0, ("on", note, 90))], 48000 // BLOCK * BLOCK
+    events, end = [(0, ("control", "vibrato", 0.0)), (0, ("on", note, velocity))], 48000 // BLOCK * BLOCK
     wanted, got = in_python(path, events, end)[:, 0], in_cpp(built, path, events, end, tmp_path)[:, 0]
     start = 2400                                       # 50 ms
-    assert np.max(np.abs(got - wanted)[:start]) < 1e-6 * np.max(np.abs(wanted))
+    assert np.max(np.abs(got - wanted)[:start]) < close * np.max(np.abs(wanted))
     spectra = [np.abs(np.fft.rfft(x[24000:] * np.hanning(len(x) - 24000))) for x in (wanted, got)]
     level = [np.sqrt(np.mean(x[24000:] ** 2)) for x in (wanted, got)]
     assert level[1] == pytest.approx(level[0], rel=0.03)
@@ -145,6 +147,17 @@ def test_the_open_g_of_the_violin_speaks_at_once(built, files, tmp_path, velocit
     """A bow that reaches its speed as fast as on the E string makes the G string scratch for 0.2 to 0.7 s."""
     x = in_cpp(built, files("bowed"), [(0, ("control", "vibrato", 0.0)), (0, ("on", 55, velocity))], 48000, tmp_path)[:, 0]
     assert unlike(x, 55, 0.2, 0.55) == 0
+
+
+def test_a_loud_note_catches_the_string(built, files, tmp_path):
+    """Open G and D of the violin: from velocity 96 to 127 the first 80 ms come nearer to the level of the held note, in high frequencies above all."""
+    def start(note, velocity):
+        x = in_cpp(built, files("bowed"), [(0, ("control", "vibrato", 0.0)), (0, ("on", note, velocity))], 48000, tmp_path)[:, 0]
+        return [20 * np.log10(np.std(y[:3840]) / np.std(y[26400:45600])) for y in (x, np.diff(x, 3))]
+
+    for note in (55, 62):
+        (level, high), (usual, usual_high) = start(note, 127), start(note, 96)
+        assert level > usual + 1 and high > usual_high + 2, note
 
 
 @pytest.mark.parametrize("silence, most", [(0.02, 0.03), (0.1, 0.1)])
