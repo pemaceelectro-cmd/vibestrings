@@ -58,6 +58,11 @@ class Kit:
     stereo: bool = False
     ways: dict = field(default_factory=dict)
 
+    def __post_init__(self):
+        plucked = self.parts.get("pizzicato")
+        if plucked is not None and plucked.fs != self.fs:
+            raise ValueError(f"pizzicato strings at {plucked.fs} Hz with a bow at {self.fs} Hz: they would be out of tune")
+
     def voice(self, now, later):
         """The instrument, at rest."""
         p = self.parts
@@ -221,7 +226,9 @@ def prepare(made, work=map, told=lambda text: None):
         kit = Kit("board", FS_ELECTRIC, {"plucked": p, "bank": bank}, articulations=LivePlucked.articulations, controls=LivePlucked.controls)
     else:
         top = p.strings[-1].f0 * 2 ** (p.top_reach / 12)
-        bank = _plucked_bank(p, FS_ELECTRIC if p.electric or top > 1300 else FS, work, told)
+        # Under the keys of a bowed instrument, the pizzicato is computed along with the bow, at its rate: at another one it would be out of tune.
+        fs = bowed.FS if made.bowed else FS_ELECTRIC if p.electric or top > 1300 else FS
+        bank = _plucked_bank(p, fs, work, told)
         kit = Kit("plucked", bank.fs, {"plucked": p, "bank": bank}, articulations=LivePlucked.articulations, controls=LivePlucked.controls)
     kit.lowest, kit.highest = lowest, p.tuning[-1] + bank.reach[-1]
     _tune(kit, work, told)

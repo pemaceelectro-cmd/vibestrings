@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from ..performance import slap, vibrato
-from ..performance.bowed import GRIP_RELEASE
+from ..performance.bowed import BOUNCE, GRIP_RELEASE
 from ..performance.fingering import Neck
 from ..performance.left_hand import FRET_HEIGHT, PULL, beside_open, node
 from ..performance.one_note import over_board
@@ -296,9 +296,8 @@ class LiveBowed:
         self.under[s] = kind
         self.serial += 1
         serial = self.serial
-        if kind == "spiccato":                       # lands moving, leaves before the end: a bounce
-            self._set(s, [(t + x * 0.09, a * v, b * w) for x, a, b in
-                          ((0.01, 0.5, 0.0), (0.25, 1.1, 1.3), (0.5, 1.2, 1.5), (0.8, 1.0, 0.7), (1.0, 0.8, 0.0))])
+        if kind == "spiccato":                       # lands moving slowly, leaves before the end: a bounce
+            self._set(s, [(t + x * 0.09, a * v, b * w) for x, a, b in BOUNCE])
             self.later(0.09, lambda: self.serial == serial and self.under.pop(s, None))
             return
         points = []

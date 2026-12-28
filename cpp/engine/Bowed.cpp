@@ -190,9 +190,11 @@ void Bowed::attack(int s, int stop, int velocity, Articulation kind, bool slurre
   under_[s] = true;
   kind_[s] = kind;
   ++serial_;
-  if (kind == Articulation::Spiccato) {                // lands moving, leaves before the end: a bounce
-    set(s, {{t + 0.01 * kBounce, 0.5 * v, 0.0}, {t + 0.25 * kBounce, 1.1 * v, 1.3 * w}, {t + 0.5 * kBounce, 1.2 * v, 1.5 * w},
-            {t + 0.8 * kBounce, v, 0.7 * w}, {t + kBounce, 0.8 * v, 0.0}});
+  if (kind == Articulation::Spiccato) {
+    // A bounce: leaves before the end. It lands slowly and with all its weight: fast and light, it would slip twice per period
+    // and the note would jump to the octave. Same values as BOUNCE in performance/bowed.py.
+    set(s, {{t + 0.01 * kBounce, 0.3 * v, w}, {t + 0.25 * kBounce, 0.7 * v, 1.5 * w}, {t + 0.5 * kBounce, 0.9 * v, 1.8 * w},
+            {t + 0.8 * kBounce, 0.9 * v, 1.2 * w}, {t + kBounce, 0.8 * v, 0.0}});
     later(kBounce, Bounced, s, serial_);
     return;
   }

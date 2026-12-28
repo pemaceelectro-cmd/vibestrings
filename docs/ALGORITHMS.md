@@ -472,7 +472,7 @@ vibration of their string.
 - **Moving end** (`EndMotion`). The nut end of the sounding part moves: its speed is added to the reflected wave. A hammer-on
   brings the end down by 1 mm in 2 ms, a pull-off drags it 1.2 mm sideways and lets it go (both assumed), while the
   length changes. No other energy is added, so on a nylon string each slurred note is weaker than the one before.
-- **Bowing techniques.** Staccato stops the bow on the string; spiccato is one contact of at most 90 ms, landing in motion; tremolo
+- **Bowing techniques.** Staccato stops the bow on the string; spiccato is one contact of at most 90 ms, landing slowly (0.3 of the speed) with the whole force, up to 1.8 times it in the middle: landing fast and light, the string slipped twice per period and about one note in five jumped to the octave; tremolo
   has 13 strokes per second; col legno is a free mass of 4 g with hard contact. These values are assumed. When a phrase has pizzicato or
   col legno, the contact point is 95 mm from the bridge and the bow is placed by its points.
 - **Harmonics with the bow.** The bow is nearer the bridge (1.8/k of the usual distance) with 0.4 of the usual force. With the
