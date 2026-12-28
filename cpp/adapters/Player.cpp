@@ -10,6 +10,7 @@
 namespace vibestrings {
 
 namespace {
+constexpr double kSteady = 0.1;                // s, time over which the load of an ensemble is averaged
 constexpr int kShortest = 256;               // samples: a shorter block says little about the load
 constexpr double kNotYet = std::numeric_limits<double>::quiet_NaN();
 
@@ -254,7 +255,10 @@ void Player::render(Seat& seat, double* left, double* right, int frames) {
   load_.store(smoothLoad_);
   if (offline_.load()) {
     if (seat.players > 1) seat.section.busy(-1.0);
-  } else seat.section.busy(frames >= kShortest && seat.players == 1 ? std::max(took, smoothLoad_) : smoothLoad_);
+  } else if (seat.players > 1) {                       // sending a player away is heard: not for one late block
+    steadyLoad_ += std::min(1.0, frames / (kSteady * rate_)) * (took - steadyLoad_);
+    seat.section.busy(steadyLoad_);
+  } else seat.section.busy(frames >= kShortest ? std::max(took, smoothLoad_) : smoothLoad_);
   sounding_.store(seat.section.sounding());
   refused_.store(seat.section.refused());
   faults_.store(seat.section.faults());
@@ -296,7 +300,7 @@ void Player::process(double* left, double* right, int frames) {
   if (!playing_) {
     sounding_.store(0);
     people_.store(0);
-    load_.store(smoothLoad_ = 0.0);
+    load_.store(smoothLoad_ = steadyLoad_ = 0.0);
   }
 }
 

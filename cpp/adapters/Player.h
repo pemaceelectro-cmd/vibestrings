@@ -145,7 +145,7 @@ private:
   std::atomic<int> sounding_{0}, refused_{0}, faults_{0}, people_{0};
 
   std::vector<Message> messages_;                                    // audio
-  double midiVolume_ = 1.0, reached_ = -1.0, smoothLoad_ = 0.0, bend_ = 0.0;          // audio
+  double midiVolume_ = 1.0, reached_ = -1.0, smoothLoad_ = 0.0, steadyLoad_ = 0.0, bend_ = 0.0;          // audio
 };
 
 }  // namespace vibestrings

@@ -17,13 +17,16 @@ namespace fs = std::filesystem;
 
 namespace {
 
-constexpr int kStateVersion = 2;                       // 2: the MIDI controllers
+constexpr int kStateVersion = 3;                       // 2: the MIDI controllers; 3: the window is higher, for the players and the room
 constexpr const char* kSuffix = "vsinst";
 constexpr double kVelocity = -1.0;                     // value of the dynamics knob, in %, where the level follows the velocity
 
 /// Parameters that MIDI and the strings know as controls.
 constexpr std::pair<int, vs::Control> kMoved[] = {
     {kDynamics, vs::Control::Dynamics}, {kVibrato, vs::Control::Vibrato}, {kVibratoRate, vs::Control::VibratoRate}, {kBowPlace, vs::Control::BowPlace}};
+
+/// Between the units of the parameters and those of the player.
+double unit(int index) { return index == kDifferences || index == kTogether ? 0.01 : 1.0; }
 
 double fraction(double percent) { return percent < 0.0 ? -1.0 : 0.01 * percent; }
 
@@ -49,6 +52,23 @@ VibeStrings::VibeStrings(const InstanceInfo& info) : iplug::Plugin(info, MakeCon
   for (int k = 0; k < vs::kMostPickups; ++k)
     GetParam(kLevel1 + k)->InitDouble(("Pickup " + std::to_string(k + 1)).c_str(), 100.0, 0.0, 100.0, 1.0, "%");
   GetParam(kBendRange)->InitDouble("Bend range", vs::Player::kMostBend, 0.0, vs::Player::kMostBend, 0.1, "st");
+  const auto range = [](int k) { return vs::rangeOf(static_cast<vs::Setting>(k)); };
+  const auto number = [&](int k, const char* name, double step, const char* label) {
+    const vs::Range r = range(k);
+    GetParam(k)->InitDouble(name, r.usual / unit(k), r.low / unit(k), r.high / unit(k), step, label);
+  };
+  GetParam(kHall)->InitEnum("Room", 0, {"Off", "Small room", "Chamber hall", "Concert hall", "Church"});
+  number(kRoomLevel, "Room level", 0.1, "dB");
+  GetParam(kRoomLevel)->SetDisplayText(vs::kNoRoom, "off");
+  GetParam(kArray)->InitEnum("Microphones", static_cast<int>(vs::Array::ORTF), {"AB", "XY", "ORTF", "NOS", "Blumlein", "Decca tree", "Mid-Side"});
+  number(kArrayBack, "Microphone distance", 0.1, "m");
+  number(kArrayHeight, "Microphone height", 0.1, "m");
+  number(kSeatAngle, "Seat angle", 1.0, "deg");
+  number(kSeatDistance, "Seat distance", 0.1, "m");
+  GetParam(kPlayers)->InitInt("Players", 1, 1, vs::Section::kMost);
+  number(kDifferences, "Differences", 1.0, "%");
+  number(kTogether, "Together", 1.0, "%");
+  GetParam(kSustainer)->InitEnum("Sustainer", 0, {"Off", "On the note", "On a harmonic"});
   for (int k = 0; k < kNumParams; ++k) OnParamChange(k);
 
 #if IPLUG_EDITOR
@@ -70,7 +90,8 @@ void VibeStrings::OnParamChange(int index) {
     case kPickups: player_.setPosition(GetParam(index)->Int() - 1); break;
     case kBendRange: player_.setBendRange(x); break;
     default:
-      if (index >= kLevel1 && index <= kLevel4) player_.setLevel(index - kLevel1, 0.01 * x);
+      if (index >= kHall) player_.set(static_cast<vs::Setting>(index), unit(index) * x);
+      else if (index >= kLevel1 && index <= kLevel4) player_.setLevel(index - kLevel1, 0.01 * x);
   }
 }
 
@@ -88,7 +109,7 @@ double VibeStrings::Heard(int index) const {
     case kKnob: return 100.0 * player_.knob();
     case kPickups: return player_.position() + 1;
     case kBendRange: return player_.bendRange();
-    default: return 100.0 * player_.level(index - kLevel1);
+    default: return index >= kHall ? player_.get(static_cast<vs::Setting>(index)) / unit(index) : 100.0 * player_.level(index - kLevel1);
   }
 }
 
@@ -105,7 +126,7 @@ void VibeStrings::Set(int index, double value) {
 }
 
 void VibeStrings::OnIdle() {
-  player_.tidy();
+  player_.refresh();
   const unsigned moved = player_.movedByMidi();        // the knobs follow, and the session will hold what is heard
   for (int k = 0; k < kNumParams; ++k) {
     if (!(moved >> k & 1u)) continue;
@@ -113,7 +134,7 @@ void VibeStrings::OnIdle() {
     SendParameterValueFromDelegate(k, GetParam(k)->GetNormalized(), true);
   }
 #if IPLUG_EDITOR
-  if (GetUI() && player_.instrument() != arranged_) Arrange();
+  if (GetUI() && (player_.instrument() != arranged_ || room_ != (GetParam(kHall)->Int() > 0))) Arrange();
 #endif
 }
 
@@ -195,14 +216,20 @@ int VibeStrings::UnserializeState(const IByteChunk& chunk, int start) {
   int version = 0, count = 0, size = 0;
   int at = chunk.Get(&version, start);
   if (at < 0 || version < 1 || version > kStateVersion) return -1;
-#if IPLUG_EDITOR
-  at = UnserializeEditorState(chunk, at);
-#else
   int w = 0, h = 0;
   float zoom = 0.f;
   at = chunk.Get(&w, at);
   if (at >= 0) at = chunk.Get(&h, at);
   if (at >= 0) at = chunk.Get(&zoom, at);
+#if IPLUG_EDITOR
+  if (at >= 0) {                                       // the window of another version had another size: only the zoom is kept
+    IByteChunk window;
+    if (version < 3) w = PLUG_WIDTH, h = PLUG_HEIGHT;
+    window.Put(&w);
+    window.Put(&h);
+    window.Put(&zoom);
+    UnserializeEditorState(window, 0);
+  }
 #endif
   if (at >= 0) at = chunk.Get(&count, at);
   if (at < 0 || count < 0 || count > 10000) return -1;
@@ -358,8 +385,12 @@ void VibeStrings::Layout(IGraphics* graphics) {
   area.ReduceFromBottom(6.f);
   graphics->AttachControl(new IVKeyboardControl(area.ReduceFromBottom(118.f), 36, 84, false, theme::kText, theme::kDark, theme::kAccent, theme::kEdge, theme::kDim), kTagKeyboard);
   area.ReduceFromBottom(10.f);
+  const IRECT around = area.ReduceFromBottom(196.f);
+  area.ReduceFromBottom(10.f);
   graphics->AttachControl(new IPanelControl(area, theme::kPanel));
+  graphics->AttachControl(new IPanelControl(around, theme::kPanel));
   row_ = area.GetPadded(-12.f);
+  second_ = around.GetPadded(-12.f);
 
   // Everything has its place in Arrange(), once the instrument is known.
   const IRECT anywhere = row_.GetFromLeft(74.f);
@@ -389,6 +420,22 @@ void VibeStrings::Layout(IGraphics* graphics) {
         return names;
       },
       [this](int k) { Set(kPickups, k + 1); }, this, kPickups));
+  // The names of an enumerated parameter, for a menu.
+  const auto choice = [&](int param, const char* label, const char* help) {
+    return graphics->AttachControl(new Menu(anywhere, label, help,
+        [this, param] {
+          WDL_String now;
+          GetParam(param)->GetDisplay(now);
+          return std::string(now.Get());
+        },
+        [this, param] {
+          std::vector<std::string> names;
+          for (int k = 0; k < GetParam(param)->NDisplayTexts(); ++k) names.emplace_back(GetParam(param)->GetDisplayTextAtIdx(k));
+          return names;
+        },
+        [this, param](int k) { Set(param, k); }, this, param));
+  };
+  sustainer_ = choice(kSustainer, "Sustainer", "An electromagnet held by hand over one string: a note without a pick, for as long as the key is down. One note at a time.");
   knobs_.clear();
   const auto knob = [&](int param, const char* label, const char* help) {
     knobs_.emplace_back(graphics->AttachControl(new Knob(anywhere, param, label, help, *this)), param);
@@ -406,6 +453,33 @@ void VibeStrings::Layout(IGraphics* graphics) {
   knob(kBendRange, "Bend range", "Semitones at the end of the pitch wheel");
   knob(kVolume, "Volume", "Of the output. It changes nothing in the instrument.");
 
+  // The room: its plan on the left, what surrounds the instrument on the right.
+  IRECT right = second_;
+  graphics->AttachControl(new Plan(right.ReduceFromLeft(300.f), "The room from above. Drag the instrument (gold) or the microphones (white).",
+                                   [this] { return Look(); }, [this](Plan::Part part, double x, double y) { Move(part, x, y); }));
+  right.ReduceFromLeft(14.f);
+  IRECT menus = right.ReduceFromTop(48.f);
+  const auto put = [&](IControl* control) {
+    control->SetTargetAndDrawRECTs(menus.ReduceFromLeft(140.f));
+    menus.ReduceFromLeft(10.f);
+  };
+  put(choice(kHall, "Room", "Off: the instrument alone, as before. Else the players sit in a room, in front of the microphones."));
+  put(choice(kArray, "Microphones", "The usual pairs, the Decca tree and Mid-Side, in front of the stage"));
+  right.ReduceFromTop(10.f);
+  second_ = right;
+  around_.clear();
+  const auto near = [&](int param, const char* label, const char* help) {
+    around_.emplace_back(graphics->AttachControl(new Knob(anywhere, param, label, help, *this)), param);
+  };
+  near(kPlayers, "Players", "Musicians who play the same notes, each with an instrument of their own. Fewer play if the computer cannot follow; an offline render has them all.");
+  near(kDifferences, "Differences", "How unlike the players are: body, bow, vibrato, tuning, level.");
+  near(kTogether, "Together", "At the right, they all start at the same time.");
+  near(kRoomLevel, "Room level", "Reflections and reverberation. 0 dB: the balance of the real room.");
+  near(kArrayBack, "Mic. dist.", "From the conductor towards the hall");
+  near(kArrayHeight, "Mic. height", "Above the floor. A low ceiling stops the microphones.");
+  near(kSeatAngle, "Seat angle", "Where the instrument sits, seen from the hall: left or right of the middle");
+  near(kSeatDistance, "Seat dist.", "From the conductor towards the back of the stage. The walls stop the players.");
+
   graphics->AttachControl(new Live(status, theme::Text(theme::kDim, EAlign::Near, 13.f), [this] {
     {
       const std::lock_guard<std::mutex> turn(state_);
@@ -416,6 +490,7 @@ void VibeStrings::Layout(IGraphics* graphics) {
     const auto now = player_.instrument();
     if (!now) return Live::Line{"Instruments are made with \"Export to plug-in\" in the Play tab of VibeStrings."};
     std::string text = "Load " + std::to_string(static_cast<int>(std::lround(100.0 * player_.load()))) + " %     Strings " + std::to_string(player_.sounding());
+    if (const int all = GetParam(kPlayers)->Int(); now->bowed() && all > 1) text += "     Players " + std::to_string(player_.playing()) + " of " + std::to_string(all);
     if (const int refused = player_.refused()) text += "     Notes that no hand could play: " + std::to_string(refused);
     if (const int faults = player_.faults()) text += "     Restarted: " + std::to_string(faults);
     return Live::Line{text, player_.load() > 0.9};
@@ -445,6 +520,30 @@ void VibeStrings::Learn(int param, bool yes) {
   else player_.assignments().cancel();
 }
 
+controls::Plan::Shown VibeStrings::Look() const {
+  controls::Plan::Shown out;
+  const vs::Scene scene = player_.scene();
+  if (scene.hall == vs::Hall::None) return out;
+  const vs::HallShape& h = vs::hall(scene.hall);
+  const auto now = player_.instrument();
+  const vs::Point m = vs::microphonePlace(scene);
+  out.any = true;
+  out.width = h.space.width, out.length = h.space.length;
+  out.conductor[0] = h.conductor[0], out.conductor[1] = h.conductor[1];
+  out.microphones[0] = m[0], out.microphones[1] = m[1];
+  out.angle = scene.array == vs::Array::ORTF ? 110.0 : scene.array == vs::Array::AB || scene.array == vs::Array::DeccaTree || scene.array == vs::Array::MidSide ? 0.0 : 90.0;
+  for (const vs::Point& p : vs::seats(scene, now && now->bowed() ? static_cast<int>(player_.get(vs::Setting::Players)) : 1)) out.players.emplace_back(p[0], p[1]);
+  return out;
+}
+
+void VibeStrings::Move(controls::Plan::Part part, double right, double back) {
+  if (part == controls::Plan::kMicrophones) Set(kArrayBack, back);
+  else {
+    Set(kSeatAngle, std::atan2(right, std::max(0.0, -back)) * 180.0 / PI);
+    Set(kSeatDistance, std::hypot(right, std::min(0.0, back)));
+  }
+}
+
 /// Shows what the instrument has, side by side.
 void VibeStrings::Arrange() {
   IGraphics* graphics = GetUI();
@@ -457,10 +556,11 @@ void VibeStrings::Arrange() {
   };
   if (const int waits = player_.assignments().learning(); waits >= 0 && !shows(waits)) player_.assignments().cancel();
   const bool plays = shows(kArticulation), switches = shows(kPickups);
+  const bool sustained = shows(kSustainer);
   int count = 0;
   for (const auto& [control, param] : knobs_) count += shows(param);
   IRECT row = row_;
-  const float room = row.W() - (plays ? 128.f : 0.f) - (switches ? 118.f : 0.f), width = std::min(74.f, room / static_cast<float>(count) - 6.f);
+  const float room = row.W() - (plays ? 128.f : 0.f) - (switches ? 118.f : 0.f) - (sustained ? 118.f : 0.f), width = std::min(74.f, room / static_cast<float>(count) - 6.f);
   const auto place = [&](IControl* control, bool shown, float wide, float height) {
     control->Hide(!shown);
     if (!shown) return;
@@ -469,7 +569,15 @@ void VibeStrings::Arrange() {
   };
   place(articulations_, plays, 122.f, 48.f);
   place(pickups_, switches, 112.f, 48.f);
+  place(sustainer_, sustained, 112.f, 48.f);
   for (const auto& [control, param] : knobs_) place(control, shows(param), width, std::min(row_.H(), 112.f));
+  row = second_;
+  room_ = GetParam(kHall)->Int() > 0;
+  for (const auto& [control, param] : around_) {
+    const bool people = param == kPlayers || param == kDifferences || param == kTogether;
+    place(control, !people || (now && now->bowed()), 59.f, std::min(second_.H(), 112.f));
+    if (!people) control->SetDisabled(!room_);
+  }
   if (now) {
     const int first = vs::MidiMap(*now).firstSwitch;
     auto* keys = graphics->GetControlWithTag(kTagKeyboard)->As<IVKeyboardControl>();

@@ -107,6 +107,40 @@ private:
   bool strong_;
 };
 
+/// The room seen from above, the stage at the top as from a seat of the hall. The instrument and the microphones are dragged.
+class Plan final : public IControl {
+public:
+  struct Shown {
+    bool any = false;                                                // no room: nothing to drag
+    double width = 1.0, length = 1.0, conductor[2] = {}, microphones[2] = {};      // m
+    double angle = 0.0;                                              // degrees between the axes of the microphones
+    std::vector<std::pair<double, double>> players;
+    bool operator==(const Shown& o) const {
+      return any == o.any && width == o.width && length == o.length && microphones[1] == o.microphones[1] && angle == o.angle && players == o.players;
+    }
+  };
+  /// moved: the part, and where it is asked to go, m from the conductor to the right and towards the hall.
+  enum Part { kNothing, kPlayers, kMicrophones };
+  Plan(const IRECT& bounds, const char* help, std::function<Shown()> look, std::function<void(Part, double, double)> moved);
+  void Draw(IGraphics& g) override;
+  bool IsDirty() override;
+  void OnMouseDown(float x, float y, const IMouseMod& mod) override;
+  void OnMouseDrag(float x, float y, float dX, float dY, const IMouseMod& mod) override;
+  void OnMouseUp(float x, float y, const IMouseMod& mod) override;
+
+private:
+  void Fit();
+  float X(double x) const { return room_.L + scale_ * static_cast<float>(x); }
+  float Y(double y) const { return room_.T + scale_ * static_cast<float>(y); }
+  std::function<Shown()> look_;
+  std::function<void(Part, double, double)> moved_;
+  Shown shown_;
+  Part held_ = kNothing;
+  IRECT room_;                                                       // the part of the room that is drawn
+  float scale_ = 1.f;                                                // pixels per metre; kept while something is dragged
+  bool cut_ = false;                                                 // the hall goes on below
+};
+
 /// A line of text that follows what the plug-in says.
 class Live final : public IControl {
 public:

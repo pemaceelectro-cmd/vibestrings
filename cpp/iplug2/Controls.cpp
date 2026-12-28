@@ -1,6 +1,7 @@
 #include "Controls.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <utility>
 
@@ -13,6 +14,7 @@ namespace controls {
 namespace {
 
 constexpr float kRow = 18.f, kRound = 3.f, kFrom = -135.f, kTo = 135.f;       // degrees from the top
+const IBlend kFaded(EBlend::Default, 0.65f);                                  // over a control that changes nothing now
 
 /// The text cut with dots so that it fits.
 std::string fitted(IGraphics& g, const IText& style, std::string text, float width) {
@@ -138,6 +140,7 @@ void Knob::Draw(IGraphics& g) {
   if (const IParam* param = GetParam()) param->GetDisplayWithLabel(shown);
   g.FillRoundRect(theme::kField, value_.GetHPadded(-6.f), kRound);
   g.DrawText(theme::Text(theme::kText, EAlign::Center, 13.f), shown.Get(), value_);
+  if (IsDisabled()) g.FillRect(theme::kPanel, mRECT, &kFaded);
 }
 
 void Knob::OnMouseDown(float x, float y, const IMouseMod& mod) {
@@ -241,6 +244,80 @@ void Button::Draw(IGraphics& g) {
 
 void Button::OnMouseDown(float, float, const IMouseMod& mod) {
   if (!mod.R) pressed_();
+}
+
+// --- plan
+
+Plan::Plan(const IRECT& bounds, const char* help, std::function<Shown()> look, std::function<void(Part, double, double)> moved)
+    : IControl(bounds), look_(std::move(look)), moved_(std::move(moved)) {
+  SetTooltip(help);
+}
+
+bool Plan::IsDirty() {
+  if (!(look_() == shown_)) SetDirty(false);
+  return IControl::IsDirty();
+}
+
+/// The width of the room, and its length as far as something is to be seen.
+void Plan::Fit() {
+  double deep = std::max(shown_.conductor[1] + 2.0, shown_.microphones[1] + 2.0);
+  for (const auto& p : shown_.players) deep = std::max(deep, p.second + 1.0);
+  const IRECT inside = mRECT.GetPadded(-8.f);
+  if (held_ == kNothing) scale_ = std::min(inside.W() / static_cast<float>(shown_.width), inside.H() / static_cast<float>(std::min(deep, shown_.length)));
+  const float width = scale_ * static_cast<float>(shown_.width), length = scale_ * static_cast<float>(shown_.length);
+  cut_ = length > inside.H() + 0.5f;
+  room_ = inside.GetMidHPadded(0.5f * width).GetFromTop(std::min(length, inside.H()));
+}
+
+void Plan::Draw(IGraphics& g) {
+  shown_ = look_();
+  g.FillRoundRect(theme::kField, mRECT, kRound);
+  if (!shown_.any) {
+    g.DrawText(theme::Text(theme::kDim, EAlign::Center, 13.f), "No room: the sound of the instrument alone", mRECT);
+    return;
+  }
+  Fit();
+  g.FillRect(theme::kPanel, room_);
+  g.DrawLine(theme::kDim, room_.L, room_.T, room_.R, room_.T, nullptr, 2.f);
+  g.DrawLine(theme::kDim, room_.L, room_.T, room_.L, room_.B, nullptr, 2.f);
+  g.DrawLine(theme::kDim, room_.R, room_.T, room_.R, room_.B, nullptr, 2.f);
+  if (!cut_) g.DrawLine(theme::kDim, room_.L, room_.B, room_.R, room_.B, nullptr, 2.f);
+  g.DrawText(theme::Text(theme::kDim, EAlign::Center, 11.f), "stage", room_.GetFromTop(14.f));
+  if (room_.H() > 40.f) g.DrawText(theme::Text(theme::kDim, EAlign::Center, 11.f), "hall", room_.GetFromBottom(14.f));
+  const float cx = X(shown_.conductor[0]), cy = Y(shown_.conductor[1]);
+  g.DrawLine(theme::kEdge, cx - 4.f, cy, cx + 4.f, cy);
+  g.DrawLine(theme::kEdge, cx, cy - 4.f, cx, cy + 4.f);
+  const float size = std::max(3.5f, std::min(6.f, 0.3f * scale_));
+  for (const auto& p : shown_.players) g.FillCircle(held_ == kPlayers ? theme::kText : theme::kAccent, X(p.first), Y(p.second), size);
+  const float mx = X(shown_.microphones[0]), my = Y(shown_.microphones[1]), turn = static_cast<float>(0.5 * shown_.angle);
+  const IColor& colour = held_ == kMicrophones ? theme::kAccent : theme::kText;
+  for (const float side : {-1.f, 1.f}) {
+    g.DrawRadialLine(colour, mx + side * 3.f, my, side * turn, 0.f, 11.f, nullptr, 2.f);
+    g.FillCircle(colour, mx + side * 3.f, my, 3.f);
+  }
+}
+
+void Plan::OnMouseDown(float x, float y, const IMouseMod& mod) {
+  if (mod.R || !shown_.any) return;
+  // The nearest of the two, wherever the click falls near it.
+  const auto far = [&](double px, double py) { return std::hypot(x - X(px), y - Y(py)); };
+  float players = 1e9f;
+  for (const auto& p : shown_.players) players = std::min(players, static_cast<float>(far(p.first, p.second)));
+  const float microphones = static_cast<float>(far(shown_.microphones[0], shown_.microphones[1]));
+  if (std::min(players, microphones) > 25.f) return;
+  held_ = players <= microphones ? kPlayers : kMicrophones;
+  SetDirty(false);
+}
+
+void Plan::OnMouseDrag(float x, float y, float, float, const IMouseMod&) {
+  if (held_ == kNothing) return;
+  moved_(held_, (x - room_.L) / scale_ - shown_.conductor[0], (y - room_.T) / scale_ - shown_.conductor[1]);
+  SetDirty(false);
+}
+
+void Plan::OnMouseUp(float, float, const IMouseMod&) {
+  held_ = kNothing;
+  SetDirty(false);
 }
 
 // --- text
