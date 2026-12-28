@@ -5,7 +5,7 @@ choice), stage 1 (string, tension variation, wound strings, fretted and
 finger-stopped notes) and first versions of stage 2 (nonlinear pluck) and stage 3 (bridge and modal body), plus a room
 reverb reduced from VibeReverb. A first bow (stage 4) plays violin, viola,
 cello and double bass strings. A felt hammer (stage 5) plays a grand piano of 88 keys with
-its three pedals, and quills play a French harpsichord with three choirs of strings. MIDI files can be rendered offline. Two electric guitars and three basses give the raw signal
+its three pedals, and quills play a French harpsichord with three choirs of strings. MIDI files and MusicXML scores can be rendered offline. Two electric guitars and three basses give the raw signal
 of their pickups. An electromagnetic sustainer can drive their strings. Fingering is chosen automatically, and articulations (harmonics,
 spiccato, tremolo, hammer-ons, bends...) can be played. Ensembles of up to 100 bowed players sit in a room, heard through any number of
 microphones (stage 10). A window edits strings, bodies, instruments, ensembles and microphones, saved as presets, and plays them on demand, or live from a MIDI keyboard (stage 8).
@@ -26,6 +26,8 @@ the C++ plug-in: VST3, CLAP and a standalone application with sections of up to 
     python python/tools/render_bowed_contrabass.py bass.wav  # bowed and plucked double bass, dry
     python python/tools/render_quartet.py quartet.wav  # string quartet in a small hall
     python python/tools/play_midi.py piece.mid piece.wav --instrument cello --bars 4  # MIDI file, bowed
+    python python/tools/play_musicxml.py score.mxl    # lists the staves of a MusicXML score
+    python python/tools/play_musicxml.py score.mxl staff.wav --staff 1  # plays one: 48 kHz, 24 bits, any instrument (options: --play-with col-legno, --mute on)
     python python/tools/pluck_midi.py piece.mid piece.wav --instrument guitar  # MIDI file, plucked
     python python/tools/pluck_midi.py piece.mid piece.wav --instrument single-coils --pickup neck  # electric guitar
     python python/tools/render_electric.py electric    # electric guitars and basses, raw signal

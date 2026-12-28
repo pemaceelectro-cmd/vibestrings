@@ -20,9 +20,9 @@ from midi_score import choose_strings, chosen_body, load, options
 from render_bowed_contrabass import PLAYER as CONTRABASS
 from render_quartet import CELLO, VIOLA, VIOLIN
 
-from vibestrings.performance import fingering
+from vibestrings.performance import bowing, fingering
 from vibestrings.performance.bowed import Style
-from vibestrings.performance.bowing import Bowed, beside, gestures, play_part, schedule  # noqa: F401
+from vibestrings.performance.bowing import Bowed, beside, gestures, schedule  # noqa: F401
 from vibestrings.performance.fingering import Neck
 
 
@@ -47,30 +47,10 @@ def perform(path, instrument="violin", transpose=0, bars=None, voices=None, body
     groups = [[Bowed(**vars(n)) for n in g] for g in groups]
     choose_strings(groups, Neck(style.player.open, style.hand, style.player.reach, style.player.top_reach), bar, skip_unplayable, division / seconds(division))
     schedule(groups, seconds, division, style)
-    count = 0
-    for g in groups:
-        for n in g:
-            n.bends = [(seconds(t), x) for t, x in n.bends]
-            count += 1
-    # Cut where a bar starts and no note is held over.
     workers = os.cpu_count() or 1
-    jobs, now, size = [], [], min(count / (2 * workers), 40)
-    for g in groups:
-        free = all(n.off <= g[0].on for n in now)
-        if now and g[0].on // bar != now[-1].on // bar and free and len(now) >= size:
-            jobs.append(now)
-            now = []
-        now = now + g
-    jobs.append(now)
-    jobs = [(style, part, min(n.start for n in part) - 0.05, k) for k, part in enumerate(jobs)]
     with ProcessPoolExecutor(workers) as pool:
-        done = list(pool.map(play_part, jobs))
-    first = done[0][0]
-    out = np.zeros(int(max(s - first + len(x) / FS_OUT for s, x, *_ in done) * FS_OUT) + 1)
-    for start, x, *_ in done:
-        i = round((start - first) * FS_OUT)
-        out[i:i + len(x)] += x[:len(out) - i]
-    return out, [j[1] for j in jobs], [d[2] for d in done]
+        out, _, parts, errors = bowing.perform(groups, seconds, bar, style, pool, workers)
+    return out, parts, errors
 
 
 def main():

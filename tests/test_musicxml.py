@@ -1,0 +1,359 @@
+"""MusicXML scores: reading, order of the bars, interpretation, and short renders to a WAV file."""
+import wave
+import zipfile
+from itertools import pairwise
+
+import numpy as np
+import pytest
+
+from vibestrings.calibration.pitch import period_cents
+from vibestrings.notation import interpret as reading
+from vibestrings.notation import musicxml, render, wood
+from vibestrings.notation.interpret import Reading, interpret
+from vibestrings.notation.musicxml import QUARTER, Bar, ScoreError, unfold
+from vibestrings.performance import bowing
+from vibestrings.performance.bowed import Note
+from vibestrings.presets.library import Library
+
+Q = 4                                                    # divisions of the files written here
+TIME = "<attributes><divisions>4</divisions><key><fifths>1</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time></attributes>"
+
+
+def n(name, length=Q, extra="", head="", voice=1, staff=1):
+    """A note such as F#4, or a rest."""
+    if name == "R":
+        pitch = "<rest/>"
+    else:
+        alter = {"#": "<alter>1</alter>", "b": "<alter>-1</alter>"}.get(name[1:-1], "")
+        pitch = f"<pitch><step>{name[0]}</step>{alter}<octave>{name[-1]}</octave></pitch>"
+    duration = "" if "grace" in head else f"<duration>{length}</duration>"
+    ties = "".join(f'<tie type="{k}"/>' for k in ("stop", "start") if f'<tied type="{k}"/>' in extra)
+    notations = f"<notations>{extra}</notations>" if extra else ""
+    return f"<note>{head}{pitch}{duration}{ties}<voice>{voice}</voice><type>eighth</type><staff>{staff}</staff>{notations}</note>"
+
+
+def slur(kind, number=1):
+    return f'<slur type="{kind}" number="{number}"/>'
+
+
+def words(text, sound=""):
+    return f"<direction><direction-type><words>{text}</words></direction-type>{sound}</direction>"
+
+
+def dynamic(name):
+    return f"<direction><direction-type><dynamics><{name}/></dynamics></direction-type></direction>"
+
+
+def written(tmp_path, *parts, name="score.musicxml"):
+    """parts: (name, [content of each bar])."""
+    listed = "".join(f'<score-part id="P{k}"><part-name>{title}</part-name></score-part>' for k, (title, _) in enumerate(parts))
+    body = "".join(f'<part id="P{k}">' + "".join(f'<measure number="{i}">{TIME if i == 1 else ""}{bar}</measure>' for i, bar in enumerate(bars, 1)) + "</part>"
+                   for k, (_, bars) in enumerate(parts))
+    text = f"<score-partwise><work><work-title>Test</work-title></work><part-list>{listed}</part-list>{body}</score-partwise>"
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def played(tmp_path, *bars, kind="bowed", name="Violin", **kw):
+    return interpret(musicxml.read(written(tmp_path, (name, bars))), [1], Reading(**{"expression": 0.0, **kw}), kind)
+
+
+def ask(path, id_, staves=(1,), place=render.DRY, **kw):
+    library = Library(user=path.parent / "none")
+    doc = library.load("instrument", id_)
+    return render.Request(str(path), staves, doc, *library.parts(doc), Reading(**kw), place)
+
+
+# --- reading
+
+def test_reads_staves_pitches_and_ties(tmp_path):
+    two = n("G4") + n("B4", extra="", head="<chord/>") + n("A4", 3 * Q, '<tied type="start"/>') + "<backup><duration>16</duration></backup>" + n("G2", 16, voice=2, staff=2)
+    path = written(tmp_path, ("Piano", [two, n("A4", Q, '<tied type="stop"/>') + n("R", 3 * Q)]), ("Violin", [n("F#5", 16), n("F#5", 16)]))
+    score = musicxml.read(path)
+    assert [(s.name, s.notes, s.lowest, s.highest) for s in score.staves] == [("Piano, staff 1", 4, 67, 71), ("Piano, staff 2", 1, 43, 43), ("Violin", 2, 78, 78)]
+    assert [render.suggest(s) for s in score.staves] == ["grand_piano", "grand_piano", "violin"]
+    notes = interpret(score, [1], Reading(expression=0.0), "keys").notes
+    assert [(x.pitch, x.on) for x in notes] == [(67, 0), (71, 0), (69, QUARTER)]
+    assert notes[2].off > 4.5 * QUARTER                  # tied over the bar
+
+
+def test_reads_compressed_and_timewise_files(tmp_path):
+    path = written(tmp_path, ("Cello", [n("C3", 16)]))
+    text = path.read_text()
+    with zipfile.ZipFile(tmp_path / "a.mxl", "w") as archive:
+        archive.writestr("META-INF/container.xml", '<container><rootfiles><rootfile full-path="in/a.xml"/></rootfiles></container>')
+        archive.writestr("in/a.xml", text)
+    assert musicxml.read(tmp_path / "a.mxl").staves[0].lowest == 48
+    head = text[text.index("<part-list>"):text.index("</part-list>") + 12]
+    (tmp_path / "t.xml").write_text(f'<score-timewise>{head}<measure number="7"><part id="P0">{TIME}{n("C3", 16)}</part></measure></score-timewise>')
+    score = musicxml.read(tmp_path / "t.xml")
+    assert score.bars[0].number == "7" and score.staves[0].notes == 1
+
+
+@pytest.mark.parametrize("text", ["", "not xml", "<html/>", "<score-partwise><part-list/></score-partwise>",
+                                  '<score-partwise><part-list/><part id="a"><measure number="1"/></part></score-partwise>'])
+def test_refuses_what_is_not_a_score(tmp_path, text):
+    (tmp_path / "x.musicxml").write_text(text)
+    with pytest.raises(ScoreError):
+        musicxml.read(tmp_path / "x.musicxml")
+
+
+def test_transposing_instruments_give_the_pitch_heard(tmp_path):
+    bass = "<attributes><transpose><chromatic>0</chromatic><octave-change>-1</octave-change></transpose></attributes>"
+    assert musicxml.read(written(tmp_path, ("Contrabass", [bass + n("E3", 16)]))).staves[0].lowest == 40
+
+
+def bars(*marks):
+    return [Bar("", **m) for m in marks]
+
+
+@pytest.mark.parametrize("marks, order", [
+    (({}, {"backward": 2}, {}), [0, 1, 0, 1, 2]),
+    (({}, {"forward": True}, {"backward": 3}), [0, 1, 2, 1, 2, 1, 2]),
+    (({}, {"ending": (1,), "backward": 2}, {"ending": (2,)}, {}), [0, 1, 0, 2, 3]),
+    (({}, {"ending": (1, 2), "backward": 2}, {"ending": (3,)}), [0, 1, 0, 1, 0, 2]),
+    (({"backward": 2}, {"jumps": {"fine"}}, {}, {"jumps": {"da capo"}}), [0, 0, 1, 2, 3, 0, 1]),
+    (({}, {"jumps": {"segno"}}, {"jumps": {"to coda"}}, {"jumps": {"dal segno"}}, {"jumps": {"coda"}}, {}), [0, 1, 2, 3, 1, 2, 4, 5]),
+    (({}, {"final": True}, {}, {"jumps": {"da capo"}}, {}), [0, 1, 2, 3, 0, 1, 4]),        # a minuet, its trio, then another movement
+])
+def test_order_of_the_bars(marks, order):
+    assert unfold(bars(*marks)) == order
+
+
+# --- interpretation
+
+def test_slurs_become_bows(tmp_path):
+    p = played(tmp_path, n("G4", extra=slur("start")) + n("A4") + n("B4", extra=slur("stop")) + n("C5"))
+    a, b, c, d = p.notes
+    assert a.bow == b.bow == c.bow >= 0 and d.bow == -1
+    style = Library(user=tmp_path).build(Library(user=tmp_path).load("instrument", "violin")).bowed
+    groups = [[bowing.Bowed(**vars(x))] for x in p.notes]
+    for g in groups:
+        g[0].string = 2
+    bowing.schedule(groups, p.seconds, QUARTER, style)
+    strokes = [g[0].stroke for g in groups]
+    assert strokes[0] == strokes[1] == strokes[2] != strokes[3]
+
+
+def test_dynamics_and_hairpins(tmp_path):
+    wedge = '<direction><direction-type><wedge type="{}"/></direction-type></direction>'
+    p = played(tmp_path, dynamic("p") + n("G4") + wedge.format("crescendo") + n("G4") + n("A4") + n("B4") + wedge.format("stop"),
+               dynamic("f") + n("C5") + n("C5", extra="<articulations><accent/></articulations>") + dynamic("sfz") + n("D5") + n("E5"))
+    v = [x.velocity for x in p.notes]
+    assert v[0] == 48 and v[4] == 92 and v[7] == 92
+    assert 48 == v[1] < v[2] < v[3] < 92 and v[5] == 106 and v[6] > 92
+    assert p.notes[1].swell and p.notes[1].swell[-1][1] > 1.2     # one long bow swells
+    assert p.notes[0].strength < 0.5 < p.notes[4].strength
+
+
+def test_tempo_follows_the_whole_score(tmp_path):
+    loud = words("Fast", '<sound tempo="120"/>')
+    fermata = n("G4", extra="<fermata/>")
+    path = written(tmp_path, ("Violin", [loud + n("G4", 16), n("G4", 12) + fermata, n("A4", 16)]), ("Cello", [n("C3", 16)] * 3))
+    score = musicxml.read(path)
+    times = [[p.seconds(k * 4 * QUARTER) for k in range(4)] for p in (interpret(score, [s], Reading(expression=0.0)) for s in (1, 2))]
+    assert times[0] == times[1]                          # the cello waits for the violin
+    steps = np.diff(times[0])
+    assert steps[0] == pytest.approx(2.0) and steps[1] > 2.3 and steps[2] == pytest.approx(2.0)
+    twice = interpret(score, [1], Reading(expression=0.0, pace=2.0))
+    assert twice.seconds(4 * QUARTER) == pytest.approx(1.0)
+
+
+def test_rallentando_then_a_tempo(tmp_path):
+    p = played(tmp_path, words("Allegro") + n("G4", 16), words("rit.") + n("G4", 16), words("a tempo") + n("G4", 16))
+    steps = np.diff([p.seconds(k * 4 * QUARTER) for k in range(4)])
+    assert steps[1] > 1.1 * steps[0] and steps[2] == pytest.approx(steps[0], rel=1e-6)
+
+
+def test_the_end_slows_down_only_with_expression(tmp_path):
+    bars_ = [n("G4", 16)] * 4
+    plain, usual = (np.diff([p.seconds(k * 4 * QUARTER) for k in range(5)]) for p in (played(tmp_path, *bars_), played(tmp_path, *bars_, expression=1.0)))
+    assert np.ptp(plain) < 1e-9 and usual[3] > 1.05 * usual[0]
+
+
+def test_articulations_shorten_and_ornaments_bend(tmp_path):
+    stac = "<articulations><staccato/></articulations>"
+    trill, turn = "<ornaments><trill-mark/></ornaments>", "<ornaments><turn/></ornaments>"
+    p = played(tmp_path, n("G4", extra=stac) + n("A4") + n("E4", 8, trill), n("F#4", 8, turn) + n("B4", 8, "<ornaments><trill-mark/><accidental-mark>natural</accidental-mark></ornaments>"))
+    a, b, c, d, e = p.notes
+    assert a.off - a.on < 0.6 * QUARTER and b.off - b.on == QUARTER
+    assert {x for _, x in c.bends} == {0, 2} and len(c.bends) > 8          # F sharp is in the key
+    assert [x for _, x in d.bends] == [1, 0, -2, 0]
+    assert {x for _, x in e.bends} == {0, 1}                               # C natural
+
+
+def test_grace_notes_come_before_the_beat(tmp_path):
+    grace = '<grace slash="yes"/>'
+    p = played(tmp_path, n("G4") + n("B4", head=grace) + n("A4", 12))
+    g, b, a = p.notes
+    assert g.off == b.on < b.off == a.on == QUARTER
+    assert 0.03 < p.seconds(b.off) - p.seconds(b.on) < 0.1
+    slow = played(tmp_path, n("G4") + n("B4", head="<grace/>") + n("A4", 12)).notes
+    assert slow[1].on == QUARTER and slow[2].on == 1.5 * QUARTER           # an appoggiatura leans on the beat
+
+
+def test_measured_and_fast_tremolo(tmp_path):
+    p = played(tmp_path, words("Largo") + n("G4", 8, '<ornaments><tremolo type="single">1</tremolo></ornaments>') + n("G4", 8, '<ornaments><tremolo type="single">3</tremolo></ornaments>'))
+    assert [x.technique for x in p.notes] == [""] * 4 + ["tremolo"]
+
+
+def test_techniques_are_read_from_the_words(tmp_path):
+    p = played(tmp_path, words("pizz.") + n("G4") + words("arco") + n("G4") + words("sul pont.") + n("G4") + words("ord. senza vib.") + n("G4"))
+    assert [(x.technique, x.place < 1) for x in p.notes] == [("pizzicato", False), ("", False), ("", True), ("", False)]
+    assert played(tmp_path, n("G4", 16), technique="pizzicato").notes[0].technique == "pizzicato"
+
+
+def test_bars_are_chosen_by_their_numbers(tmp_path):
+    p = played(tmp_path, dynamic("ff") + n("G4", 16), n("A4", 16), n("B4", 16), first="2", last="2")
+    assert [(x.pitch, x.velocity) for x in p.notes] == [(69, 108)] and p.start == 4 * QUARTER     # still fortissimo
+    with pytest.raises(ScoreError, match="no bar 9"):
+        played(tmp_path, n("G4", 16), first="9")
+
+
+def test_a_note_struck_again_is_let_go(tmp_path):
+    held = n("G4", 16) + "<backup><duration>8</duration></backup>" + n("G4", 8, voice=2)
+    keys = render._keyed(played(tmp_path, held, kind="keys").notes, lambda t: t / QUARTER)
+    assert len(keys) == 2 and keys[0][1] < keys[1][0]
+
+
+def test_every_time_is_in_order(tmp_path):
+    line = reading.Line(1.0)
+    line.ramp(10, 20, 1.0, 3.0)
+    line.step(30, 5.0)
+    assert [line(x) for x in (0, 10, 15, 25, 29, 30)] == [1, 1, 2, 3, 3, 5]
+
+
+# --- sound
+
+def heard(x, start, length, pitch):
+    part = x[int((start + 0.35 * length) * 48000):int((start + 0.9 * length) * 48000)]
+    return period_cents(part, 48000, 440 * 2 ** ((pitch - 69) / 12))
+
+
+def test_bowed_staff_is_in_tune_and_starts_on_time(tmp_path):
+    path = written(tmp_path, ("Violin", [n("R", 8) + n("A4", 4, slur("start")) + n("B4", 4, slur("stop"))]))
+    done = render.render(ask(path, "violin", expression=0.0), workers=2)
+    x = done.sound
+    begin = render.LEAD + 2 * 0.6
+    assert np.max(np.abs(x[:int((begin - 0.02) * 48000)])) < 1e-3 < 0.02 < np.max(np.abs(x[int((begin + 0.1) * 48000):]))
+    for start, pitch in ((begin, 69), (begin + 0.6, 71)):
+        off, repeats = heard(x, start, 0.6, pitch)
+        assert abs(off) < 15 and repeats > 0.6
+    assert np.max(np.abs(x)) == pytest.approx(render.PEAK, rel=1e-3)
+    render.write(tmp_path / "a.wav", x)
+    with wave.open(str(tmp_path / "a.wav")) as file:
+        assert (file.getframerate(), file.getsampwidth(), file.getnchannels(), file.getnframes()) == (48000, 3, 1, len(x))
+        data = np.frombuffer(file.readframes(len(x)), np.uint8).reshape(-1, 3)
+    back = (data[:, 0].astype(np.int32) | data[:, 1].astype(np.int32) << 8 | data[:, 2].astype(np.int8).astype(np.int32) << 16) / (2**23 - 1)
+    assert np.max(np.abs(back - x)) < 1e-6
+
+
+def test_every_technique_of_the_bow_sounds(tmp_path):
+    trill = "<ornaments><trill-mark/></ornaments>"
+    one = words("pizz.") + n("G4") + n("B4", head="<chord/>") + words("arco sul pont.") + n("A4") + words("ord.") + n("D5", extra="<articulations><spiccato/></articulations>") + n("B4", extra=trill)
+    two = n("D5", 4, '<ornaments><tremolo type="single">3</tremolo></ornaments>') + n("D5", 4, "<technical><harmonic><natural/></harmonic></technical>") + \
+        n("G4", 4, '<slide type="start"/>') + n("C5", 4, '<slide type="stop"/>')
+    done = render.render(ask(written(tmp_path, ("Violin", [one, two])), "violin"), workers=2)
+    assert done.notes == 9 and not done.refused
+    steps = [np.sqrt(np.mean(done.sound[int((render.LEAD + 0.6 * k) * 48000):][:24000] ** 2)) for k in range(8)]
+    assert min(steps) > 0.003
+
+
+def test_guitar_slurs_are_made_by_the_left_hand(tmp_path):
+    bar = n("E4", 4, slur("start")) + n("F#4", 4, slur("stop")) + n("G4", 4, slur("start")) + n("E4", 4, slur("stop"))
+    p = played(tmp_path, bar, kind="plucked")
+    bound = render._bind(p.notes, set())
+    assert [(x.pitch, [b for _, b in x.bends]) for x in bound] == [(64, [2]), (67, [-3])]
+    done = render.render(ask(written(tmp_path, ("Guitar", [bar])), "classical_guitar", expression=0.0), workers=2)
+    for k, pitch in enumerate((64, 66, 67, 64)):
+        off, repeats = heard(done.sound, render.LEAD + 0.6 * k, 0.6, pitch)
+        assert abs(off) < 25 and repeats > 0.5
+
+
+def test_a_slide_that_does_not_fit_the_string_is_plucked_again():
+    library = Library()
+    p = library.build(library.load("instrument", "folk_guitar")).plucked
+    sound = render._note((p, 0, (12, 0, 0, 0, 0, 0), 2.0, 0.8, ((0.4, 5),)))
+    for start, pitch in ((0.0, 52), (0.4, 57)):
+        off, repeats = heard(sound, start, 0.4, pitch)
+        assert abs(off) < 25 and repeats > 0.5
+
+
+def test_a_staff_out_of_range_moves_by_octaves(tmp_path):
+    path = written(tmp_path, ("Flute", [n("C7", 8) + n("D7", 8)]))
+    done = render.render(ask(path, "cello"), workers=2)
+    assert done.moved < 0 and done.moved % 12 == 0 and not done.refused
+    kept = render.render(ask(written(tmp_path, ("Cello", [n("C2", 8) + n("A4", 8)])), "violin", transpose=0), workers=2)
+    assert [x.pitch for x in kept.refused] == [36] and kept.notes == 1 and "left out" in kept.report()
+
+
+@pytest.mark.parametrize("id_", ["grand_piano", "harpsichord"])
+def test_keyboards_play_two_staves_and_are_stereo(tmp_path, id_):
+    bar = n("G4", 4, "<ornaments><inverted-mordent/></ornaments>") + n("G4") + n("D5", 8) + "<backup><duration>16</duration></backup>" + n("G2", 16, voice=2, staff=2)
+    pedal = '<direction><direction-type><pedal type="start"/></direction-type></direction>'
+    done = render.render(ask(written(tmp_path, ("Keyboard", [(pedal if id_ == "harpsichord" else "") + bar])), id_, (1, 2)))
+    assert done.sound.ndim == 2 and done.notes == 4 and done.remarks == (["pedal"] if id_ == "harpsichord" else [])
+
+
+def test_room_is_stereo_and_longer(tmp_path):
+    path = written(tmp_path, ("Guitar", [n("E4", 8) + n("R", 8)]))
+    dry, wet = (render.render(ask(path, "classical_guitar", place=p), workers=2) for p in (render.DRY, "chamber_hall"))
+    assert dry.sound.ndim == 1 and wet.sound.shape[1] == 2 and wet.seconds > dry.seconds
+
+
+def test_unknown_staff_is_refused(tmp_path):
+    with pytest.raises(ScoreError, match="staves from 1 to 1"):
+        interpret(musicxml.read(written(tmp_path, ("Violin", [n("G4", 16)]))), [3])
+
+
+def test_passages_are_not_cut_inside_a_slur(tmp_path):
+    p = played(tmp_path, n("G4", 16, slur("start")), n("A4", 16, slur("stop")), n("B4", 16), n("C5", 16))
+    groups = [[bowing.Bowed(**vars(x))] for x in p.notes]
+    parts = bowing.cut(groups, p.bar, 100)
+    assert [len(x) for x in parts] == [2, 1, 1] and all(a[-1].off <= b[0].on for a, b in pairwise(parts))
+
+
+# --- the wood of the bow, and the mute
+
+def test_the_staff_asks_for_the_wood_and_the_mute(tmp_path):
+    bar = words("con sord.") + n("G4") + words("col legno battuto") + n("G4") + words("col legno tratto") + n("G4") + words("arco, senza sordino") + n("G4")
+    p = played(tmp_path, bar)
+    assert [(x.technique, x.mute) for x in p.notes] == [("", True), ("col legno", True), ("col legno tratto", True), ("", False)]
+    assert all(x.mute for x in played(tmp_path, bar, mute=True).notes) and not any(x.mute for x in played(tmp_path, bar, mute=False).notes)
+    sign = '<direction><direction-type><string-mute type="{}"/></direction-type></direction>'
+    p = played(tmp_path, sign.format("on") + n("G4", 8) + sign.format("off") + n("G4", 8), technique="col legno")
+    assert [(x.technique, x.mute) for x in p.notes] == [("col legno", True), ("col legno", False)]
+    assert not played(tmp_path, bar, kind="plucked").notes[0].mute
+    with pytest.raises(ScoreError):
+        Reading(technique="spoon")
+
+
+@pytest.mark.parametrize("id_, technique, softer", [("violin", "col legno", 6), ("cello", "col legno tratto", 3)])
+def test_the_wood_is_in_tune_and_softer_than_the_bow(tmp_path, id_, technique, softer):
+    library = Library()
+    doc = library.load("instrument", id_)
+    player = library.build(doc).bowed.player
+    bowed = player.phrase([Note(player.open[1] + 5, 2)], 0.5)
+    x = wood.render((player, technique, 1, (0, 5, 0, 0), 1.0, 1.0, ((0.5, 2),)))
+    for start, pitch in ((0.0, player.open[1] + 5), (0.5, player.open[1] + 7)):
+        off, repeats = heard(x, start, 0.5, pitch)
+        assert abs(off) < 20 and repeats > 0.5
+    level = [20 * np.log10(np.sqrt(np.mean(y[4800:43200] ** 2))) for y in (bowed, x)]
+    assert level[0] - level[1] > softer
+
+
+def test_the_mute_darkens_the_violin(tmp_path):
+    path = written(tmp_path, ("Violin", [n("A4", 16)]))
+    share, level = [], []
+    for mute in (False, True):
+        x = render.render(ask(path, "violin", mute=mute), workers=1).sound[24000:90000]
+        assert abs(period_cents(x, 48000, 440.0)[0]) < 10
+        level.append(20 * np.log10(np.sqrt(np.mean(x**2))))
+        power, f = np.abs(np.fft.rfft(x)) ** 2, np.fft.rfftfreq(len(x), 1 / 48000)
+        share.append(power[(f > 2000) & (f < 6000)].sum() / power.sum())
+    assert share[1] < 0.5 * share[0] and level[0] - level[1] > 4
+    done = render.render(ask(written(tmp_path, ("Violin", [n("A4", 8) + words("con sord.") + n("A4", 8)])), "violin", expression=0.0), workers=1)
+    assert done.notes == 2 and not done.remarks and 0.85 < np.max(np.abs(done.sound)) < 0.9
+    first, second = (np.sqrt(np.mean(done.sound[int((render.LEAD + t) * 48000):][:48000] ** 2)) for t in (0.1, 1.3))
+    assert 20 * np.log10(first / second) > 4

@@ -5,6 +5,7 @@ A MIDI file has no bowing, so it is chosen here with simple rules, not by a musi
   four notes are broken, low strings first;
 - a voice held under a moving one stays under the bow while its string is next to it;
 - pitch bends are played as finger trills (range of two semitones, the MIDI default).
+A written score has slurs and techniques (`notation.interpret`): its notes come with them, and they are followed.
 """
 from __future__ import annotations
 
@@ -14,11 +15,11 @@ import numpy as np
 
 from ..calibration.pitch import cents, partial_frequency, period_cents
 from ..exciters.bow import BowStroke
-from ..exciters.finger import PitchCurve
+from ..exciters.finger import PitchCurve, Touch
 from ..exciters.pluck import Damp
 from . import vibrato
 from .bowed import FS_OUT, GRIP_RELEASE
-from .left_hand import beside_open
+from .left_hand import beside_open, node
 from .score import Sound
 
 RING = 1.5                # s, kept after each part
@@ -43,8 +44,10 @@ def schedule(groups, seconds, division, style):
         wide = len(chord) > 2 or (len(chord) == 2 and abs(chord[0].string - chord[1].string) > 1)
         length = max(seconds(n.off) for n in chord) - t
         repeated = any(a.string == n.string and a.pitch == n.pitch for a in active for n in chord)
-        if beat is None or chord[0].on // division != beat or wide or repeated or t + length - since > style.stroke:
-            stroke, since, beat = stroke + 1, t, chord[0].on // division
+        written = min(chord, key=lambda n: (n.voice, -n.pitch)).bow
+        turn = chord[0].on // division if written is None else ("alone", chord[0].on) if written < 0 else ("slur", written)
+        if beat is None or turn != beat or wide or repeated or t + length - since > style.stroke:
+            stroke, since, beat = stroke + 1, t, turn
         keep = chord
         if wide:
             lead = min(chord, key=lambda n: (n.voice, -n.pitch))
@@ -63,10 +66,10 @@ def schedule(groups, seconds, division, style):
             # Louder on chords and high notes, softer on ornaments and at the very end.
             n.roll = wide and not any(n is m for m in keep)
             n.level = 0.85 + 0.012 * (n.pitch - middle) + 0.12 * (len(chord) > 1)
-            n.level *= 0.4 + 0.6 * n.velocity / 100
+            n.level *= 0.4 + 0.6 * n.velocity / 100 if n.strength is None else n.strength
             n.level *= 0.9 if n.off - n.on < division / 6 else 1.0
             n.level *= 0.85 if len(keep) + len(active) > 1 else 1.0
-            n.level *= 0.75 if n.off == last else 1.0
+            n.level *= 0.75 if n.off == last and n.strength is None else 1.0
         active += keep
         for n in active:
             n.alone = n.alone and len(active) == 1 and not wide
@@ -89,10 +92,35 @@ def beside(player, notes, s):
     """[(start, end, stop, note)]: long open notes for which a finger vibrates on string s, free meanwhile."""
     out = []
     for n in notes:
-        if n.pitch == player.open[n.string] and not n.bends and n.end - n.start > 0.45:
+        if n.pitch == player.open[n.string] and not n.bends and n.end - n.start > 0.45 and not n.harmonic and n.vibrato:
             other, stop = beside_open(player.open, n.string)
             if other == s and not any(m.string == s and m.start < n.end and m.end > n.start - 0.05 for m in notes):
                 out.append((n.start + 0.08, n.end, stop, n))
+    return out
+
+
+def swelling(n, time):
+    """Loudness during a note, relative to its start."""
+    return float(np.interp(time, *zip(*n.swell))) if n.swell else 1.0
+
+
+def place_on(player, n, s, stop):
+    """m, from the bow to the bridge, as in `Player.bow_phrase`. stop: semitones above the open string."""
+    usual = np.broadcast_to(player.distance, len(player.open))[s]
+    return usual * n.place * (min(1.0, 1.8 / n.harmonic) if n.harmonic else 1.0) * player.closer(stop)
+
+
+def light_finger(player, notes, s):
+    """Touches of the finger that lets only a harmonic sound."""
+    out, down = [], False
+    for n in notes:
+        if n.harmonic:
+            stop = n.pitch - player.open[s]
+            place = place_on(player, n, s, stop) + 0.01
+            out.append(Touch(max(0.0, n.start - 0.01), s, node(player.strings[s].length * 2 ** (-stop / 12), n.harmonic, place), 0.5))
+        elif down:
+            out.append(Touch(n.start, s, 0.0, 0.0))
+        down = bool(n.harmonic)
     return out
 
 
@@ -104,11 +132,11 @@ def gestures(style, notes, fixes, seed=0):
     changes = sorted({n.stroke: n.start for n in reversed(notes)}.items())
     changes = [(t, k) for k, t in changes]
     fix = {id(n): c for n, c in zip(notes, fixes)}
-    usual = np.broadcast_to(player.distance, len(player.open))
-    travels = any(player.closer(n.pitch - player.open[n.string]) < 1 for n in notes)
+    travels = any(player.closer(n.pitch - player.open[n.string]) < 1 or n.place != 1 or n.harmonic for n in notes)
     for s in range(len(player.open)):
         mine = sorted((n for n in notes if n.string == s and n.end - n.start > 0.03),
                       key=lambda n: n.start)
+        events += light_finger(player, mine, s)
         points, before = [], None
 
         def close():
@@ -128,6 +156,14 @@ def gestures(style, notes, fixes, seed=0):
             x = n.pitch - player.open[s]
             f = player.weight(s, x, n.level)
             f *= 1.3 if n.roll else 1.0
+            if n.technique in ("spiccato", "tremolo"):
+                fast, a = min(player.attack_on(s), 0.2 * (b - a)), max(a, points[-1][0] + 1e-3) if points else a
+                points += [(*p, place_on(player, n, s, x)) if travels else p for p in player.stroke(n, points, a, b, v, f, fast)]
+                before = b, k
+                continue
+            # Near the bridge a string answers only to a slower bow with more force, see `Player.stroke`.
+            f *= n.place ** (-0.5 if n.place < 1 else -1.2) * (player.harmonic_force if n.harmonic else 1.0)
+            v *= min(1.0, n.place) ** 0.75
             grip, haste = player.grip_on(s, n.velocity) if k == n.stroke and not slur and not n.roll else (0.0, 1.0)
             fast = min(haste * player.attack_on(s), 0.2 * (b - a))
             bite = 1.0 if slur else player.bite
@@ -141,7 +177,12 @@ def gestures(style, notes, fixes, seed=0):
                 new.append((a + fast + GRIP_RELEASE, 0.9 * v, bite * f))
             new.append((a + max(fast + (GRIP_RELEASE if grip else 0.0) + 0.01, 0.45 * (b - a)), v, 1.05 * f))
             new.append((b - 0.25 * fast, 0.85 * v, 0.9 * f))
-            points += [(*p, usual[s] * player.closer(x)) for p in new] if travels else new
+            if n.swell:
+                here = [p[0] for p in new]
+                more = [t for t, _ in n.swell if new[0][0] < t < new[-1][0] and min(abs(t - u) for u in here) > 0.01]
+                new += [(t, *(float(np.interp(t, here, column)) for column in list(zip(*new))[1:3])) for t in more]
+                new = [(t, u * r**0.7, w * r**0.8) for t, u, w in sorted(new) for r in (swelling(n, t),)]
+            points += [(*p, place_on(player, n, s, x)) for p in new] if travels else new
             before = b, k
         close()
         if player.damping:
@@ -168,10 +209,10 @@ def gestures(style, notes, fixes, seed=0):
                     if n.start + 0.02 < t < n.end - 0.01:
                         curve += [(t - 0.004, level), (t + 0.004, base + 100.0 * up)]
                         level = base + 100.0 * up
-            elif length > 0.45 and n.pitch > player.open[s]:
+            elif length > 0.45 and n.pitch > player.open[s] and n.vibrato:
                 steps = np.arange(0.012, length - 0.012, vibrato.STEP)
                 own = np.random.default_rng((seed, n.on, n.pitch))
-                sway = vibrato.curve(steps, player.vibrato_cents, own.normal(player.vibrato_rate, 0.2), own,
+                sway = vibrato.curve(steps, player.vibrato_cents * n.vibrato, own.normal(player.vibrato_rate, 0.2), own,
                                      player.vibrato_habit, player.vibrato_life, delay=0.12, rise=0.3)
                 curve += zip((n.start + steps).tolist(), (base + sway).tolist())
         for start, end, stop, n in beside(player, notes, s):
@@ -196,7 +237,7 @@ def tuning_errors(player, x, notes):
     out = np.full(len(notes), np.nan)
     for i, n in enumerate(notes):
         length = n.end - n.start
-        if length < max(0.1, 8 / (440 * 2 ** ((n.pitch - 69) / 12))) or n.bends or n.pitch == player.open[n.string]:
+        if length < max(0.1, 8 / (440 * 2 ** ((n.pitch - 69) / 12))) or n.bends or n.pitch == player.open[n.string] or n.harmonic or n.technique:
             continue
         part = x[int((n.start + 0.3 * length) * FS_OUT):int((n.start + 0.95 * length) * FS_OUT)]
         target = 440 * 2 ** ((n.pitch - 69) / 12)
@@ -223,10 +264,18 @@ def play_part(job):
     for n in notes:
         n.start, n.end, n.release = n.start - start, n.end - start, n.release - start
         n.bends = [(t - start, x) for t, x in n.bends]
+        n.swell = tuple((t - start, x) for t, x in n.swell)
     end = max(n.end for n in notes) + RING
     fixes, best = np.zeros(len(notes)), (np.inf, None, None, None)
     for _ in range(TAKES):
-        x = player.play(gestures(style, notes, fixes, seed), end)
+        try:
+            x = player.play(gestures(style, notes, fixes, seed), end)
+        except ValueError:
+            if not any(n.harmonic for n in notes):
+                raise
+            for n in notes:                      # the finger presses these harmonics where they sound
+                n.pitch, n.harmonic = n.pitch + round(12 * np.log2(max(1, n.harmonic))), 0
+            x = player.play(gestures(style, notes, fixes, seed), end)
         off = tuning_errors(player, x, notes)
         heard = np.isfinite(off)
         score = np.mean(off[heard] ** 2) if heard.any() else 0.0
@@ -235,3 +284,48 @@ def play_part(job):
         off = np.where(heard & (np.abs(off) > 3), off, 0.0)
         fixes = np.clip(fixes + off, -35, 35)
     return start, *best[1:]
+
+
+def cut(groups, bar, workers):
+    """Parts that can be computed apart: they start with a bar where no note is held over and no slur goes on."""
+    out, now, size = [], [], min(sum(map(len, groups)) / (2 * workers), 40)
+    for g in groups:
+        free = all(n.off <= g[0].on for n in now)
+        slurred = now and any(n.bow is not None and n.bow >= 0 and n.bow == m.bow for n in g for m in now[-4:])
+        if now and g[0].on // bar != now[-1].on // bar and free and not slurred and len(now) >= size:
+            out.append(now)
+            now = []
+        now = now + g
+    return [piece for part in [*out, now] for piece in apart(part)]
+
+
+def apart(part):
+    """A part cut around its harmonics: a string cannot be prepared for a light finger far from the nut and for high stops."""
+    if not any(n.harmonic for n in part):
+        return [part]
+    out, light = [], False
+    for n in sorted(part, key=lambda n: n.on):
+        held = out and any(m.off > n.on for m in out[-1])
+        if out and (held or not (light or n.harmonic)):
+            out[-1].append(n)
+        else:
+            out.append([n])
+        light = any(m.harmonic for m in out[-1])
+    return out
+
+
+def perform(groups, seconds, bar, style, pool, workers, told=lambda done, count: None):
+    """(sound, its first instant in s, notes of each part, their tuning errors) of notes that have a schedule."""
+    for g in groups:
+        for n in g:
+            n.bends = [(seconds(t), x) for t, x in n.bends]
+            n.swell = tuple((seconds(t), x) for t, x in n.swell)
+    jobs = [(style, part, min(n.start for n in part) - 0.05, k) for k, part in enumerate(cut(groups, bar, workers))]
+    first = jobs[0][2]
+    out, errors = np.zeros(int((max(n.end for g in groups for n in g) + RING - first) * FS_OUT) + 2), []
+    for k, (start, x, off, _) in enumerate(pool.map(play_part, jobs), 1):
+        i = round((start - first) * FS_OUT)
+        out[i:i + len(x)] += x[:max(0, len(out) - i)]
+        errors.append(off)
+        told(k, len(jobs))
+    return out, first, [j[1] for j in jobs], errors

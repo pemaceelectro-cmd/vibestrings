@@ -14,6 +14,7 @@ def _work(pipe, folder):
     from ..audition import PEAK, render
     from ..ensemble.listen import EnsembleRequest, Listener, to_level
     from ..ensemble.render import leave_with_parent
+    from ..notation import render as score
     leave_with_parent()
     listener = Listener(folder)
     while True:
@@ -26,6 +27,8 @@ def _work(pipe, folder):
         try:
             if isinstance(request, EnsembleRequest):
                 sound = to_level(listener.render(request, lambda text: pipe.send((number, None, None, text))), PEAK)
+            elif isinstance(request, score.Request):
+                sound = score.render(request, lambda text: pipe.send((number, None, None, text)))
             else:
                 sound = render(request)
             answer = number, sound, None, None
@@ -60,7 +63,7 @@ class Worker:
             self.start()
         self.number, self.news = self.number + 1, ""
         self.pipe.send((self.number, request))
-        self.busy = hasattr(request, "ensemble")
+        self.busy = hasattr(request, "ensemble") or hasattr(request, "staves")
         return self.number
 
     def answer(self):

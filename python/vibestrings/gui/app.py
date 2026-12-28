@@ -14,6 +14,7 @@ from .ensemble_editor import EnsembleEditor
 from .instrument_editor import InstrumentEditor
 from .microphone_editor import MicrophoneEditor
 from .play_tab import PlayTab
+from .score_tab import ScoreTab
 from .sound import Output, Worker
 from .string_editor import StringEditor
 from .theme import ZOOMS, Theme
@@ -23,7 +24,7 @@ FIRST = {"string": "violin_g3", "body": "violin", "instrument": "violin", "ensem
 
 
 class App:
-    def __init__(self, root, library=None, worker=None, output=None, zoom=None, remote=None):
+    def __init__(self, root, library=None, worker=None, output=None, zoom=None, remote=None, interpreter=None):
         self.root, self.library = root, library or Library()
         self.worker, self.output = worker or Worker(), output or Output()
         self.preferences = self._read_preferences()
@@ -44,6 +45,8 @@ class App:
             setattr(self, kind.type, editor)
         self.live = PlayTab(self.book, self, remote)
         self.book.add(self.live, text="Play")
+        self.score = ScoreTab(self.book, self, interpreter or Worker())
+        self.book.add(self.score, text="Score")
         self.ready = True
         for editor in self.editors:
             editor.refresh()
@@ -120,14 +123,14 @@ class App:
 
     @property
     def editor(self):
-        """The one shown, or the instrument that the « Play » tab plays."""
+        """The one shown, or the instrument that the « Play » and « Score » tabs play."""
         at = self.book.index("current")
         return self.editors[at] if at < len(self.editors) else self.instrument
 
     @property
     def current(self):
         """The tab shown."""
-        return self.live if self.book.index("current") == len(self.editors) else self.editor
+        return {len(self.editors): self.live, len(self.editors) + 1: self.score}.get(self.book.index("current"), self.editor)
 
     def _turned(self, _=None):
         for editor in self.editors:
@@ -136,10 +139,11 @@ class App:
         self.show_history()
         self._hosts()
         self.editor.shown()
-        if self.current is self.live:
+        if self.current in (self.live, self.score):
             self.listen.pack_forget()
             self.output.stop()
-            self.live.opened()
+            self.live._all_up()
+            self.current.opened()
         elif not self.listen.winfo_ismapped():
             self.live._all_up()
             self.listen.pack(side="bottom", fill="x", padx=self.theme.px(6), pady=self.theme.px(4), before=self.book)
@@ -164,6 +168,7 @@ class App:
         for editor in self.editors:
             editor.zoomed()
         self.live.zoomed()
+        self.score.zoomed()
         self.tools.after_idle(self.tools.arrange)
         self.listen.after_idle(self.listen.arrange)
 
@@ -218,7 +223,7 @@ class App:
         self.note.state(["disabled" if self.editor.type in ("ensemble", "microphones") else "!disabled"])
 
     def play(self, what):
-        if self.current is self.live or not self.editor.flush():
+        if self.current in (self.live, self.score) or not self.editor.flush():
             return
         text = self.note.get().strip()
         gesture = self.gesture.get()
@@ -256,7 +261,7 @@ class App:
         self.error(problem) if problem else self.say(text)
 
     def previous(self):
-        if self.current is self.live:
+        if self.current in (self.live, self.score):
             return
         if len(self.sounds) < 2:
             self.say("There is no sound before this one yet")
@@ -268,6 +273,7 @@ class App:
     def stop(self):
         self.output.stop()
         self.live.silence()
+        self.score.stop()
         if self.waiting:
             self.waiting = False
             self.worker.forget()
@@ -298,6 +304,7 @@ class App:
         self.output.stop()
         self.worker.close()
         self.live.close()
+        self.score.close()
         self.root.destroy()
 
 

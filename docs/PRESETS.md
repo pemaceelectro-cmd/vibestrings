@@ -80,7 +80,7 @@ needs, or the instruments and microphones of an ensemble, to give it to someone.
 
 ## The window
 
-`python -m vibestrings.gui`, with six tabs: Strings, Bodies, Instruments, Ensemble, Microphones, Play. It is usable from 800 × 600, with a zoom from 80 to
+`python -m vibestrings.gui`, with seven tabs: Strings, Bodies, Instruments, Ensemble, Microphones, Play, Score. It is usable from 800 × 600, with a zoom from 80 to
 200 %; what does not fit is reached with scroll bars.
 
 - Every number can be typed, with a point or a comma, or set with its slider or the arrow keys. A value that cannot be used is
@@ -113,9 +113,21 @@ The "Play" tab plays the instrument live, one MIDI input at a time:
   notes refused because no string was free for them. A smaller buffer shortens the delay and leaves less margin.
 - On Windows, an output whose name ends in "exclusive" goes around the mixer of the system and halves the delay or better; the other programs are silent meanwhile.
 
+The "Score" tab plays a staff of a MusicXML file and writes it to a WAV file, 48 kHz and 24 bits:
+
+- "Open score…" takes `.musicxml`, `.xml` and `.mxl`. Choose a staff in the list; the instrument is proposed from its name and can be changed, for one of yours too.
+  Ctrl+click adds a staff on the same instrument, such as the left hand of a piano.
+- "Play with" is how a bowed instrument starts: bow, pizzicato, or the wood of the bow, struck or drawn. "Mute" follows the score, or is on or off for the whole staff.
+- "Listen" computes and plays, "Create WAV…" writes the file; the same request is not computed twice. Try a few bars first, for example 1 to 8: on 4 cores a staff takes from half its length to several times its length.
+- The files of the staves of a score start together, with or without a room, so that they can be put side by side in a sequencer.
+- The line at the bottom says what was left out: notes out of range, signs that are not played.
+
+What is followed in the score: ALGORITHMS.md, "MusicXML".
+
 ![Strings](images/editor_strings.png)
 ![Bodies](images/editor_bodies.png)
 ![Instruments](images/editor_instruments.png)
 ![Ensemble](images/editor_ensemble.png)
 ![Microphones](images/editor_microphones.png)
 ![Play](images/editor_play.png)
+![Score](images/editor_score.png)
