@@ -14,6 +14,7 @@ import pluck_midi  # noqa: E402
 from vibestrings.performance import fingering  # noqa: E402
 from vibestrings.performance.fingering import Neck  # noqa: E402
 from vibestrings.calibration.pitch import cents, partial_frequency, period_cents  # noqa: E402
+from vibestrings.performance.score import Sound  # noqa: E402
 
 VIOLIN = Neck((55, 62, 69, 76), fingering.VIOLIN)
 
@@ -104,10 +105,11 @@ def test_a_pluck_is_stopped_by_the_next_one_on_its_string(tmp_path):
 
 
 def test_a_finger_vibrates_beside_a_long_open_string():
-    from types import SimpleNamespace as Played
+    def note(on, pitch, string, start, end):
+        return Sound(on, on + 1, pitch, 0, 80, string=string, start=start, end=end)
     player = play_midi.VIOLIN
-    notes = [Played(on=0, pitch=55, string=0, start=0.0, end=1.0, bends=()), Played(on=1, pitch=55, string=0, start=2.0, end=3.0, bends=()),
-             Played(on=1, pitch=64, string=1, start=2.0, end=3.0, bends=()), Played(on=2, pitch=55, string=0, start=4.0, end=4.2, bends=())]
+    notes = [note(0, 55, 0, 0.0, 1.0), note(1, 55, 0, 2.0, 3.0),
+             note(1, 64, 1, 2.0, 3.0), note(2, 55, 0, 4.0, 4.2)]
     assert [x[:3] for x in play_midi.beside(player, notes, 1)] == [(0.08, 1.0, 5)]      # not in a double stop, nor on a short note
     assert not play_midi.beside(player, notes, 2)
 

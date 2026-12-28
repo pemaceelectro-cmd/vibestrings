@@ -32,6 +32,17 @@ class Sound:
     start: float = 0.0    # s, played from here
     end: float = 0.0      # s, to here
     release: float = 0.0  # s, end written in the file
+    # What a written score adds, see `notation.interpret`; a MIDI file says nothing of it.
+    bow: int | None = None           # notes with the same number are under one bow, -1 has its own; None: the player decides
+    strength: float | None = None    # loudness of a bowed note, 1 = mezzo forte, instead of the one of the velocity
+    swell: tuple = ()                # (tick, then s; strength relative to the start of the note)
+    technique: str = ""              # one of `bowed.TECHNIQUES`
+    place: float = 1.0               # of the bow, see `bowed.Note`
+    vibrato: float = 1.0             # depth, relative
+    harmonic: int = 0                # partial left by a light finger; `pitch` is then that of the stopped string
+    slide: bool = False              # the finger slides to the next note: already in `bends`
+    legato: bool = False             # the next note is made by the left hand alone, on a plucked string
+    spread: float = 0.0              # s, between the notes of a chord, more than usual
 
 
 def read_midi(path, pedals=None):
@@ -173,3 +184,28 @@ def load(path, transpose=0, bars=None, voices=None, together=True):
                 chord[key] = n
         groups.append(sorted(chord.values(), key=lambda n: n.pitch))
     return groups, clock(tempo, division), division, bar
+
+
+def plan(groups, seconds, p, let_ring=False):
+    """Start time and render job (`one_note.render_note`) of each note of a plucked instrument."""
+    notes = []
+    for g in groups:
+        for k, n in enumerate(g):
+            n.start = seconds(n.on) + max(p.spread, n.spread) * k
+            n.end = max(seconds(n.off), n.start + 0.05)
+            notes.append(n)
+    starts = np.array([n.start for n in notes])
+    starts, jobs = starts - starts.min(), []
+    for i, n in enumerate(notes):
+        later = next((m.start for m in notes[i + 1:] if m.string == n.string), np.inf)
+        stop = later if let_ring else min(n.end, later)
+        fingers = [0] * len(p.strings)
+        for m in notes:
+            if m.on <= n.on < m.off:
+                fingers[m.string] = m.pitch - p.tuning[m.string]
+        fingers[n.string] = n.pitch - p.tuning[n.string]
+        inner = any(m.on == n.on and m.voice < n.voice for m in notes[max(0, i - 6):i + 7])
+        force = p.force[n.string] * max(0.1, n.velocity / 100) * (0.85 if inner else 1.0)
+        bends = tuple((seconds(t) - seconds(n.on), x) for t, x in n.bends)
+        jobs.append((p, n.string, tuple(fingers), force, stop - n.start, bends))
+    return starts, jobs

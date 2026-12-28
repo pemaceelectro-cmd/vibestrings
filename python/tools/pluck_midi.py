@@ -33,6 +33,7 @@ from vibestrings.exciters.sustainer import Sustainer
 from vibestrings.performance import fingering
 from vibestrings.performance.fingering import Neck
 from vibestrings.performance.one_note import FS, FS_ELECTRIC, Plucked, by_ear, render_note
+from vibestrings.performance.score import plan
 from vibestrings.resonators.modal_body import (
     cello_like_body,
     contrabass_like_body,
@@ -82,31 +83,6 @@ INSTRUMENTS = {
     **{k: electric(k, (5.0, 5.0, 4.5, 4.0)) for k in ("split-bass", "two-coil-bass", "fretless-bass")},
     "slap-bass": electric("two-coil-bass", (5.0, 5.0, 4.5, 4.0), technique="slap"),
 }
-
-
-def plan(groups, seconds, p, let_ring=False):
-    """Start time and render job of each note."""
-    notes = []
-    for g in groups:
-        for k, n in enumerate(g):
-            n.start = seconds(n.on) + p.spread * k
-            n.end = max(seconds(n.off), n.start + 0.05)
-            notes.append(n)
-    starts = np.array([n.start for n in notes])
-    starts, jobs = starts - starts.min(), []
-    for i, n in enumerate(notes):
-        later = next((m.start for m in notes[i + 1:] if m.string == n.string), np.inf)
-        stop = later if let_ring else min(n.end, later)
-        fingers = [0] * len(p.strings)
-        for m in notes:
-            if m.on <= n.on < m.off:
-                fingers[m.string] = m.pitch - p.tuning[m.string]
-        fingers[n.string] = n.pitch - p.tuning[n.string]
-        inner = any(m.on == n.on and m.voice < n.voice for m in notes[max(0, i - 6):i + 7])
-        force = p.force[n.string] * max(0.1, n.velocity / 100) * (0.85 if inner else 1.0)
-        bends = tuple((seconds(t) - seconds(n.on), x) for t, x in n.bends)
-        jobs.append((p, n.string, tuple(fingers), force, stop - n.start, bends))
-    return starts, jobs
 
 
 def perform(path, instrument="guitar", transpose=0, bars=None, voices=None, let_ring=False,

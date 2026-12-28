@@ -522,6 +522,19 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
   - US5521325 (random modulation of a waveform signal) and US5225619 (random reading of waveform segments): titles only; their numbers place them before 1997, so their ordinary terms should be over, which was not checked.
 - A screening, not an exhaustive search, and not a legal opinion. VS-P06 remains open for the engine.
 
+### 6.21 Playing a MusicXML score (2026-12-28)
+
+- **Origin:** a published file format, usual music theory (what a slur or a dynamic means) and the idea of the KTH performance rules (Friberg, Bresin, Sundberg, 2006), with our own values. Own code, no recording.
+- **Open: US11922911** (Staffpad Ltd, "Method and system for performing musical score", priority 2022-12-02). Google Patents gives it as **active, until 2042-12-02**, which it calls an assumption. Claim 1 was read **in summary only**:
+  score maps made from the score, each for one characteristic (note position, dynamics, tempo, harmony, layout, articulation), processed into playback maps, with a ledger of values of the overall intensity of the dynamics.
+  - The words are broad. `interpret.loudness` turns dynamics into a line of levels and `interpret.tempo` tempo marks into a table of times, **which may be read as such maps: overlap uncertain**.
+  - Score programs published before the priority date do comparable things: MuseScore 2.0.3 and 3.2.3 have a list of velocities filled from dynamics and hairpins (`libmscore/velo.h`,
+    [Debian sources](https://sources.debian.org/src/musescore/2.0.3+dfsg1-2/libmscore/velo.h), found by title, code not studied). This bears on validity and scope, for a specialist to judge.
+  - The full claims, the family outside the United States and the official register must be read **before any public distribution**.
+- **Expired according to Google Patents:** US7105733 and US7439441 ("Musical notation system", priority 2002-06-11). US7589271, same family: page not read.
+- **Not used:** US6911591 (rendition style found from the lengths and gaps of the notes), seen in summary, dates not seen. Here the score states the articulations.
+- A screening, not an exhaustive search, and not a legal opinion. VS-P06 remains open for the engine.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

@@ -1,6 +1,7 @@
 """The editors, driven like a person would. Needs a display: `xvfb-run python -m pytest tests/test_gui.py`."""
 import copy
 import json
+import wave
 
 import numpy as np
 import pytest
@@ -12,11 +13,13 @@ from vibestrings.acoustics.scene import ROOMS  # noqa: E402
 from vibestrings.ensemble.layout import seats  # noqa: E402
 from vibestrings.gui import editor as editor_module  # noqa: E402
 from vibestrings.gui import play_tab as play_tab_module  # noqa: E402
+from vibestrings.gui import score_tab as score_tab_module  # noqa: E402
 from vibestrings.gui import widgets  # noqa: E402
 from vibestrings.gui.app import App  # noqa: E402
 from vibestrings.gui.history import History  # noqa: E402
 from vibestrings.gui.sound import Worker  # noqa: E402
 from vibestrings.gui.theme import ZOOMS  # noqa: E402
+from vibestrings.notation.render import Result  # noqa: E402
 from vibestrings.presets import bodies, fields, instruments, strings  # noqa: E402
 from vibestrings.presets.library import Library  # noqa: E402
 
@@ -750,3 +753,79 @@ def test_play_tab_says_what_went_wrong(app, live):
     live.remote.pending += [{"what": "gone"}]
     settle(app)
     assert live.loaded is None and live.start.cget("text") == "▶ Start"
+
+
+MUSIC = """<score-partwise version="4.0"><work><work-title>Two staves</work-title></work>
+<part-list><score-part id="P1"><part-name>Cello</part-name></score-part><score-part id="P2"><part-name>Piano</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>
+<note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration></note></measure></part>
+<part id="P2"><measure number="1"><attributes><divisions>1</divisions><staves>2</staves></attributes>
+<note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><staff>1</staff></note><backup><duration>4</duration></backup>
+<note><pitch><step>C</step><octave>2</octave></pitch><duration>4</duration><staff>2</staff></note></measure></part></score-partwise>"""
+
+
+@pytest.fixture
+def score(app, tmp_path, monkeypatch):
+    path = tmp_path / "two.musicxml"
+    path.write_text(MUSIC, encoding="utf-8")
+    monkeypatch.setattr(score_tab_module.filedialog, "askopenfilename", lambda **kw: str(path))
+    app.score.worker = FakeWorker()                  # its own, apart from the one of the editors
+    app.book.select(app.score)
+    settle(app)
+    assert app.score.wav.instate(["disabled"])
+    app.score.open_button.invoke()
+    settle(app)
+    return app.score
+
+
+def test_score_tab_proposes_the_instrument_of_the_staff(app, score):
+    assert len(score.tree.get_children()) == 3 and score.chosen() == (1,) and score._instrument() == "cello"
+    score.tree.selection_set("2", "3")
+    settle(app)
+    request = score.request()
+    assert request.staves == (2, 3) and score._instrument() == "grand_piano" and request.instrument["id"] == "grand_piano"
+    score._choose_instrument("harpsichord")
+    score.instrument.event_generate("<<ComboboxSelected>>")
+    settle(app)
+    score.tree.selection_set("1")
+    settle(app)
+    assert score._instrument() == "harpsichord"      # chosen by hand: it stays
+
+
+def test_score_tab_writes_a_24_bit_file(app, score, monkeypatch, tmp_path):
+    asked, path = [], tmp_path / "out.wav"
+    monkeypatch.setattr(score_tab_module.filedialog, "asksaveasfilename", lambda **kw: asked.append(kw) or str(path))
+    score.first.insert(0, "1")
+    score.speed.delete(0, "end")
+    score.speed.insert(0, "90,5")
+    score.wav.invoke()
+    assert asked[0]["initialfile"] == "two_01_cello.wav" and score.wav.instate(["disabled"])
+    reading = score.worker.requests[0].reading
+    assert (reading.first, reading.last, reading.transpose, reading.pace) == ("1", None, None, 0.905)
+    score.worker.result = Result(np.zeros(4800, np.float32), 1), None
+    settle(app)
+    with wave.open(str(path)) as f:
+        assert (f.getframerate(), f.getsampwidth(), f.getnchannels()) == (48000, 3, 1)
+    assert "out.wav" in app.status.cget("text") and score.wav.instate(["!disabled"])
+    score.listen.invoke()                            # the same: it is not computed again
+    assert len(score.worker.requests) == 1 and len(app.output.played) == 1
+
+
+def test_score_tab_says_what_went_wrong(app, score, monkeypatch, tmp_path):
+    score.speed.delete(0, "end")
+    score.speed.insert(0, "fast")
+    score.listen.invoke()
+    assert "Speed" in app.status.cget("text") and not score.worker.requests
+    score.speed.delete(0, "end")
+    score.listen.invoke()
+    score.worker.result = None, "bar 99 is not in the score"
+    settle(app)
+    assert "99 is not in the score" in app.status.cget("text") and score.listen.instate(["!disabled"])
+    score.worker.result = None
+    score.listen.invoke()
+    app.stop()
+    assert score.asked is None and score.listen.instate(["!disabled"])
+    bad = tmp_path / "bad.xml"
+    bad.write_text("<html/>")
+    score.load(str(bad))
+    assert "bad.xml" in app.status.cget("text") and score.score.title == "Two staves"

@@ -930,7 +930,7 @@ Six repeated notes at 50 %, standard deviation of the level: classical guitar 0.
 - Longitudinal waves (except on the piano) and fret contact are not implemented. A `PitchCurve` keeps the
   stiffness and loss filters of the prepared string: partials of plucked notes far above it are stretched too much. Prepare a new string for those.
   The same fixed filters limit how high a curve can go. Players ask for the room they need (`highest`, `highest_stops`).
-- Slurs in MIDI files are not read: `pluck_midi.py` plucks every note and `play_midi.py` slurs within its bow strokes.
+- Slurs do not exist in MIDI files (they do in MusicXML): `pluck_midi.py` plucks every note and `play_midi.py` slurs within its bow strokes.
 - A pluck and a hammer act at the contact point only, which is one place per string and render.
 - Tension variation has no ripple at twice the string frequency, so no force on the
   bridge from it, no phantom partials, no coupling between the two axes. With a moving
@@ -1054,3 +1054,26 @@ name of the notes and the bar; with `--skip-unplayable`, those notes are left ou
   double bass, 9 on the viola and guitar, 8 on the cello.
 - Limits: range of "Fingering and articulations";
   no slur, tempo rubato or dynamics beyond the velocities and tempo changes of the file, besides small default ones.
+
+## MusicXML
+
+`play_musicxml.py` and the "Score" tab play a staff of a MusicXML score on any of the 14 instruments. `notation/musicxml.py` reads the file, `notation/interpret.py` decides
+what the player does, `notation/render.py` plays it with the engine. These are plain rules, not a model of a musician.
+
+- **Read:** `.musicxml`, `.xml`, `.mxl`, by parts or by measures; notes, ties, voices, chords, grace notes, transposing parts, octave signs, repeats, endings, D.C., D.S., Fine and Coda, files with several movements.
+- **Time** comes from the whole score, never from one staff, so that staves played one by one stay together: tempo marks, else tempo words (usual values), else 100 quarter notes a minute; rit. and accel.
+  (down to 72 % or up to 130 % over two bars), fermatas (1.8 times longer), and a last bar that slows down when the score says nothing there.
+- **Loudness:** each dynamic has a level, from pp 32 to ff 108 around mf 76 on the scale of MIDI velocities. A hairpin, or cresc. and dim., goes to the next dynamic, or changes by 16 without one. Accents add to it.
+- **Expression**, which can be set from 0 to 200 %: the first beat of a bar a little louder, slurs that grow and fade, higher notes slightly louder. These follow the general idea of the KTH performance rules, with our own values, set by judgement and not yet by listening.
+- **Bow:** a slur is one bow, notes without slur have their own. Hairpins change speed and force inside a note. Staccato, spiccato, tremolo, sul ponticello, sul tasto, pizzicato, natural and
+  artificial harmonics, trills, mordents, turns and slides are played. A string cannot be prepared for a harmonic and for high stops at once: a harmonic is a part computed apart, and is pressed as an ordinary note where that fails.
+- **Plucked strings:** short slurs, hammer-ons, pull-offs, slides and ornaments are made by the left hand. Where the filters of a thick string leave no room for the curve (first string of the folk guitar five semitones up from the fourth fret, for instance), the arrival note is plucked again.
+- **Keyboards:** two staves can be chosen together. The sustain pedal is followed on the piano.
+- **Range:** a staff that does not fit moves by octaves, unless a transposition is given. A note that the hand cannot take is left out and named in the report.
+- **File:** 24-bit PCM, 48 kHz, peak at -1 dBFS, 0.2 s before the first instant of the score or of the bars chosen. Mono for a dry bowed or plucked instrument, stereo for keyboards and in a room.
+  Each file has its own gain: the balance between staves is to be set in the mix.
+- **Tried:** 807 scores of the music21 corpus: 788 read, the 19 others hold no note. On four excerpts, the pitch of the measured notes is within 5 cents at the median, the resolution of the check;
+  1 of 52 notes on the violin, 2 of 35 on the cello and 2 of 147 on the guitar were further off, short or covered by others. One minute of guitar takes 25 s on 4 cores, 30 s of cello about 20 s, 12 bars of piano 36 s. **Not listened to yet.**
+- **Not played, and said in the report when seen:** mutes, col legno (plucked instead), harmonics of plucked strings, slides on keyboards.
+  Percussion without pitch, cue notes, swing and lyrics are ignored. Very short high spiccato notes of the cello can lack a clear pitch.
+- **Source:** A. Friberg, R. Bresin, J. Sundberg, [Overview of the KTH rule system for musical performance](https://doaj.org/article/b9777deda14d4bfd918b6112f9f21c85), 2006.
