@@ -111,15 +111,17 @@ Windows, Visual Studio 2026 (2026-12-27; the first group was measured just befor
 The piano can crackle on such a computer: a larger buffer helps. The two basses at the end were measured on one core; they now use two.
 
 **Two cores for the basses over a fingerboard.** Their strings are computed point by point, up to 318 points each, and do not depend on each other: a second
-thread takes a share of them (`engine/Helper.h`). Same measure on a cloud machine (Xeon at 2.1 GHz, 4 cores, Linux, 2026-12-28), each block started at its own
-time as in a host (`measure_load --paced`):
+thread takes a share of them (`engine/Helper.h`). Measured on 2026-12-28 with blocks of 128, each started at its own time as in a host (`measure_load --paced`),
+four strings ringing. Each cell: mean, 99 % of the blocks below, late blocks. On the laptop, the higher of two runs.
 
-| Instrument | One core: mean, 99 % below, late of 3000 | Two cores |
-|---|---|---|
-| Fretless bass, four strings ringing | 0.70, 1.27, 128 | 0.41, 0.62, 2 |
-| Slap bass, four strings ringing | 0.83, 1.74, 591 | 0.47, 0.76, 11 |
+| Computer | Instrument | One core | Two cores |
+|---|---|---|---|
+| The same laptop, Windows, 3750 blocks | Fretless bass | 0.63, 0.87, 9 | 0.37, 0.65, 0 |
+| | Slap bass | 0.72, 0.96, 19 | 0.42, 0.72, 2 |
+| Cloud machine, Xeon at 2.1 GHz, Linux, 3000 blocks | Fretless bass | 0.70, 1.27, 128 | 0.41, 0.62, 2 |
+| | Slap bass | 0.83, 1.74, 591 | 0.47, 0.76, 11 |
 
-One string alone gains nothing. When other programs keep every core busy, the mean is still a little lower, but there are more late blocks than with one core
+One string alone gains nothing. When other programs keep every core busy (tried on the cloud machine only), the mean is still a little lower, but there are more late blocks than with one core
 (870 against 594 for the slap bass): the sound must then wait for a string that the second thread has begun.
 
 ## Before any distribution
