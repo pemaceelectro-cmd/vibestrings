@@ -27,6 +27,7 @@ FALL = 0.15                  # m/s
 OVER = 0.8e-3                # m, from the string to the quill of the choir that plucks last, key down
 DROP = 1.2e-3                # m, from the passage of the quill to the damper
 BRUSH = 0.06                 # force of the tongue when it gives way, share of the force of the pluck
+LIFT = 0.02                  # s, from the moment the cloth leaves to that of the quill touching the string: it leaves with a 4 ms time constant
 CLOTH = 1.0                  # resistance of the cloth at its place on the string, in 2 Z0
 # Jacks and keys. Levels and decays: the release of the keys of a recorded harpsichord, and what its notes hold
 # under their fundamental for the key bottom, extended above 700 Hz with the spectrum of the release. Put at the level of the
@@ -117,8 +118,9 @@ class Harpsichord:
             for order, i in enumerate(self.of_key[p.key]):
                 pluck = self._pluck(i, p.start, p.speed, order)
                 if i in latest:              # the damper has to land before the jack rises again
-                    out += self._fall(i, *latest[i], pluck.time - 0.02)
-                out.append(pluck)
+                    out += self._fall(i, *latest[i], pluck.time - LIFT - 0.02)
+                # The cloth sits above the quill on the jack, so it leaves first. Left to `Pluck`, it would still take a part of the note.
+                out += [Damp(max(0.0, pluck.time - LIFT), i, 0.0), pluck]
                 latest[i] = p.key, pluck.time + 1e-3, max(p.end, p.start + 0.03)
         for i, last in latest.items():
             out += self._fall(i, *last, np.inf)

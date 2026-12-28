@@ -168,6 +168,16 @@ def test_a_key_can_be_repeated_quickly():
     assert 0.5 < min(peaks) / peaks[0] and max(peaks) / peaks[0] < 2
 
 
+@pytest.mark.parametrize("key", [20, 56])
+def test_a_string_answers_alike_the_first_time_and_later(key):
+    """The damper has left the string before the plectrum pulls it: it does not stay on the first moments of the note."""
+    made = Harpsichord((key,), LOWER)
+    x = made.render([HarpsichordPress(t, t + 0.6, key) for t in (0.3, 1.8)], 2.4, noise=0)
+    first, second = (x[int((t - 0.02) * FS):int((t + 0.5) * FS)] for t in (0.3, 1.8))
+    assert level(second) == pytest.approx(level(first), abs=0.3)
+    assert np.abs(second).max() == pytest.approx(np.abs(first).max(), rel=0.03)
+
+
 def test_the_same_twice_and_in_stereo():
     made = Harpsichord((20, 60), HarpsichordSettings(registration="full"))
     presses = [HarpsichordPress(0.1, 0.4, 20), HarpsichordPress(0.2, 0.4, 60)]

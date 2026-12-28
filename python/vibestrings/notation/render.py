@@ -537,8 +537,7 @@ def _keys(made, played, pool, course):
         presses = [p for p in presses if p.key in harpsichord.KEYS]
         settings, silent = made.harpsichord, None
     keys = tuple(sorted({p.key for p in presses}))
-    # The harpsichord is not cut: there a string that has never sounded answers louder than one whose damper has fallen on it.
-    parts = [(presses, [], 0.0)] if silent is None else scenes(presses, pedals)
+    parts = scenes(presses, pedals)
     say = course.stage(len(notes))
     say(f"{len(notes)} notes on one keyboard" + (", in one computation" if len(parts) == 1 else ""))
     sounds = []

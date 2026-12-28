@@ -153,8 +153,7 @@ two as expired; the first was not opened. None of this is a legal opinion.
 - **Bow:** a passage is no longer rehearsed again when it is already in tune: all its notes within 5 cents, or 10 for the shortest ones, whose pitch is less certain. The passages with the most notes in common with the others go first,
   and the others start with the corrections found there. Over a movement of 5 min 42 s, a violin takes 44 s in place of 86 on 4 cores; its notes are 2.4 cents from their pitch in place of 1.6 (RMS).
 - **Plucked notes that are alike are computed once.** Their length is rounded to 10 ms, not their start: 30 s becomes 18 s for a minute of guitar.
-- **Piano:** cut where no key and no pedal is down, in passages computed side by side. **Harpsichord:** not cut. In the engine, a string plucked for the first time sounds 5 to 17 dB louder than one that its damper has already touched,
-  so each passage would begin too loud. This difference is there in all the renderings and is left as it is: to be looked at apart.
+- **Piano:** cut where no key and no pedal is down, in passages computed side by side. **Harpsichord:** cut in the same way since its dampers were corrected, see below.
 - **The progress bar** counts notes for a score, musicians for an ensemble, and stages for an instrument that is prepared. Without a known share, it only shows that the work goes on.
 
 ### Humanized scores (2026-12-28)
@@ -162,3 +161,10 @@ two as expired; the first was not opened. None of this is a legal opinion.
 - **Asked by Pierre**: a light humanization that can be adjusted. "Humanize, %" in the Score tab, `--humanize` in `tools/play_musicxml.py`.
 - **50 % by default**, like the variation of the plug-in. Code that builds a `Reading` itself keeps 0.
 - **Reused:** the deviations of the ensembles, rather than a second set of values. To be judged by listening.
+
+### Dampers of the harpsichord (2026-12-28)
+
+- **Corrected, agreed by Pierre:** in the offline engine, a string plucked for the first time sounded louder than the next times, by 6.6 dB on C6 and little in the bass. The damper left at the moment when the plectrum began to pull,
+  with a time constant of 4 ms, so it still took a part of the note; a string that had never been damped had none. The damper now leaves 20 ms earlier, as on a jack, where the cloth is above the plectrum.
+- **Kept:** the level of the first note, which is the one that was calibrated. Repeated notes are therefore louder than before. The Play tab and the plug-in lift the damper at once and never had this defect.
+- Scores on the harpsichord can now be cut in passages: 14 s in place of 22 for 23 s of music, on 4 cores.
