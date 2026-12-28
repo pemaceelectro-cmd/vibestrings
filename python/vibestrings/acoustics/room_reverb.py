@@ -62,6 +62,24 @@ def _power_of_two(n):
     return 1 << int(np.ceil(np.log2(n)))
 
 
+def field_taps():
+    """Fixed random taps, the same in every room: spacing around 0.4 ms at first, growing with time.
+
+    (times in s, spacings in s, signs, group 0 or 1). The plug-in has a copy of them: `python -m vibestrings.plugin.room_taps`.
+    """
+    rng = np.random.default_rng(1)
+    times, spacings, t = [], [], rng.random() * FIELD_SPACING
+    while t < FIELD_MAX:
+        spacing = FIELD_SPACING + FIELD_GROWTH * t
+        times.append(t)
+        spacings.append(spacing)
+        t += spacing * (0.5 + rng.random())
+    sign = rng.choice([-1.0, 1.0], len(times))
+    # One tap of each pair in each group, in random order.
+    group = (np.arange(len(times)) + np.repeat(rng.integers(0, 2, len(times)), 2)[:len(times)]) % 2
+    return np.array(times), np.array(spacings), sign, group
+
+
 class RoomReverb:
     """Prepared coefficients and state for fixed sources, microphones and room.
 
@@ -236,18 +254,8 @@ class RoomReverb:
                 * np.cos(np.pi / 2 * x) ** 2 * (t >= self.field_start))
 
     def _prepare_field(self):
-        """Fixed random taps: spacing around 0.4 ms at first, growing with time."""
-        rng = np.random.default_rng(1)
-        times, spacings, t = [], [], rng.random() * FIELD_SPACING
-        while t < FIELD_MAX:
-            spacing = FIELD_SPACING + FIELD_GROWTH * t
-            times.append(t)
-            spacings.append(spacing)
-            t += spacing * (0.5 + rng.random())
-        times, spacings = np.array(times), np.array(spacings)
-        sign = rng.choice([-1.0, 1.0], len(times))
-        # One tap of each pair in each group, in random order.
-        group = (np.arange(len(times)) + np.repeat(rng.integers(0, 2, len(times)), 2)[:len(times)]) % 2
+        """The taps of the early diffuse field, with the energy that the room gives to each."""
+        times, spacings, sign, group = field_taps()
         energy = self._field_envelope(times) * spacings * self.fs
         used = energy > 1e-12 * energy.max()     # taps past the hand-over are dropped
         self.field_delay = np.round(times[used] * self.fs).astype(np.int64)
