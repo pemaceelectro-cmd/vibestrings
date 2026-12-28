@@ -202,7 +202,7 @@ def gestures(style, notes, fixes, seed=0):
             # On a silent string the finger is there before the bow.
             early = 0.04 if n.start - left > 0.1 else 0.004
             left = n.end
-            base = 100.0 * (n.pitch - player.open[s]) + fix[id(n)] + rng.normal(0, 1.5)
+            base = 100.0 * (n.pitch - player.open[s]) + fix[id(n)] + n.cents * (n.pitch != player.open[s]) + rng.normal(0, 1.5)
             while curve and curve[-1][0] >= n.start - early - 0.008:
                 curve.pop()
             curve.append((n.start - early - 0.004, curve[-1][1]) if curve else (0.0, base))
@@ -250,7 +250,7 @@ def tuning_errors(player, x, notes):
         if n.alone:
             off, repeats = period_cents(part, FS_OUT, target)
             if repeats > 0.6:
-                out[i] = -off
+                out[i] = n.cents - off
         elif length > 0.25:
             # Two strings sound: listen to a partial that the other one does not have.
             others = [440 * 2 ** ((m.pitch - 69) / 12) for m in notes
@@ -258,7 +258,7 @@ def tuning_errors(player, x, notes):
             for k in (1, 2, 3, 4):
                 if all(abs(1200 * np.log2(k * target / (j * f))) > 90 for f in others for j in range(1, 9)):
                     off = cents(partial_frequency(part, FS_OUT, k * target), k * target)
-                    out[i] = -off if abs(off) < 45 else np.nan
+                    out[i] = n.cents - off if abs(off) < 45 else np.nan
                     break
     return out
 

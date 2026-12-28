@@ -47,6 +47,7 @@ class Reading:
     expression: float = 1.0      # 0: as written; 1: usual; 2: twice as much
     technique: str = ""          # how a bowed instrument starts, until the staff says something else: "" is the bow, or see TECHNIQUES
     mute: bool | None = None     # on the bridge of a bowed instrument; None: where the staff asks for it
+    human: float = 0.0           # small deviations, see `human.humanize`: 1 is a musician of an ensemble
 
     def __post_init__(self):
         if self.technique not in TECHNIQUES:
@@ -63,6 +64,10 @@ class Played:
     pedals: list = field(default_factory=list)       # (tick, down)
     remarks: list = field(default_factory=list)      # what was seen and is not played
     tempo: str = ""              # what was understood, for the person
+    strict: object = None        # `Time` before `human.humanize`: that of the score, which all the staves share
+
+    def __post_init__(self):
+        self.strict = self.strict or self.seconds
 
 
 class Time:

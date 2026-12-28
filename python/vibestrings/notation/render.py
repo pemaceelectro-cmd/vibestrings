@@ -32,6 +32,7 @@ from ..performance.one_note import FS as FS_PLUCKED
 from ..performance.score import choose_strings, plan
 from ..progress import Course
 from . import musicxml, wood
+from .human import humanize
 from .interpret import Reading, interpret
 from .musicxml import QUARTER, ScoreError
 
@@ -164,6 +165,7 @@ def render(request, say=lambda text: None, workers=None):
     kind = "keys" if made.piano or made.harpsichord else "bowed" if made.bowed else "plucked"
     say("Reading the score")
     played = interpret(musicxml.read(request.path), request.staves, request.reading, kind)
+    humanize(played, request.reading.human, kind, request.staves)
     lowest, highest = _range(made)
     moved = request.reading.transpose
     if moved is None:
@@ -189,7 +191,7 @@ def render(request, say=lambda text: None, workers=None):
     if not np.all(np.isfinite(sound)):
         raise ScoreError("the simulation is not stable with this instrument")
     # Silence before the first note of this staff, if the others have begun.
-    origin = played.seconds(played.start) - LEAD
+    origin = played.strict(played.start) - LEAD
     shift = round((first - origin) * FS)
     sound = np.concatenate([np.zeros((max(0, shift), *sound.shape[1:])), sound[max(0, -shift):]])
     if request.place != DRY:
@@ -273,7 +275,7 @@ def _with_a_bridge(made, notes, played, pool, workers, course):
     if notes:
         _harmonics(notes, p.open, played.remarks)
         groups = _groups(notes)
-        lost += choose_strings(groups, Neck(p.open, style.hand, p.reach, p.top_reach), played.bar, True, _second(seconds))
+        lost += choose_strings(groups, Neck(p.open, style.hand, p.reach, p.top_reach), played.bar, True, _second(played.strict))
         if groups:
             _limit([n for g in groups for n in g], p.open)
             bowing.schedule(groups, seconds, QUARTER, style)
@@ -288,7 +290,7 @@ def _with_a_bridge(made, notes, played, pool, workers, course):
         lost += _neck(groups, made.plucked, played) if groups else []
         if groups:
             _limit([n for g in groups for n in g], p.open)
-            found.append(play(groups, seconds, pool, course))
+            found.append(play(groups, played, pool, course))
     return found, lost
 
 
@@ -325,7 +327,7 @@ def _bind(notes, apart):
 
 def _neck(groups, p, played):
     """Strings of the notes of a plucked instrument; returns those that cannot be played, which are taken out."""
-    return choose_strings(groups, Neck(p.tuning, p.hand, p.reach, p.top_reach, skip=0.0), played.bar, True, _second(played.seconds))
+    return choose_strings(groups, Neck(p.tuning, p.hand, p.reach, p.top_reach, skip=0.0), played.bar, True, _second(played.strict))
 
 
 def _plucked(made, played, pool, course):
@@ -345,7 +347,7 @@ def _plucked(made, played, pool, course):
     if not groups:
         raise ScoreError("no note of this staff can be played on this instrument")
     _limit([n for g in groups for n in g], p.tuning)
-    return *_one_by_one(p, groups, played.seconds, pool, course), lost
+    return *_one_by_one(p, groups, played, pool, course), lost
 
 
 def _from_below(job):
@@ -396,13 +398,20 @@ def _once(pool, work, jobs, chunk):
         yield made[key] if left[key] else made.pop(key)
 
 
+def _planned(groups, played, p):
+    """`plan`, with the lengths of the score and the starts of the player: notes that differ only by a small delay are still computed once."""
+    _, jobs = plan(groups, played.strict, p)
+    starts, _ = plan(groups, played.seconds, p)
+    return starts, jobs
+
+
 def _rounded(stop, bends):
     return max(0.05, round(stop / SAME) * SAME), tuple((round(t, 3), x) for t, x in bends)
 
 
-def _with_the_wood(made, groups, seconds, pool, course):
+def _with_the_wood(made, groups, played, pool, course):
     """(sound, its first instant in s) of the notes played col legno."""
-    starts, jobs = plan(groups, seconds, made.plucked)
+    starts, jobs = _planned(groups, played, made.plucked)
     notes = [n for g in groups for n in g]
     first = min(n.start for n in notes)
     jobs = [(made.bowed.player, n.technique, string, fingers, n.strength, *_rounded(stop, bends)) for n, (_, string, fingers, _, stop, bends) in zip(notes, jobs)]
@@ -418,9 +427,9 @@ def _with_the_wood(made, groups, seconds, pool, course):
     return out, first
 
 
-def _one_by_one(p, groups, seconds, pool, course):
+def _one_by_one(p, groups, played, pool, course):
     """(sound, its first instant in s): each note is a computation of the whole instrument."""
-    starts, jobs = plan(groups, seconds, p)
+    starts, jobs = _planned(groups, played, p)
     jobs = [(*j[:4], *_rounded(*j[4:])) for j in jobs]
     first = min(n.start for g in groups for n in g)
     fs = FS_ELECTRIC if p.electric else FS_PLUCKED
@@ -446,6 +455,7 @@ def _keyed(notes, seconds):
         edges = [(n.on, 0), *((t, x) for t, x in n.bends if t < n.off), (n.off, 0)]
         for k, ((a, x), (b, _)) in enumerate(zip(edges, edges[1:])):
             start, end = seconds(a), seconds(b)
+            start += min(n.late, 0.3 * (end - start)) if k == 0 else 0.0
             if end - start > 0.01:
                 out.append((start, end, n.pitch + x, max(8, n.velocity - 6 * (k > 0))))
     # A roll: the low notes first, all held together.

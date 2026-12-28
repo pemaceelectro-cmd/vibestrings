@@ -44,6 +44,8 @@ class Sound:
     slide: bool = False              # the finger slides to the next note: already in `bends`
     legato: bool = False             # the next note is made by the left hand alone, on a plucked string
     spread: float = 0.0              # s, between the notes of a chord, more than usual
+    cents: float = 0.0               # how far from its pitch a bowed note is meant to be heard; an open string has no choice
+    late: float = 0.0                # s, after the others of a chord, on a keyboard
 
 
 def read_midi(path, pedals=None):
