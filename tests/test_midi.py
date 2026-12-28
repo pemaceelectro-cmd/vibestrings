@@ -144,3 +144,18 @@ def test_plucked_phrase_is_in_tune_and_stops(tmp_path, instrument):
         part = x[int((0.6 * k + 0.1) * 48000):int((0.6 * k + 0.55) * 48000)]
         assert abs(cents(partial_frequency(part, 48000, f0), f0)) < 12
     assert np.std(x[int(2.2 * 48000):int(2.4 * 48000)]) < 0.2 * np.std(x[int(1.25 * 48000):int(1.7 * 48000)])
+
+
+def test_the_finger_beside_an_open_string_leaves_in_time_for_the_next_note():
+    """D5 on the A string after a long open E5: it used to glide from the vibrato of the finger down to its pitch."""
+    from vibestrings.exciters.finger import PitchCurve
+    from vibestrings.performance.bowing import Bowed, gestures, schedule
+    groups = [[Bowed(0, 960, 76, 0, string=3)], [Bowed(960, 1200, 74, 0, string=2)], [Bowed(1200, 1920, 72, 0, string=2)]]
+    seconds = lambda tick: 0.2 + tick / 800
+    schedule(groups, seconds, 480, play_midi.STYLES["violin"])
+    notes = [g[0] for g in groups]
+    curve = next(e for e in gestures(play_midi.STYLES["violin"], notes, np.zeros(3)) if isinstance(e, PitchCurve) and e.string == 2)
+    times, cents_ = np.array(curve.points).T
+    assert np.all(np.diff(times) > 0)
+    assert abs(np.interp(1.0, times, cents_) - 700) < 60               # it vibrates at the pitch of the open string
+    assert np.allclose(np.interp(np.linspace(1.41, 1.68, 9), times, cents_), 500, atol=8)

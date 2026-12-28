@@ -7,12 +7,13 @@
 | `*.string.json` | One string: length, pitch, effective properties or construction, losses, torsion. Schema 1 or 2, see ALGORITHMS.md | `presets/strings/` |
 | `*.body.json` | One body, schema 1 | `presets/bodies/` |
 | `*.instrument.json` | A body, its strings and how they are played, schema 1 | `presets/instruments/` |
+| `*.ensemble.json` | Sections, seats, room, microphones, differences between musicians, schema 1 | `presets/ensembles/` |
 
 Values are in SI units, with the unit in the name of the key. The editors show them in the usual units. Limits, labels and units
-are declared once, in `vibestrings/presets/strings.py`, `bodies.py` and `instruments.py`: the same declaration checks the files
+are declared once, in `vibestrings/presets/strings.py`, `bodies.py`, `instruments.py` and `ensembles.py`: the same declaration checks the files
 and makes the forms.
 
-All three share an envelope: `schema_version`, `type`, `id` (also the file name), `name`, `description`, `provenance`,
+All share an envelope: `schema_version`, `type`, `id` (also the file name), `name`, `description`, `provenance`,
 `parameters`, and `references` for the instruments. A newer `schema_version`, a missing value, a value outside its limits or a
 number that is not finite is refused with a message. Keys that this version does not know are kept when the file is written again.
 
@@ -43,9 +44,20 @@ hollow, end, hardness, friction, and optionally height and hardness of the frets
 `grip` of a string, optional, is the extra bow force at the end of the attack of the loudest notes, as a share of the usual one (0.8: 80 % more). It grows from velocity 96, where there is none, to 127; the attack is then shorter too, down to half, even under `least_attack_s`.
 `bow.landing` gives the shares of the speed and force of the bow when it meets a string; when null, the bow starts at rest with half the force, or moving on a string that it has just left. The piano and the harpsichord keep their strings, hammers and jacks in the code and only expose their settings.
 
-`python python/tools/build_presets.py` writes the bodies and the instruments of the repository from the definitions in the code.
+`python python/tools/build_presets.py` writes the bodies, the instruments and the ensembles of the repository from the definitions in the code.
 A test checks that both give the same engine objects, so run it again after a change in the code. The MIDI tools still use the
 definitions of the code, not the presets.
+
+### Ensembles
+
+There is no editor for them yet: edit a copy of the file in `VibeStrings/presets/ensembles`, under another `id`. `render_ensemble.py --ensemble` takes the id.
+Delivered: `solo_violin`, `duo`, `string_quartet`, `chamber_orchestra` (8, 6, 4, 4, 2) and `symphonic_strings` (16, 10, 10, 6, 4).
+
+- `sections`: each has an `id`, a `name`, the id of a bowed `instrument`, a number of `players`, a `level_db`, and `seats`: a sector around the conductor (0° towards the back of the stage,
+  positive to the right as heard from the hall), and the distances between rows, desks and the two players of a desk. `doubles`, optional, names the section whose part it plays when the score has none for it.
+- `musicians`, optional: the players that differ from the section, by number from 1, with a `profile` (`usual`, `leader`, `discreet` or `expressive`), a `level_db` or a `seat_m` [x, y, z].
+- `humanization`: `amount` (0 to 2, 1 is usual), `synchronization` (0 to 1) and `seed`; a null seed gives another performance each time.
+- `room`: one of the four rooms and the place of the conductor. `microphones`: a pair, its distance behind the conductor and its height.
 
 ### Folders
 

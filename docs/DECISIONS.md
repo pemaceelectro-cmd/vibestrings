@@ -41,6 +41,9 @@
 | Slap on the electric basses | A technique of the instrument (fingers or slap), computed on the grid of the fretless bass with frets added; fingers keep the waveguide | Asked by Pierre, 2026-12-27; tested, listening pending |
 | Harpsichord | French double manual after Taskin 1769, equal temperament and A = 440 Hz by default so that it plays with the other instruments; one registration per render | Tested, listening pending |
 | File for the plug-in | Named arrays in one binary file, read by a C++ header without dependency; results of the computations, not Python objects; the plug-in itself is stage 12 | Asked by Pierre, 2026-12-27; tested: the file alone gives the same sound |
+| Ensembles | Offline first, in Python: 46 players need about 11 cores in the C++ engine, too many to play live on an ordinary computer. Same simulations for each player, no chorus | Proposed, reversible; listening pending |
+| Rehearsal of a section | One average player finds strings, bowing and tuning for all; four takes for each of the 46 would take four times longer | Tested |
+| Doubling | Double basses play the part of the cellos an octave lower when the score has none for them | Proposed |
 | Preset files | JSON, schema 1 for bodies and instruments, described in PRESETS.md; unknown keys are kept | Tested |
 | Presets of VibeStrings | Never written by the editors: a change is saved as a copy in the folder of the person | Tested |
 | License | GPL-3.0, "only" or "or later". `acoustics/` and `dsp/band_filter.py` derive from VibeReverb, which is under GPL v3 | Open |

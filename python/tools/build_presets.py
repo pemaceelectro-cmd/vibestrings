@@ -1,4 +1,4 @@
-"""Write the body and instrument presets of the library from the reference definitions in the code.
+"""Write the body, instrument and ensemble presets of the library from the reference definitions in the code.
 
 Usage: python python/tools/build_presets.py [OUTPUT_DIR]     (default: presets/)
 The definitions, with their sources, stay in `resonators/modal_body.py`, `electric/instruments.py`, and in the
@@ -44,6 +44,32 @@ SOUNDS = {      # id: name, name in the tools, body, provenance
     "two_coil_bass": ("Electric bass, two coils", "two-coil-bass", "solid_bass", "Flux law: Novak et al. 2018. Places of the coils: measured instruments; other values assumed, docs/ALGORITHMS.md"),
     "slap_bass": ("Electric bass, slap", "slap-bass", "solid_bass", "Flux law: Novak et al. 2018. Places of the coils: measured instruments; frets: a usual setting; gestures and other values assumed, docs/ALGORITHMS.md"),
     "fretless_bass": ("Electric bass, fretless", "fretless-bass", "solid_bass", "Flux law: Novak et al. 2018. Places of the coils: measured instruments; fingerboard: a usual low setting; other values assumed, docs/ALGORITHMS.md"),
+}
+
+
+BASSES = {"section": "cello", "semitones": -12}
+# Sections: name, instrument, level in dB, sector in degrees, first row in m, doubled section. With the levels,
+# the instruments at velocity 90 differ by the sound power of ISO 23591 at forte: violin 89, viola 87, cello 90, double bass 92 dB.
+ORCHESTRA = {
+    "violin_1": ("First violins", "violin", 0.0, (-90, -50), 2.4, None),
+    "violin_2": ("Second violins", "violin", 0.0, (-50, -12), 2.4, None),
+    "viola": ("Violas", "viola", -11.5, (-12, 28), 2.4, None),
+    "cello": ("Cellos", "cello", -5.0, (28, 85), 2.4, None),
+    "bass": ("Double basses", "contrabass", -8.5, (40, 85), 5.6, BASSES),
+}
+CHAMBER = {
+    "violin_1": ("Violin 1", "violin", 0.0, (-90, -60), 1.4, None),
+    "violin_2": ("Violin 2", "violin", 0.0, (-45, -15), 1.4, None),
+    "viola": ("Viola", "viola", -11.5, (15, 45), 1.4, None),
+    "cello": ("Cello", "cello", -5.0, (60, 90), 1.4, None),
+}
+HALL, SMALL = ("concert_hall", (9.55, 9.0), 3.0, 3.0), ("chamber_hall", (6.15, 4.5), 2.8, 1.8)
+ENSEMBLES = {   # id: name, sections, players, (room, conductor, microphones behind and above), synchronization
+    "solo_violin": ("Solo violin", {"violin_1": CHAMBER["violin_1"][:3] + ((-15, 15), 1.4, None)}, (1,), SMALL, 0.0),
+    "duo": ("Duo, violin and cello", {k: CHAMBER[k] for k in ("violin_1", "cello")}, (1, 1), SMALL, 0.0),
+    "string_quartet": ("String quartet", CHAMBER, (1, 1, 1, 1), SMALL, 0.0),
+    "chamber_orchestra": ("Chamber orchestra, 24 strings", ORCHESTRA, (8, 6, 4, 4, 2), HALL, 0.4),
+    "symphonic_strings": ("Symphonic strings, 46 players", ORCHESTRA, (16, 10, 10, 6, 4), HALL, 0.4),
 }
 
 
@@ -148,8 +174,23 @@ def instrument_parameters(p, names, style):
     return out
 
 
+def ensemble_parameters(sections, players, scene, together):
+    rows = []
+    for (id_, (name, instrument, level, (start, stop), first, doubles)), count in zip(sections.items(), players):
+        rows.append(dict(id=id_, name=name, instrument=instrument, players=count, level_db=level,
+                         seats=dict(from_deg=start, to_deg=stop, first_row_m=first, row_m=1.3, desk_m=1.8 if id_ == "bass" else 1.5,
+                                    chair_m=0.9 if id_ == "bass" else 0.7, height_m=1.0)))
+        if doubles:
+            rows[-1]["doubles"] = doubles
+        if count > 1:
+            rows[-1]["musicians"] = [dict(player=1, profile="leader")]
+    space, conductor, behind, above = scene
+    return dict(room=dict(space=space, conductor_m=list(conductor)), microphones=dict(pair="ORTF", distance_m=behind, height_m=above),
+                humanization=dict(amount=1.0, synchronization=together, seed=1), sections=rows)
+
+
 def documents():
-    """Every body and instrument preset."""
+    """Every body, instrument and ensemble preset."""
     out = [envelope("body", k, name, source, body_parameters(spec)) for k, (name, spec, source) in BODIES.items()]
     for id_, (name, tool, body, source) in SOUNDS.items():
         p = INSTRUMENTS[tool]
@@ -170,6 +211,8 @@ def documents():
         dict(kind="harpsichord", harpsichord=dict(registration=s.registration, a4_hz=s.a4, temperament=s.temperament, unison_cents=s.unison,
                                                   voicing=s.voicing, action_noise=s.noise)),
         references={"body": "harpsichord"}))
+    for id_, (name, *what) in ENSEMBLES.items():
+        out.append(envelope("ensemble", id_, name, "Numbers of players: the specification of VibeStrings, usual ones for the others. Seats and levels assumed", ensemble_parameters(*what)))
     return out
 
 

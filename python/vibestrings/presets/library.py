@@ -8,12 +8,12 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import bodies, instruments, strings
+from . import bodies, ensembles, instruments, strings
 from .fields import PresetError, get
 
 FACTORY = Path(__file__).resolve().parents[3] / "presets"
-FOLDERS = {"string": "strings", "body": "bodies", "instrument": "instruments"}
-VERSIONS = {"string": (1, 2), "body": (1,), "instrument": (1,)}
+FOLDERS = {"string": "strings", "body": "bodies", "instrument": "instruments", "ensemble": "ensembles"}
+VERSIONS = {"string": (1, 2), "body": (1,), "instrument": (1,), "ensemble": (1,)}
 LARGEST = 20e6               # bytes, no preset comes near
 
 
@@ -37,7 +37,7 @@ def parse(text):
 
 def check_envelope(doc):
     if not isinstance(doc, dict) or doc.get("type") not in FOLDERS:
-        raise PresetError("not a string, body or instrument preset")
+        raise PresetError("not a string, body, instrument or ensemble preset")
     if doc.get("schema_version") not in VERSIONS[doc["type"]]:
         raise PresetError(f"schema version {doc.get('schema_version')} is not supported: this file may come from a newer VibeStrings")
     for key in ("id", "name"):
@@ -165,6 +165,8 @@ class Library:
         if doc["type"] == "body":
             kind = bodies.kind_of(doc)
             return bodies.build(doc, {"solid": (0.65, 0.4), "soundboard": (40,)}.get(kind, 4))
+        if doc["type"] == "ensemble":
+            return ensembles.build(doc, {id_: self.build(self.load("instrument", id_), changed) for id_ in ensembles.instruments_of(doc)})
         return instruments.build(doc, *self.parts(doc, changed))
 
     # One file to give an instrument to someone, with its strings and body.
@@ -178,8 +180,8 @@ class Library:
         doc = copy.deepcopy(doc)
         names = {}
         parts = [check_envelope(part) for part in doc.pop("embedded", [])]
-        if any(part["type"] == "instrument" for part in parts):
-            raise PresetError("an instrument cannot hold another one")
+        if any(part["type"] not in ("string", "body") for part in parts):
+            raise PresetError("an instrument holds strings and a body, nothing else")
         for part in parts:                   # all are checked before any is written
             self.build(part)
         for part in parts:

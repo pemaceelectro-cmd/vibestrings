@@ -45,6 +45,9 @@ To play live, choose an instrument in the "Play" tab, press Start, and play with
 instrument prepares it, for up to a minute and a half; the result is kept in `VibeStrings/cache`. Windows needs nothing more for MIDI; on Linux and
 macOS, install python-rtmidi: `pip install -e "python[dev,gui,midi]"`.
 
+To play a MIDI file with an ensemble, from one violin to 46 strings: `python python/tools/render_ensemble.py piece.mid piece.wav --ensemble symphonic_strings`. The tracks go to the
+sections in order (`--parts` changes that). It is computed, not live. `python python/tools/quartet_midi.py piece.mid 17 26` writes a piece to try.
+
 The editors need Tkinter, which comes with Python on Windows (`apt install python3-tk` on Debian and Ubuntu). Without
 `sounddevice` they work, but silently. Presets you save go to `VibeStrings/presets` in your home folder, or in the folder named
 by the environment variable `VIBESTRINGS_HOME`. On a computer without a display, the tests of the window run under `xvfb-run`,
@@ -63,7 +66,7 @@ Tested only on Linux, Python 3.12 and 3.13, NumPy/Numba 0.68, SciPy 1.18.
 - `samples/`: listening samples rendered by the current code.
 - `presets/strings/`: string definitions. `provenance` says which values are
   published and which are assumed.
-- `presets/bodies/`, `presets/instruments/`: the 10 bodies and 14 instruments of the engine, written by
+- `presets/bodies/`, `presets/instruments/`: the 10 bodies and 14 instruments of the engine, and in `presets/ensembles/` 5 ensembles, written by
   `python python/tools/build_presets.py` from the definitions in the code.
 
 License: GPL-3.0 is planned; "only" or "or later" is not decided, so no LICENSE file yet.

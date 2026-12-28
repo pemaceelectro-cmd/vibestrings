@@ -296,7 +296,7 @@ Use this table during technical design and code review.
 | instruments/resonance | Local physical coupling through the body | VS-P03: review actual matrix and reinjection formulas |
 | identification | Fit authorized measured instrument responses to body modes | VS-P05: review exact estimation and selection procedure |
 | electric pickups | Virtual readout from physical state, raw electric output | Review electronics, virtual tuning and newer family claims if extending |
-| ensemble | Independent instrument states, correlation and divisi | Search dynamic fingering, allocation and humanization implementation; no specific ensemble family cleared |
+| ensemble | Independent instrument states, correlation and divisi | Search dynamic fingering, allocation and humanization implementation; see 6.16; no specific ensemble family cleared |
 | acoustics | Shared classical late FDN, distinct early paths if compatible | Obtain VibeReverb source; VS-P04 and VS-P05 are mandatory review items |
 | quality | Fixed Eco/Normal/High/Ultra presets and bounded adaptive load | Search chosen oversampling switching and state migration scheme |
 | MIDI | Normal single-device MIDI, no MPE/aftertouch | Check selected non-standard gesture/control algorithms |
@@ -463,6 +463,18 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
 - **Origin:** an ordinary accent of string players: more bow force at the start of the stroke, then released. Here only the force and speed curves of the simulated bow change with the MIDI velocity; the friction model is the one already there. Own code.
 - **Searched** (web, one query on bow force, velocity and attack in physical models of bowed strings): US5179242, US5290966, US5396025, US5167179, US5403970 and EP0440174, on controllers and sound sources for
   electronic string instruments. Seen by their titles only, not read; their numbers place them in the early 1990s, so their ordinary terms should be over, which was not checked in a register. This is not a full search, and does not change VS-P06.
+
+### 6.16 Ensembles (2026-12-28)
+
+- **Origin:** independent simulations with small random differences, first-order random processes, desks and divisi by rank as string sections do; own code. Offline, from a known score.
+- **Searched** (web, two queries on ensemble synthesis with several virtual performers and on divisi or note allocation):
+  - US7728213 and US7109406 (Stone; the first filed 2006-04-25 as a continuation in part of an application of 2003-10-10): notes shared among a fixed number of players, a sampled
+    orchestra. Claims 1 and 16 of the first were read only in summary: in real time, all the simultaneous notes are examined, and an iterative process gives each note its channels, then
+    passes the channels left over to the next turn. **Status not checked: open.** Here there is no live allocation, no channel and no sample: ranks take lines in turn, over a whole passage of a
+    known score. **To be read before any live divisi**, in the Play tab or the plug-in.
+  - US9418641 (Swap Divisi, provisional 2013-07-26): sampled groups swapped as notes are added, with volume compensation. Google Patents lists it as expired for fees; claims not read. Not used: no samples, no groups.
+  - US4205580 (ensemble effect, chorus) dates from 1980. Not used.
+- No claim on independent physical models of the players of a section was seen. A screening, not an exhaustive search, and not a legal opinion. VS-P02 and VS-P06 remain open for the engine.
 
 ## 7. Required pre-implementation/pre-release workflow
 
