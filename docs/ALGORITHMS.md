@@ -755,7 +755,23 @@ Mean share of the energy of a note in each band, in dB, same pitches, real notes
   a mechanical part, and again on the measured bodies. In bands of a third of an octave up to 6.5 kHz, notes played by the model are then 2.8 (violin and
   viola), 2.3 (cello) and 4.1 dB rms (double bass) from the recorded ones; 3.2, 3.2, 2.6 and 4.2 before the bodies
   were set on measurements. The table above dates from before the bridge.
-  The double bass lacks sound above 5 kHz, where its body model stops.
+- **Air** (2026-12-29). The plate modes stopped at 9 kHz (violin, viola), 6 kHz (cello) and 5 kHz (double bass), and the notes lacked sound above.
+  They now go on up to 14 kHz (`air_to`), but only one every 60 Hz: they are some 100 Hz wide there, and all of them would have doubled the
+  number of modes of the cello. The trim was set again above 3 kHz on the same recordings (mf). Gap with them, each note against
+  the same recorded one, median, in dB:
+
+  | Hz | 3000-4500 | 4500-6000 | 6000-7500 | 7500-9000 | 9000-11000 | 11000-14000 |
+  |---|---|---|---|---|---|---|
+  | Violin, before / after | -5 / -2 | -4 / -1 | -5 / -1 | -7 / -2 | -23 / 1 | -34 / 0 |
+  | Viola | -2 / 0 | -3 / 0 | -4 / 0 | -9 / -2 | -18 / -3 | -26 / -4 |
+  | Cello | -6 / -2 | -2 / 1 | -16 / -5 | -31 / -6 | -42 / -18 | -44 / -7 |
+  | Double bass | -2 / -1 | -3 / 1 | -28 / -5 | -35 / -9 | -36 / -6 | -41 / -16 |
+
+  The gain is a compromise between strings: a higher one, right for the low strings, made the A string of the cello up to 20 dB too bright above 7.5 kHz.
+
+  The load of the engine grows by 10 to 25 %. The other tables of this section date from before.
+- **Not reproduced:** a real instrument gets brighter when played louder, by 1 to 5 dB above 3 kHz from mf to ff in the same recordings, the double bass
+  most. In the model the velocity changes the level only, and moving the bow nearer the bridge brings that change on the double bass alone.
 - The recordings include their room and microphone, so the balance is no finer than a few dB. The
   listener is in one direction; real instruments radiate differently all around above 1 kHz.
 

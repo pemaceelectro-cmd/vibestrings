@@ -117,7 +117,7 @@ def body_parameters(s):
                     feet=dict(along_m=along, bass_m=bass, treble_m=treble), string_height_m=s.string_height,
                     string_span_m=s.string_span, arch_radius_m=s.arch, bass_bar_share=s.bar, post_share=s.post,
                     plate_from_hz=s.plate_from, damping_from_hz=s.damping_from, max_frequency_hz=s.max_freq,
-                    radiation_trim=pairs(s.radiation_trim), modes=modes("bowed", s.signature), edited_modes=[])
+                    **({"air_to_hz": s.air_to} if s.air_to else {}), radiation_trim=pairs(s.radiation_trim), modes=modes("bowed", s.signature), edited_modes=[])
     if isinstance(s, mb.GuitarBody):
         return dict(kind="guitar", length_m=s.length, width_m=s.width, stiffness_along_n_m=s.stiffness[0],
                     stiffness_across_n_m=s.stiffness[1], stiffness_mixed_n_m=s.stiffness[2],

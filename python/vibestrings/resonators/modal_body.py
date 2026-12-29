@@ -322,6 +322,7 @@ class BowedBody:
     post: float = 0.16
     max_freq: float = 9000.0    # Hz, highest plate mode
     edits: tuple = ()           # (((plate, m, n), (freq, Q, mass, bass foot, treble foot, R, S)), ...)
+    air_to: float = 0.0         # Hz: above max_freq, a few modes go on up to here, one every AIR_SPACING; 0 for none
 
 
 SPRUCE = 420.0, (1100e6, 67e6, 84e6, 230e6)
@@ -339,8 +340,8 @@ VIOLIN = BowedBody(
                (1020.0, 28.0, 0.110, 0.90, -0.10, 0.0010)),
     plates=((2.9e-3, *SPRUCE, True), (4.0e-3, *MAPLE, False)),
     plate_from=620.0, damping_from=500.0,
-    radiation_trim=((620, -3), (1000, -12), (1500, -16), (2000, -3), (2500, 0), (3000, -6), (3700, 3),
-                    (4200, 13), (4700, 8), (5800, -7), (7500, 0)))
+    radiation_trim=((620, -3), (1000, -12), (1500, -16), (2000, -3), (2500, 0), (3000, -6), (3700, 7),
+                    (4200, 17), (4700, 12), (5800, -3), (7500, 4), (8500, 9), (10000, 4), (14000, 3)), air_to=14000.0)
 
 VIOLA = BowedBody(              # violin plates enlarged 1.155 times (body of 410 mm)
     length=0.371, width=0.236, feet=((0.139, 0.101), (0.139, 0.135)),
@@ -354,8 +355,8 @@ VIOLA = BowedBody(              # violin plates enlarged 1.155 times (body of 41
                (725.0, 16.0, 0.18, 0.60, -0.10, 0.0390)),
     plates=((3.1e-3, *SPRUCE, True), (4.3e-3, *MAPLE, False)),
     plate_from=780.0, damping_from=420.0,
-    radiation_trim=((800, -6), (1100, -1), (1500, 2), (1900, 4), (2300, 5), (2800, 6), (3400, 15),
-                    (4200, 7), (5200, 0), (6500, 8), (8000, 7)))
+    radiation_trim=((800, -6), (1100, -1), (1500, 2), (1900, 4), (2300, 5), (2800, 6), (3400, 18),
+                    (4200, 10), (5200, 3), (6500, 12), (8000, 12), (8500, 17), (10000, 16), (14000, 13)), air_to=14000.0)
 
 CELLO = BowedBody(
     length=0.690, width=0.390, feet=((0.258, 0.157), (0.258, 0.232)),
@@ -370,8 +371,9 @@ CELLO = BowedBody(
     plates=((4.5e-3, *SPRUCE, True), (5.0e-3, *MAPLE, False)),
     plate_from=320.0, damping_from=200.0,
     radiation_trim=((320, 10), (400, -1), (500, -5), (630, -4), (800, -14), (1000, -3), (1300, -3),
-                    (1600, 3), (2000, 16), (2500, 11), (3200, 6), (4200, 11), (6000, 16)),
-    max_freq=6000.0)
+                    (1600, 3), (2000, 16), (2500, 12), (3200, 14), (4200, 13), (6000, 19), (6700, 34),
+                    (8200, 15), (10000, 32), (14000, 16)),
+    max_freq=6000.0, air_to=14000.0)
 
 CONTRABASS = BowedBody(         # a 3/4 bass, 1.05 m strings
     length=1.12, width=0.56, feet=((0.42, 0.223), (0.42, 0.337)),
@@ -386,8 +388,9 @@ CONTRABASS = BowedBody(         # a 3/4 bass, 1.05 m strings
     plates=((6.5e-3, *SPRUCE, True), (6.5e-3, *MAPLE, False)),
     plate_from=270.0, damping_from=140.0,
     radiation_trim=((270, 5), (340, 1), (430, -2), (540, -10), (660, -12), (820, -5), (1000, -6),
-                    (1180, -1), (1400, 7), (1700, 7), (2200, -1), (2900, 11), (3800, 16), (5000, 16)),
-    max_freq=5000.0)
+                    (1180, -1), (1400, 7), (1700, 7), (2200, -1), (2900, 11), (3800, 18), (5000, 18),
+                    (6700, 32), (8200, 38), (10000, 9), (12400, 38)),
+    max_freq=5000.0, air_to=14000.0)
 
 
 def violin_like_body(string_count=4, max_freq=9000.0, bridge=None):
@@ -452,6 +455,9 @@ def _body_modes(spec):
     return np.hstack([entered, bowed_plate_modes(replace(spec, signature=()))[1].T])
 
 
+AIR_SPACING = 60.0      # Hz. The modes are already some 100 Hz wide there: more of them would cost and not be heard
+
+
 @lru_cache(maxsize=32)
 def bowed_plate_modes(spec):
     """(keys, array [mode, (freq, Q, mass, bass foot, treble foot, R, S)]) of the plates, before the bridge."""
@@ -467,7 +473,7 @@ def bowed_plate_modes(spec):
                 stiff = d1 * km**4 + (d2 + d4) * km**2 * kn**2 + d3 * kn**4
                 f = np.sqrt(stiff / (density * thick)) / (2 * np.pi)
                 key = plate, m, n
-                if not _kept(spec.edits, key, spec.plate_from < f < spec.max_freq):  # below: the entered modes
+                if not _kept(spec.edits, key, spec.plate_from < f < max(spec.max_freq, spec.air_to)):  # below: the entered modes
                     continue
                 at_feet = [np.sin(km * x) * np.sin(kn * y) for x, y in feet]
                 bass = spec.bar * at_feet[0] if is_top else 0.0
@@ -483,6 +489,12 @@ def bowed_plate_modes(spec):
                 rows.append(_changed(spec.edits, key, (
                     f, 32.0 * (f / spec.damping_from) ** 0.4, modal_mass, bass, treble,
                     weight.real, weight.imag)))
+    edited = {key for key, _ in spec.edits}
+    high = sorted((i for i, key in enumerate(keys) if rows[i][0] >= spec.max_freq and key not in edited), key=lambda i: rows[i][0])
+    if high:
+        step = max(1, round(len(high) * AIR_SPACING / (spec.air_to - spec.max_freq)))
+        left = set(high) - set(high[step // 2::step])
+        keys, rows = ([x for i, x in enumerate(those) if i not in left] for those in (keys, rows))
     return keys, np.array(rows, dtype=float).reshape(-1, 7)
 
 
