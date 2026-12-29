@@ -12,7 +12,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from ..performance.score import Sound
-from . import tempi
+from . import pedals, tempi
 from .musicxml import QUARTER, ScoreError
 
 USUAL = 76                       # velocity of a mezzo forte
@@ -61,7 +61,7 @@ class Played:
     seconds: object              # `Time`
     bar: int                     # ticks, the usual bar
     start: int                   # tick where the recording starts
-    pedals: list = field(default_factory=list)       # (tick, down)
+    pedals: list = field(default_factory=list)       # (tick, one of `pedals`, down)
     remarks: list = field(default_factory=list)      # what was seen and is not played
     tempo: str = ""              # what was understood, for the person
     strict: object = None        # `Time` before `human.humanize`: that of the score, which all the staves share
@@ -539,7 +539,7 @@ def interpret(score, staves, reading=Reading(), kind="bowed"):
         raise ScoreError(f"choose staves from 1 to {len(score.staves)}")
     flow = Flow(score, reading)
     time, told = tempo(flow, reading)
-    voices, notes, remarks, pedals, much = _Voices(flow, time), [], set(), [], reading.expression
+    voices, notes, remarks, much = _Voices(flow, time), [], set(), reading.expression
     bars = list(flow.bars())
     starts = [at for at, _ in bars]
     for s in chosen:
@@ -554,10 +554,6 @@ def interpret(score, staves, reading=Reading(), kind="bowed"):
             bar = bars[max(0, bisect_right(starts, n.on) - 1)]
             way = ways[bisect_right(times, n.on) - 1][1]
             notes += _sound(n, line, hits, way, bar, time, kind, much, middle, remarks)
-        if kind == "keys":
-            for at, d in flow.items(s.part.directions):
-                if d.kind == "pedal" and flow.start <= at < flow.end and (at, d.value) not in pedals:
-                    pedals.append((at, d.value))
     if not notes:
         raise ScoreError("there is no note to play in these bars")
     if kind != "bowed" and reading.mute:
@@ -568,9 +564,12 @@ def interpret(score, staves, reading=Reading(), kind="bowed"):
             n.bow = None
     first = next(b for at, b in bars if at >= flow.start)
     moves = []
-    for at, what in sorted(pedals):
-        moves += {"start": [(at, True)], "resume": [(at, True)], "stop": [(at, False)], "discontinue": [(at, False)],
-                  "change": [(at, False), (time.later(at, 0.06), True)]}.get(what, [])
+    if kind == "keys":
+        graces = {}                                      # before the beat: the foot catches the bass there
+        for n in voices.notes:
+            if n.grace and n.on < n.tick:
+                graces[n.tick] = min(n.on, graces.get(n.tick, n.on))
+        moves = pedals.moves(flow, list({s.part.id: s.part for s in chosen}.values()), notes, graces, time)
     return Played(notes, time, max(first.nominal, QUARTER), flow.start, moves, sorted(remarks), told)
 
 

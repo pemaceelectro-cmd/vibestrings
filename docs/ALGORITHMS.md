@@ -1091,7 +1091,11 @@ what the player does, `notation/render.py` plays it with the engine. These are p
   This mass changes the A-weighted level by only -0.7 to +3 dB with the same bow, where the article measured a violin 28 % less loud with this mute, about 5 phons. The muted notes are therefore lowered by 8 dB more, a plain gain
   asked for by Pierre, not a model. It is kept when the whole staff is muted: the file then peaks at -9 dBFS instead of -1, and is 6 dB softer on average on a violin excerpt, 8 on a cello one.
 - **Plucked strings:** short slurs, hammer-ons, pull-offs, slides and ornaments are made by the left hand. Where the filters of a thick string leave no room for the curve (first string of the folk guitar five semitones up from the fourth fret, for instance), the arrival note is plucked again.
-- **Keyboards:** two staves can be chosen together. The sustain pedal is followed on the piano.
+- **Keyboards:** two staves can be chosen together.
+- **Pedals of the piano** (`notation/pedals.py`), read on all the staves of the part. *Sustain:* the signs start, stop, change, resume and discontinue, "Ped." and "\*" typed as words, or the playback marks of the file when nothing is printed; 50 % and more is down. A new "Ped." while
+  the pedal is down, or a stop and a start together, is a change. The foot lifts with the notes and presses 0.12 s after them, or half the length of the shortest one if it is less: pressed with them, it would keep the previous chord. After grace notes, it catches the first one.
+  "Con pedale", "Ped. simile": a change at each bar, and at each beat with a note that was not there yet, until the next sign or "senza pedale". A pedal begun before the first bar chosen is down; a repeat or a new movement lifts it.
+  *Sostenuto* signs, and *una corda* / *tre corde*, are followed too. No half pedal (`docs/PATENTS.md`, VS-P07). The delays and rules are set by judgement.
 - **Range:** a staff that does not fit moves by octaves, unless a transposition is given. A note that the hand cannot take is left out and named in the report.
 - **File:** 24-bit PCM, 48 kHz, peak at -1 dBFS without a mute, 0.2 s before the first instant of the score or of the bars chosen. Mono for a dry bowed or plucked instrument, stereo for keyboards and in a room.
   Each file has its own gain: the balance between staves is to be set in the mix.

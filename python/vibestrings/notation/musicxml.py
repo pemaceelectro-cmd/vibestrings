@@ -59,7 +59,7 @@ class Direction:
     """A sign written over or under the staff."""
     at: int
     staff: int | None
-    kind: str                    # dynamic, wedge, words, pedal, dashes, pizzicato (yes or no, a playback hint), and quarter notes a minute: tempo if it is
+    kind: str                    # dynamic, wedge, words, pedal, playback pedal (which one, down), dashes, pizzicato (yes or no, a playback hint), and quarter notes a minute: tempo if it is
                                  # printed, playback tempo if it is not; relation: the tempo is multiplied, as by "quarter = dotted quarter"
     value: object
 
@@ -470,6 +470,10 @@ class _Reader:
             self.directions.append(Direction(at, staff, "playback tempo", tempo))
         if node.get("pizzicato") in ("yes", "no"):
             self.directions.append(Direction(at, staff, "pizzicato", node.get("pizzicato") == "yes"))
+        for name, pedal in (("damper-pedal", "sustain"), ("sostenuto-pedal", "sostenuto"), ("soft-pedal", "una corda")):
+            value = node.get(name)                       # yes, no, or how far down in %
+            if value:
+                self.directions.append(Direction(at, staff, "playback pedal", (pedal, value == "yes" or (_number(value) or 0.0) >= 50.0)))
         for change in node.findall("midi-instrument"):
             found = _is_pizzicato(_number(_text(change, "midi-program")))
             if found is not None:

@@ -9,7 +9,7 @@ import pytest
 
 from vibestrings.calibration.pitch import period_cents
 from vibestrings.notation import interpret as reading
-from vibestrings.notation import musicxml, render, wood
+from vibestrings.notation import musicxml, pedals, render, wood
 from vibestrings.notation.human import humanize
 from vibestrings.notation.interpret import Reading, interpret
 from vibestrings.notation.musicxml import QUARTER, Bar, ScoreError, unfold
@@ -591,3 +591,86 @@ def test_a_humanized_violin_plays_the_pitch_it_means(tmp_path):
         if k.pitch != 69:                                # an open string cannot move
             start = out.seconds(k.on) + render.LEAD
             assert abs(heard(x, start, out.seconds(k.off) - out.seconds(k.on), k.pitch)[0] - k.cents) < 8
+
+
+# --- pedals
+
+def pedal(kind):
+    return f'<direction><direction-type><pedal type="{kind}"/></direction-type></direction>'
+
+
+HARMONY = n("C3", 8) + n("G3", 8)
+
+
+def feet(tmp_path, *bars, **kw):
+    """[(quarter notes, pedal, down)], the time of a press taken back to the notes that it follows."""
+    out = played(tmp_path, *bars, kind="keys", name="Piano", **kw)
+    onsets = sorted({x.on for x in out.notes} | {out.start})
+    return [(max((t for t in onsets if t <= at), default=at) / QUARTER if down else at / QUARTER, name, down) for at, name, down in out.pedals], out
+
+
+def test_the_foot_presses_after_the_notes_and_lifts_with_the_next(tmp_path):
+    found, out = feet(tmp_path, pedal("start") + n("C3", 8) + pedal("change") + n("G3", 8), n("C3", 8) + pedal("stop") + n("G3", 8))
+    assert found == [(0, "sustain", True), (2, "sustain", False), (2, "sustain", True), (6, "sustain", False)]
+    assert out.seconds(out.pedals[0][0]) == pytest.approx(pedals.AFTER, abs=0.01)
+    short, out = feet(tmp_path, pedal("start") + n("C3", 1) + n("R", 7) + pedal("stop") + n("R", 8))
+    assert out.pedals[0][0] < out.notes[0].off                          # a short bass note is caught
+
+
+def test_a_stop_and_a_start_together_are_a_change(tmp_path):
+    expected = feet(tmp_path, pedal("start") + n("C3", 8) + pedal("change") + n("G3", 8))[0]
+    assert feet(tmp_path, pedal("start") + n("C3", 8) + pedal("stop") + pedal("start") + n("G3", 8))[0] == expected
+    assert feet(tmp_path, pedal("start") + n("C3", 8) + pedal("start") + n("G3", 8))[0] == expected
+    assert feet(tmp_path, words("Ped.") + n("C3", 8) + words("Ped.") + n("G3", 8))[0] == expected
+
+
+def test_a_pedal_begun_before_the_first_bar_chosen_is_down(tmp_path):
+    found, out = feet(tmp_path, pedal("start") + HARMONY, HARMONY + pedal("stop"), HARMONY, first="2")
+    assert [(name, down) for _, name, down in found] == [("sustain", True), ("sustain", False)] and out.pedals[0][0] >= out.start
+
+
+def test_pedals_only_given_for_playback(tmp_path):
+    def hint(**kw):
+        return "<sound " + " ".join(f'{k.replace("_", "-")}="{v}"' for k, v in kw.items()) + "/>"
+    found, _ = feet(tmp_path, hint(damper_pedal="yes") + n("C3", 8) + hint(damper_pedal="20") + n("G3", 8), hint(soft_pedal="yes") + HARMONY)
+    assert found == [(0, "sustain", True), (2, "sustain", False), (4, "una corda", True)]
+    # The printed signs win.
+    assert feet(tmp_path, pedal("start") + n("C3", 8) + hint(damper_pedal="no") + n("G3", 8))[0] == [(0, "sustain", True)]
+
+
+@pytest.mark.parametrize("text, meant", [("con Ped.", "free"), ("sempre con pedale", "free"), ("mit Pedal", "free"), ("Ped. simile", "free"), ("avec pédale", "free"),
+                                         ("senza Ped.", "never"), ("ohne Pedal", "never"), ("Ped.", "start"), ("*", "stop"), ("\ue650", "start"), ("con brio", None), ("pedante", None)])
+def test_words_for_the_pedal(text, meant):
+    assert pedals.understand(text) == ([] if meant is None else [("sustain", meant)])
+
+
+def test_con_pedale_follows_the_harmony(tmp_path):
+    bar = n("C3", 4) + n("E3", 4) + n("G3", 4) + n("B3", 4)
+    found, _ = feet(tmp_path, words("con Ped.") + n("C3", 4) + n("C4", 4) + n("C3", 4) + n("C4", 4), bar, words("senza Ped.") + bar)
+    assert [at for at, _, down in found if down] == [0, 4, 5, 6, 7] and found[-1] == (8, "sustain", False)
+
+
+def test_una_corda_and_the_middle_pedal(tmp_path):
+    found, _ = feet(tmp_path, words("una corda") + pedal("sostenuto") + HARMONY, words("tre corde") + pedal("stop") + HARMONY)
+    assert sorted(found) == [(0, "sostenuto", True), (0, "una corda", True), (4, "sostenuto", False), (4, "una corda", False)]
+    assert played(tmp_path, words("una corda") + HARMONY).pedals == []         # on a violin it is something else
+
+
+def test_a_jump_lifts_the_pedal(tmp_path):
+    again = '<barline location="right"><repeat direction="backward"/></barline>'
+    found, _ = feet(tmp_path, n("C3", 8) + pedal("start") + n("G3", 8) + again, HARMONY)
+    assert [(at, down) for at, _, down in found] == [(2, True), (4, False), (6, True)]
+
+
+def test_the_soft_pedal_goes_on_in_the_next_passage():
+    presses = [render.Press(0.1 + k, 1.0 + k, 40, 1.0) for k in range(30)]
+    parts = render.scenes(presses, [(5.0, render.UNA_CORDA, 127), (20.0, render.UNA_CORDA, 0)])
+    assert [moves for _, moves, _ in parts][1][0] == (0.0, render.UNA_CORDA, 127) and not parts[2][1]
+
+
+def test_the_pedal_lets_the_piano_ring(tmp_path):
+    bar = n("C3", 2) + n("R", 14)
+    dry, wet = (render.render(ask(written(tmp_path, ("Piano", [sign + bar, n("C6", 4) + n("R", 12)])), "grand_piano"), workers=2) for sign in ("", pedal("start")))
+    level = [np.sqrt(np.mean(x.sound[int(1.2 * render.FS):int(2.0 * render.FS)] ** 2)) for x in (dry, wet)]
+    assert level[1] > 20 * level[0]
+    assert dry.pedals == {} and wet.pedals == {"sustain": 1} and "pedal: sustain 1 times down" in wet.report()
