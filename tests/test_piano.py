@@ -404,7 +404,8 @@ def test_the_keys_make_the_measured_noise():
     x = noise.render(48000 * 2, presses)
     assert np.array_equal(x, noise.render(48000 * 2, presses))
     assert not x[:4800].any() and abs(np.corrcoef(x.T)[0, 1]) < 0.9
-    assert noise.bottom_delay(0.4) > 0.01 and noise.bottom_delay(4.0) < 0
+    assert noise.bottom_delay(0.4) > 0.01
+    assert all(noise.bottom_delay(speed) >= 0 for speed in np.geomspace(0.1, 10, 50))       # the order never reverses (PATENTS.md, VS-P08)
 
 
 def test_the_noise_of_the_keys_can_be_left_out(three_keys):

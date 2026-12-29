@@ -35,7 +35,8 @@ CLOTH = 1.0                  # resistance of the cloth at its place on the strin
 ACTION = Action(
     edges=(20, 60, 150, 330, 670, 1330, 2660, 5310, 10000), per_band=(3, 6, 10, 14, 20, 26, 30, 30),
     bottom=(-10, -12, -12, -14, -25, -26, -28, -29), release=(-32, -37, -36, -40, -47, -47, -50, -51), bottom_speed=0.12,
-    loss=((35, 100, 230, 480, 950, 1900, 3800, 7300), (0.074, 0.026, 0.016, 0.0069, 0.0023, 0.00106, 0.00044, 0.00025)))
+    loss=((35, 100, 230, 480, 950, 1900, 3800, 7300), (0.074, 0.026, 0.016, 0.0069, 0.0023, 0.00106, 0.00044, 0.00025)),
+    late=0.0)                 # with the first choir: never after the next ones (docs/PATENTS.md, VS-P08)
 
 
 @dataclass(frozen=True)

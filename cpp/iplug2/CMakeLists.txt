@@ -34,11 +34,19 @@ if(WIN32 AND APP IN_LIST VIBESTRINGS_FORMATS)
   endif()
   # All in one folder with the adapter of RtAudio (public domain), so that no file finds an old header beside it.
   set(asio "${CMAKE_BINARY_DIR}/asio")
-  foreach(file common/asio.h common/asio.cpp common/asiosys.h common/asiodrvr.h common/iasiodrv.h
+  foreach(file common/asio.h common/asiosys.h common/asiodrvr.h common/iasiodrv.h
                host/asiodrivers.h host/asiodrivers.cpp host/ginclude.h host/pc/asiolist.h host/pc/asiolist.cpp)
     get_filename_component(name ${file} NAME)
     configure_file("${ASIO_SDK_DIR}/${file}" "${asio}/${name}" COPYONLY)
   endforeach()
+  # RtAudio keeps its own list of drivers and leaves `asioDrivers` empty: without this test, ASIOExit() crashes as soon as ASIO is chosen.
+  file(READ "${ASIO_SDK_DIR}/common/asio.cpp" text)
+  string(REPLACE "asioDrivers->removeCurrentDriver();"
+                 "if (asioDrivers) asioDrivers->removeCurrentDriver();   // test added by VibeStrings, 2026-12-29" fixed "${text}")
+  if(fixed STREQUAL text)
+    message(FATAL_ERROR "asio.cpp of this ASIO SDK is not as expected: ASIOExit() must be checked.")
+  endif()
+  file(CONFIGURE OUTPUT "${asio}/asio.cpp" CONTENT "${fixed}" @ONLY)
   foreach(name iasiothiscallresolver.h iasiothiscallresolver.cpp)
     configure_file("${RTAUDIO_DIR}/include/${name}" "${asio}/${name}" COPYONLY)
   endforeach()

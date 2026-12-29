@@ -137,9 +137,10 @@ def _keyboard(e):
 
 
 def _piano(e):
-    from ..exciters.action_noise import ActionNoise
+    from ..exciters.action_noise import PIANO, ActionNoise
     p, noise = _keyboard(e)
-    noise.bottom_delay = ActionNoise.bottom_delay
+    noise.action.late = PIANO.late
+    noise.bottom_delay = lambda speed: ActionNoise.bottom_delay(noise, speed)
     k = part(e, "keys")
     keys = k["number"].tolist()
     groups = {key: tuple(s for s in row if s >= 0) for key, row in zip(keys, k["strings"].tolist())}

@@ -258,7 +258,7 @@ class LivePiano(Keyboard):
         if len(self.board.p.axial):
             self.board.sim.axial_on[~self.first] = 0
         noise = self.piano.noise
-        self.later(max(0.0, noise.bottom_delay(speed)), lambda: self.noise.blow("bottom", k, speed / noise.action.bottom_speed))
+        self.later(noise.bottom_delay(speed), lambda: self.noise.blow("bottom", k, speed / noise.action.bottom_speed))
         if self.down[SUSTAIN]:
             self._sympathy(k)
 

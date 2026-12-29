@@ -50,7 +50,7 @@ of Google Patents, and **no official register was consulted**. "Close" means tha
 | US8530736 (Yamaha), 2031-12-02 | Delay loop, force on a support, body in modal coordinates, sound from the modes; **United States and Japan** | Each element of claims 1, 5 and 6 has a counterpart: 3, VS-P06 | **Close: the whole engine** |
 | EP3800630 (Casio), 2040-09-10 | Loops of two keys summed, own signal subtracted, result returned to the loop | The bridge gives each string its velocity minus the wave that arrived: 3, VS-P03 | **Close: every instrument with several strings, in force in France** |
 | US8895831 (Yamaha), 2030-10-07 | Damper coefficient varied in time from the key and the pedal | The piano damper lands in about 4 ms when the key or the pedal moves: 3, VS-P07 | **Uncertain: piano** |
-| US11961499 (Yamaha), 2040-04-15 | Two sounds per key whose order reverses with the acceleration of the key | Offline piano and harpsichord only: the key noise and a string change order with the speed: 3, VS-P08 | **Close, easy to avoid** |
+| US11961499 (Yamaha), 2040-04-15 | Two sounds per key whose order reverses with the acceleration of the key | The order never reverses since 2026-12-29, offline like in the plug-in: 3, VS-P08 | Element absent |
 | US11922911 (StaffPad), 2042-12-02 | One map per characteristic of the score, a ledger of levels of the dynamics | Lines of tempo and level in `notation/interpret.py`: 6.21 | **Uncertain: scores only** |
 | US8115092 (Yamaha), 2030-06-06 | String displacement **in modal coordinates**, and pressure by **convolution** with an impulse response | Neither is there: 3, VS-P02 | Two elements absent |
 | US7915515 (Modartt), 2027-10-20 | Frequency and damping of each **partial** computed beforehand; sound made of these partials | Strings are delay loops; no partial is computed for synthesis: 3, VS-P01 | Main element absent |
@@ -73,7 +73,7 @@ could not be read by a program: both have to be opened by hand ([EP20195432](htt
 | EP3800630 and US11562723 (Casio) | Yes | Smith published in 2005 the very junction that the engine uses, fourteen years before the priority | In force in France, Germany and Great Britain, and in the United States (4th-year fee paid on 2026-07-08): a specialist must confirm the argument |
 | US8530736 (Yamaha) | Yes | Two earlier publications, both more than a year before the filing in the United States | In force in the United States; Japan not read |
 | US8895831 (Yamaha, damper) | Piano only | **Possibly expired since 2026-11-25** | One look at Patent Center |
-| US11961499 (Yamaha, key noise) | No: the order never reverses in the plug-in | Nothing | Offline Python piano and harpsichord; avoided by using the timing of the plug-in |
+| US11961499 (Yamaha, key noise) | No | The Python program now has the timing of the plug-in: the order of the two sounds never reverses | Nothing on the main point; German and Japanese claims not read |
 | US11922911 (StaffPad) | No: it concerns scores, in Python only | Not read again (page not available) | Public release of the Python program |
 
 **Casio.** J. O. Smith, *Physical Audio Signal Processing*, [December 2005 edition](https://ccrma.stanford.edu/~jos/pasp05/Two_Ideal_Strings_Coupled.html), two strings on one bridge: the velocity of the bridge is a filter applied to the
@@ -315,13 +315,16 @@ coordinates or a convolution**, so the differences noted for VS-P02 do not help 
 decay of the first is controlled apart from that of the second, by the pedal or the release of the key; their timing depends on a physical quantity of the key press that **includes an acceleration**; the first sounds **before** the second when the
 acceleration is small and **after** it when it is large.
 
+**Before 2026-12-29:**
+
 - **Offline piano** (`exciters/action_noise.py`, `bottom_delay`): the noise of the key bottom comes 12 ms after the hammer when soft and 3 ms before it when loud, so the order reverses as in the claims, and the dampers act on the strings, not on this noise. The quantity is the
   speed of the hammer, from the MIDI velocity, not an acceleration: **the only difference seen.**
 - **Offline harpsichord, registrations with several choirs:** the noise comes 12 ms after the first choir at every speed, and the next choirs later when the key is slow (`STAGGER / speed`: 24 ms at 0.05 m/s,
   4 ms at 0.3 m/s. The noise is before the second choir when slow and after it when fast: the order reverses here too, from the speed of the jack.
 - **Play tab and plug-in:** on the piano the delay is never below zero (`max(0, ...)`); on the harpsichord the noise starts with the first choir. The order never reverses: that element is absent.
 - **For validity:** the reversal is a measured fact of the piano, published by Askenfelt and Jansson in [1990](https://www.speech.kth.se/music/5_lectures/askenflt/keybott.html).
-- **Proposed:** the timing of the Play tab offline too. The noise moves by 3 ms at most on loud piano notes, and by 12 ms on the harpsichord. Not done: it changes the sound, so it waits for Pierre.
+- **Changed on 2026-12-29:** offline has the timing of the Play tab and of the plug-in (`ActionNoise.bottom_delay`, never below zero; `late=0` for the harpsichord). The noise moved by 3 ms at most on loud piano notes, and by 12 ms on the harpsichord.
+  With a real piano it would come first on loud notes: do not put this back without a review.
 
 ## 4. Historical patent references — core synthesis
 

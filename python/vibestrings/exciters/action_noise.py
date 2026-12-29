@@ -22,6 +22,7 @@ class Action:
     bottom_speed: float      # m/s
     loss: tuple              # (Hz, loss factor of the modes)
     keys: tuple = ()         # keys of the rows of `bottom`; empty: one row for all of them
+    late: float = 0.012      # s, from a soft blow to the key bottom; 0: always together
 
 
 # Read between the partials of recorded notes and under them, then 4 dB less: the microphones of these notes are inside the piano.
@@ -69,10 +70,10 @@ class ActionNoise:
         """[sample, microphone] of one blow."""
         return (self.shares(kind, key, turn) @ self.modes).T
 
-    @staticmethod
-    def bottom_delay(speed):
-        """Time from the hammer blow to the key bottom, s: late when soft, early when loud (Askenfelt and Jansson)."""
-        return float(np.interp(np.log(speed), np.log((0.4, 1.2, 5.0)), (0.012, 0.0, -0.003)))
+    def bottom_delay(self, speed):
+        """Time from the blow to the key bottom, s: late when soft, together from mezzo forte on. Never before the blow, though a real
+        key is there up to 3 ms earlier when loud (Askenfelt and Jansson): an order that reverses is claimed (docs/PATENTS.md, VS-P08)."""
+        return float(np.interp(np.log(speed), np.log((0.4, 1.2)), (self.action.late, 0.0)))
 
     def render(self, frames, presses, level=1.0):
         """presses: (start, end, key, hammer speed). Returns [sample, microphone]."""

@@ -253,4 +253,5 @@ VibeStrings is under the GPL, version 3 only (`LICENSE`). What the binaries cont
 | Roboto font | Apache 2.0, compatible with the version 3 of the GPL |
 
 RtAudio, in iPlug2, comes with older copies of the ASIO files (1996 to 2013), which carry no license: `cpp/iplug2/CMakeLists.txt` puts those of the SDK in their place.
+One line of the `asio.cpp` of the SDK is changed during the build: a test without which the application stops as soon as ASIO is chosen.
 ASIO is a trademark of Steinberg Media Technologies GmbH: its name and logo have their own rules, in the SDK.

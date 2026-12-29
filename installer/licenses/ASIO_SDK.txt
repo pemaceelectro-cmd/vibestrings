@@ -1,5 +1,6 @@
 Steinberg ASIO SDK (standalone application only). VibeStrings uses it under the GPL version 3: see LICENSE.txt.
 ASIO is a trademark of Steinberg Media Technologies GmbH.
+Changed by VibeStrings on 2026-12-29: ASIOExit() in asio.cpp tests asioDrivers before using it.
 
 === Files of the folder common ===
 

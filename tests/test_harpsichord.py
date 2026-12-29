@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from vibestrings.calibration.pitch import cents, partial_frequency
+from vibestrings.exciters.action_noise import ActionNoise
 from vibestrings.instruments.harpsichord import (
     ACTION,
     FS,
@@ -183,6 +184,14 @@ def test_the_same_twice_and_in_stereo():
     presses = [HarpsichordPress(0.1, 0.4, 20), HarpsichordPress(0.2, 0.4, 60)]
     a, b = made.render(presses, 0.6, stereo=True), made.render(presses, 0.6, stereo=True)
     assert np.array_equal(a, b) and a.shape == (int(0.6 * FS), 2) and not np.array_equal(a[:, 0], a[:, 1])
+
+
+def test_the_noise_of_the_jacks_comes_with_the_first_choir():
+    """At every speed: its order with the next choirs never reverses (docs/PATENTS.md, VS-P08)."""
+    noise = ActionNoise(FS, action=ACTION)
+    for speed in (0.03, 0.12, 0.5):
+        x = noise.render(FS // 2, [(0.1, 0.4, 20, speed)])
+        assert np.flatnonzero(x.any(1))[0] == pytest.approx(0.1 * FS, abs=2)
 
 
 def test_the_noise_of_the_jacks_is_far_below_the_note():
