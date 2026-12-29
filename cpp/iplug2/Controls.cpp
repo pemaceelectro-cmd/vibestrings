@@ -320,6 +320,33 @@ void Plan::OnMouseUp(float, float, const IMouseMod&) {
   SetDirty(false);
 }
 
+// --- keyboard
+
+Keys::Keys(const IRECT& bounds, int lowest, int highest)
+    : IVKeyboardControl(bounds, lowest, highest, false, theme::kText, theme::kDark, theme::kAccent, theme::kEdge, theme::kDim) {}
+
+void Keys::Show(int lowest, int highest, int switches) {
+  switches_ = switches;
+  SetNoteRange(lowest, highest);
+  SetDirty(false);
+}
+
+/// As the keyboard of iPlug2 draws it, which has one colour for all the white keys and one for all the black ones.
+void Keys::Draw(IGraphics& g) {
+  const float bottom = mRECT.T + mRECT.H() * mBKHeightRatio;
+  const int count = mIsBlackKeyList.GetSize();
+  for (const bool black : {false, true})                             // the black keys lie over the white ones
+    for (int k = 0; k < count; ++k) {
+      if (mIsBlackKeyList.Get()[k] != black) continue;
+      const float left = mKeyXPos.Get()[k];
+      const IRECT key(left, mRECT.T, left + (black ? mBKWidthRatio * mWKWidth : mWKWidth), black ? bottom : mRECT.B);
+      const bool chooses = k < switches_;
+      g.FillRect(mPressedKeys.Get()[k] ? mPK_COLOR : chooses ? (black ? theme::kSwitchDark : theme::kSwitch) : (black ? mBK_COLOR : mWK_COLOR), key);
+      g.DrawRect(mFR_COLOR, key);
+    }
+  g.DrawRect(mFR_COLOR, mRECT);
+}
+
 // --- text
 
 Live::Live(const IRECT& bounds, const IText& style, std::function<Line()> say) : IControl(bounds), say_(std::move(say)) {

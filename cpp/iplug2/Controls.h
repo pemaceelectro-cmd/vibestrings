@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "IControl.h"
+#include "IVKeyboardControl.h"
 
 namespace controls {
 
@@ -139,6 +140,18 @@ private:
   IRECT room_;                                                       // the part of the room that is drawn
   float scale_ = 1.f;                                                // pixels per metre; kept while something is dragged
   bool cut_ = false;                                                 // the hall goes on below
+};
+
+/// The keyboard. The silent keys that choose the articulation have a colour of their own.
+class Keys final : public IVKeyboardControl {
+public:
+  Keys(const IRECT& bounds, int lowest, int highest);
+  /// The keys from `lowest` to `highest`, of which the first `switches` choose the articulation.
+  void Show(int lowest, int highest, int switches);
+  void Draw(IGraphics& g) override;
+
+private:
+  int switches_ = 0;
 };
 
 /// A line of text that follows what the plug-in says.

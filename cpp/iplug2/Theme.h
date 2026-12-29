@@ -17,6 +17,8 @@ inline const IColor kAccent{255, 191, 145, 99};
 inline const IColor kText{255, 238, 218, 193};
 inline const IColor kField{255, 36, 27, 21};
 inline const IColor kEdge{255, 107, 84, 66};
+inline const IColor kSwitch{255, 127, 156, 122};          // keys that choose the articulation
+inline const IColor kSwitchDark{255, 74, 97, 70};        // the black ones
 inline const IColor kDim{255, 179, 157, 134};
 inline const IColor kDark{255, 27, 20, 16};
 inline const IColor kError{255, 239, 154, 128};
