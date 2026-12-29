@@ -62,6 +62,8 @@ void StringKernel::prepare(const StringLayout& given, const Body& body, const Ta
   hammers.assign(layout.keyboard ? static_cast<std::size_t>(count) : 0, Hammer());
   now_.assign(static_cast<std::size_t>(count), Now{});
   awake_.assign(static_cast<std::size_t>(count), 0);
+  axes_.assign(static_cast<std::size_t>(count), layout.axes);
+  for (const SidewaysRow& row : sideways) axes_[static_cast<std::size_t>(row.string)] = 2;
 
   const std::size_t line = padded(layout.lineSize), square = padded(layout.squareSize), groups = padded(layout.groups);
   const std::size_t torsion = layout.keyboard ? 0 : line;
@@ -188,6 +190,12 @@ void StringKernel::solveMoving(Modes<T>& body) {
     waves_[r].slow += axial[r].highpass * (x - waves_[r].slow);
     pushed[axial[r].place] += axial[r].share * (x - waves_[r].slow);
   }
+  for (const SidewaysRow& row : sideways) {
+    if (strings[static_cast<std::size_t>(row.string)].resting) continue;
+    if (!push) std::fill(pushed, pushed + places, 0.0);
+    push = true;
+    pushed[row.place] += row.force * arrived_[static_cast<std::size_t>(2 * row.string + 1)];
+  }
   if (push)
     for (int j = 0; j < places; ++j) drop[j] += dot(moving.mobility[j], pushed, places);
   for (int j = 0; j < places; ++j) {
@@ -220,11 +228,11 @@ void StringKernel::solveAll(Modes<T>& body) {
 template <class T>
 void StringKernel::bridge(Modes<T>& body, int i, double* bodyOut, double* sideOut) {
   const int size = layout.lineSize, slow = static_cast<int>(position % size), fast = static_cast<int>(2 * position % size);
-  const int axes = layout.axes, awake = static_cast<int>(awake_.size());
+  const int awake = static_cast<int>(awake_.size());
   for (int one = 0; one < awake; ++one) {
     const int s = awake_[static_cast<std::size_t>(one)], d = sets[static_cast<std::size_t>(s)].dist;
     const StringState& x = strings[static_cast<std::size_t>(s)];
-    for (int a = 0; a < axes; ++a)
+    for (int a = 0; a < axes_[static_cast<std::size_t>(s)]; ++a)
       arrived_[static_cast<std::size_t>(2 * s + a)] =
           s < layout.fast ? x.r1[a][wrap(slow - d, size)]
                           : 0.5 * (x.r1[a][wrap(fast - d, size)] + x.r1[a][wrap(wrap(fast + 1, size) - d, size)]);
@@ -243,7 +251,7 @@ void StringKernel::bridge(Modes<T>& body, int i, double* bodyOut, double* sideOu
     const int s = awake_[static_cast<std::size_t>(one)], d = sets[static_cast<std::size_t>(s)].dist;
     StringState& x = strings[static_cast<std::size_t>(s)];
     if (x.resting) continue;                           // at rest: what leaves is lost, as in the damper
-    for (int a = 0; a < axes; ++a) {
+    for (int a = 0; a < axes_[static_cast<std::size_t>(s)]; ++a) {
       const auto j = static_cast<std::size_t>(2 * s + a);
       if (s < layout.fast) x.l1[a][slow] = bridgeSpeed_[j] - arrived_[j];
       else {
@@ -294,7 +302,7 @@ void StringKernel::read(int s, int i, long long step, int at, const Controls& c,
   lagrange5(now.delay - whole, taps);
   const int from = wrap(at - whole, size);
   now.wave[0] = now.wave[1] = 0.0;
-  for (int a = 0; a < layout.axes; ++a)
+  for (int a = 0; a < axes_[static_cast<std::size_t>(s)]; ++a)
     if (from >= 5) {
       const double* line = x.n2[a] + from;
       for (int m = 0; m < 6; ++m) now.wave[a] += taps[m] * line[-m];
@@ -352,7 +360,7 @@ void StringKernel::arrive(int s, int i, int at, const Controls& c) {
   Now& now = now_[static_cast<std::size_t>(s)];
   const int size = layout.lineSize, k = wrap(at - p.dist, size);
   x.lossAt = x.lossAt == 0 ? layout.taps - 1 : x.lossAt - 1;
-  for (int a = 0; a < layout.axes; ++a) {
+  for (int a = 0; a < axes_[static_cast<std::size_t>(s)]; ++a) {
     double* history = x.lossHistory[a];
     history[x.lossAt] = history[x.lossAt + layout.taps] = now.wave[a];
     x.n3[a][at] = -dot(p.loss, history + x.lossAt, p.taps) * (1.0 - x.absorb);      // rigid nut
@@ -561,7 +569,7 @@ void StringKernel::leave(int s, int i, int at, double t, const Controls& c, doub
     x.contactSpeed = u;
   }
   if (x.bowed) bow(s, i, at, t, c, close, gate > 0.0, rubbed);
-  for (int a = 0; a < layout.axes; ++a) {
+  for (int a = 0; a < axes_[static_cast<std::size_t>(s)]; ++a) {
     const double f = push * x.normal[a] + rubbed * x.bowDirection[a];
     const double speed = qd * (now.arriving[a][0] + now.arriving[a][1] + f / zz);
     x.r1[a][at] = speed - now.arriving[a][1];

@@ -108,6 +108,20 @@ KeyboardBank::KeyboardBank(const InstrumentFile& file) {
     axial.push_back(x);
   }
 
+  // Not in the files of the harpsichord, nor in those exported before 2026-12-29.
+  beside.assign(count, 0.0);
+  if (const auto on = file.integers("strings/sideways/string")) {
+    const auto force = numbers("strings/sideways/force");
+    askew = file.number("strings/sideways/angle");
+    if (force.size() != on.size()) throw std::runtime_error("the vibration along the board is not complete");
+    for (std::size_t r = 0; r < on.size(); ++r) {
+      if (on[r] < 0 || on[r] >= static_cast<std::int64_t>(count)) throw std::runtime_error("the vibration along the board is on a string that does not exist");
+      const auto s = static_cast<std::size_t>(on[r]);
+      sideways.push_back({static_cast<int>(s), place[s], force[r]});
+      beside[s] = force[r] / (2.0 * strings[s].impedance);
+    }
+  }
+
   const auto number = integers("keys/number"), group = integers("keys/strings");
   const auto hammer = file.numbers("keys/hammer"), absorption = file.numbers("keys/absorption");
   const auto damped = file.integers("keys/damped");
@@ -160,6 +174,7 @@ KeyboardStrings::KeyboardStrings(const KeyboardBank& bank, bool precise) : bank_
   const auto modes = static_cast<std::size_t>(bank.body.modes), count = bank.strings.size(), places = bank.load.size();
   kernel_.sets = bank.strings;
   kernel_.axial = bank.axial;
+  kernel_.sideways = bank.sideways;
   StringLayout layout = bank.layout;
   layout.precise = precise;
   ports_.resize(static_cast<int>(places), bank.body.modes);
@@ -242,6 +257,7 @@ void KeyboardStrings::refresh() {
     m.share[j] = bank_.strings[s].impedance / m.impedance[static_cast<std::size_t>(row)];
   }
   for (std::size_t r = 0; r < kernel_.axial.size(); ++r) kernel_.axial[r].place = std::max(0, index_[static_cast<std::size_t>(bank_.axial[r].place)]);
+  for (std::size_t r = 0; r < kernel_.sideways.size(); ++r) kernel_.sideways[r].place = std::max(0, index_[static_cast<std::size_t>(bank_.sideways[r].place)]);
   for (int j = 0; j < m.places; ++j) {
     double* row = weighted_[j];
     const double* port = ports_[j];
@@ -302,9 +318,9 @@ int KeyboardStrings::sounding() const {
 double KeyboardStrings::level(int s) const {
   const int size = bank_.layout.lineSize, n = std::min(bank_.strings[static_cast<std::size_t>(s)].period, size);
   int at = modulo(kernel_.position * (s >= bank_.layout.fast ? 2 : 1) - 1, size);
-  const double* line = state(s).r1[0];
+  const double *line = state(s).r1[0], *along = state(s).r1[1], share = bank_.beside[static_cast<std::size_t>(s)];
   double most = 0.0;
-  for (int k = 0; k < n; ++k, at = at ? at - 1 : size - 1) most = std::max(most, std::abs(line[at]));
+  for (int k = 0; k < n; ++k, at = at ? at - 1 : size - 1) most = std::max({most, std::abs(line[at]), share * std::abs(along[at])});
   return most;
 }
 
@@ -350,8 +366,10 @@ void KeyboardStrings::strike(const int* strings, int count, const KeyboardBank::
     wake(strings[j]);
     StringState& x = state(strings[j]);
     x.stage = Stage::Idle;
-    x.normal[0] = 1.0;
-    x.normal[1] = x.extension = x.contactSpeed = 0.0;
+    const double angle = bank_.beside[static_cast<std::size_t>(strings[j])] > 0.0 ? bank_.askew : 0.0;
+    x.normal[0] = std::cos(angle);
+    x.normal[1] = std::sin(angle);
+    x.extension = x.contactSpeed = 0.0;
   }
   if (const int r = bank_.axialOf[static_cast<std::size_t>(strings[0])]; r >= 0) kernel_.axialOn[static_cast<std::size_t>(r)] = 1;
 }

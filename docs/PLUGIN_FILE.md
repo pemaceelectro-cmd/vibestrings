@@ -111,6 +111,7 @@ The same names without sets, [string, …]. Strings from `first_fast` on are com
 |---|---|
 | `body/place`, `place_ports` [mode, place], `place_load` | Place of each string on the bridge, share of each mode there, impedance of the strings of a place. The solution for the strings that move is computed while playing, as in `live/keyboards.py` |
 | `axial/row`, `axial/law` | Waves along the strings of the piano |
+| `sideways/string`, `force`, `angle` | Piano, since 2026-12-28; may be absent. Strings that also vibrate along the board, force on the bridge per m/s of the wave that arrives (N s/m), angle of the hammer on them (rad). An engine that does not know them plays the notes with a shorter end |
 | `keys/number`, `keys/strings` [key, 3] | Key from 1; its strings, -1 where there are fewer |
 | `keys/hammer` [key, 4], `damped`, `absorption` | Piano: mass, stiffness, exponent, damping of the hammer; whether it has a damper, and what the damper takes |
 | `keys/choirs_apart`, `jacks/…` | Harpsichord: m between two choirs; per string, force and place of the quill, resistance and absorption of its damper, and seconds from the release of the key to each |

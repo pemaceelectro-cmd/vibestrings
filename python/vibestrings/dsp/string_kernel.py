@@ -27,6 +27,9 @@ the forces on all its strings are solved together, at the same sample.
 A string can also carry waves along its length, driven by the stretch of its transverse
 motion (`axial_step`). They push the bridge through a given share and take no energy back.
 
+The vibration along the plate can do the same (`sideways`): the bridge is rigid for it, so it lasts
+as long as the string alone, and a share of its force still shakes the body.
+
 All state is passed explicitly, so results do not depend on the block size.
 """
 from __future__ import annotations
@@ -390,7 +393,7 @@ def render(
     hammer_on, hammer_v, hammer_f,
     # state per string: share of the wave absorbed per round trip by a wide damper, and its target
     absorb, absorb_target,
-    # number of vibration axes computed: 1 leaves out the one along the plate
+    # number of vibration axes computed, per string: 1 leaves out the one along the plate
     axes,
     # first of the strings computed at twice the rate (ns: none)
     fast,
@@ -402,6 +405,9 @@ def render(
     # and coefficient of the high-pass on it;
     # mobility between the places of the bridge over one sample
     axial, axial_law, move_mobility,
+    # strings whose vibration along the plate pushes the bridge without being moved by it, one row each: string, place
+    # on the bridge; then force on the bridge / arriving wave (N s/m)
+    sideways, sideways_law,
     # state per row: 1 once struck, write index, waves arrived at the bridge (twice in a row),
     # slow part of the force, squared slopes, waves towards the bridge and away from it
     axial_on, axial_at, axial_history, axial_slow, axial_square, axial_near, axial_away,
@@ -492,7 +498,7 @@ def render(
                 # --- bridge: joint solution of all ports and body modes -------------
                 for one in range(awake_all):
                     s = awake[one]
-                    for j in range(2 * s, 2 * s + axes):
+                    for j in range(2 * s, 2 * s + axes[s]):
                         if s < fast:
                             a_in[j] = r1[j, wrap(slow_at - dist[s], size)]
                         else:               # mean of the two samples, see FAST strings above
@@ -523,6 +529,14 @@ def render(
                         axial_slow[r] += axial_law[r, 3] * (x - axial_slow[r])
                         pushed[axial[r, 3]] += axial_law[r, 2] * (x - axial_slow[r])
                         axial_at[r] = wrap(axial_at[r] + 1, 2 * axial[r, 1] + 1)
+                    for r in range(sideways.shape[0]):
+                        s = sideways[r, 0]
+                        if resting[s]:
+                            continue
+                        if not push:
+                            push = True
+                            pushed[:] = 0.0
+                        pushed[sideways[r, 1]] += sideways_law[r] * a_in[2 * s + 1]
                     if push:
                         for j in range(places):
                             for m in range(places):
@@ -552,7 +566,7 @@ def render(
                     s = awake[one]
                     if resting[s]:
                         continue            # at rest: what leaves is lost, as in the damper
-                    for j in range(2 * s, 2 * s + axes):
+                    for j in range(2 * s, 2 * s + axes[s]):
                         if s < fast:
                             l1[j, slow_at] = vb[j] - a_in[j]
                         else:
@@ -612,7 +626,7 @@ def render(
                 delay = max(floor, far_delay[s] + bend[s, i] - max(0.0, shift))
                 whole = int(np.floor(delay)) - 2
                 lagrange5(delay - whole, taps)
-                for ax in range(axes):
+                for ax in range(axes[s]):
                     j = 2 * s + ax
                     x = 0.0
                     for m in range(6):
@@ -735,7 +749,7 @@ def render(
                                 continue
                             o = g - centre               # samples towards the bridge
                             vin = 0.0
-                            for ax in range(axes):
+                            for ax in range(axes[s]):
                                 j = 2 * s + ax
                                 if o == 0:
                                     a = qd * (arriving[s, ax, 0] + arriving[s, ax, 1])
@@ -784,7 +798,7 @@ def render(
                             if o == 0:
                                 fb = f
                                 continue
-                            for ax in range(axes):
+                            for ax in range(axes[s]):
                                 j = 2 * s + ax
                                 x = f * bow_dir[s, ax] / zz
                                 if o > 0:
@@ -801,7 +815,7 @@ def render(
                             hair_x[s, g] = 0.0
                     tors_b[s, at] = from_n + ft / zt
                     tors_n[s, at] = from_b + ft / zt
-                for ax in range(axes):
+                for ax in range(axes[s]):
                     j = 2 * s + ax
                     fa = force * (nx if ax == 0 else ny) + fb * bow_dir[s, ax]
                     vs = qd * (arriving[s, ax, 0] + arriving[s, ax, 1] + fa / zz)
@@ -809,7 +823,7 @@ def render(
                     n2[j, at] = vs - arriving[s, ax, 0]
                 touch[s] += damp_c * (touch_target[s] - touch[s])
                 if touch[s] > 1e-6:
-                    rub(touch_at[s], touch[s] / zz, s, axes, at, size, dist[s], nut_gap[s], r1, l1, n2, n3)
+                    rub(touch_at[s], touch[s] / zz, s, axes[s], at, size, dist[s], nut_gap[s], r1, l1, n2, n3)
                 if stage[s] == PULLING and force >= gesture[s, 6]:
                     stage[s] = RELEASING
                     fade[s] = 0.0
@@ -835,7 +849,7 @@ def render(
         # --- pickups: velocity of the strings, read only -----------------------
         for r in range(read_string.shape[0]):
             s = read_string[r]
-            for ax in range(axes):
+            for ax in range(axes[s]):
                 j = 2 * s + ax
                 acc = 0.0
                 for m in range(read_weight.shape[1]):

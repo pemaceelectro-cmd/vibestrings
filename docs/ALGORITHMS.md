@@ -250,7 +250,7 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
   faster (`p` = 4.5 around C6). This makes the treble brighter when it is played louder, as on the recorded notes. Mean of A5, C6, D#6 and F#6, level of a partial against
   the fundamental, soft / medium / loud: second partial -29 / -21 / -16 dB, recorded -26 / -18 / -12, and -27 / -27 / -25 with the hammers used before; third partial
   -54 / -32 / -23, recorded -42 / -36 / -23, before -31 / -31 / -32. The light masses are assumed: they stand for all that this hammer does not have (width, shank). Felt damping `h` = 0.10 s/m is assumed. The strike point is 12 to 13 % of the length, as published.
-- **Unisons.** Strings are 0.35 cent apart (assumed) and always the same for a key. They push the
+- **Unisons.** Strings are 0.5 cent apart (assumed; 0.35 from D#6 up) and always the same for a key. They push the
   bridge together, then drift apart: the fast then slow decay described by Weinreich comes from this.
 - **Tuning.** Octaves are stretched on the partials of the strings: -3 cents at A0, 0 at A4, 16 at C7, 33 at C8. The bridge pulls strings that
   move together more than one alone, so `unison_offsets` puts the mean of partials 1 to 5 in tune. Seven keys tested: within 2.5 cents.
@@ -293,7 +293,13 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
 - **Strings at rest.** A string is no longer computed once its damper has taken 80 dB, or if it is damped and has not
   moved. It still loads the bridge like an endless string, but no longer answers to the others. It starts again, from rest,
   when it is struck or its damper is lifted. While the sustain pedal is down no string rests.
-- **One axis.** The soundboard has no motion along its plane, so the horizontal vibration of the strings, never heard, is left out (`planar=`).
+- **Vibration along the board** (`Sideways`, keys up to F#6). The blow of the hammer is 0.3 rad askew, so the strings also move along the board. The bridge is rigid for this motion, which lasts as long as the string
+  alone, but it rocks: 0.8 (bass) to 1.35 (F#4 to A5) of the force along the board also pushes across it, and nothing at the top. This is the slow end of the note described by Weinreich. It is computed on the first string of a key, for all of them, and does
+  not feel the bridge in return (its loss there is not computed); its pitch is within 3 cents of the note. Only the product of the angle and the share matters. Both are assumed and larger than on a real piano, as strings in tune with each other hold the
+  bridge and hide part of this force: the product is set on recorded notes.
+- **Slow end of the notes** (2026-12-28). Partials 1 to 8 of 30 held notes, median level against the start, recorded / model / model before. F#4 to F#5: -28 / -33 / -44 dB after 2 s and -40 / -43 / -63 after 5 s. D#3 to D#4: -35 / -33 / -40 after 5 s.
+  A5 to A6: -35 / -35 / -44 after 2 s. The level of the first half second is within 2 dB of what it was (`LIFT` in `tools/voice_piano.py`). Three changes: the vibration along the board, strings a little further apart (0.35 cent before), and a loss factor `eta_friction` of 0.3e-4 up to A5 instead of 0.6e-4 to 0.9e-4. Against that, A0 and C1 rang too long and
+  lose more (`air_excess`, assumed). A hammer that reaches the three strings one after the other (gaps up to 0.2 mm) was tried and changed little: left out. Compared with one recorded piano only. Still off: C2 falls too slowly in the first second, D#1 a little too fast.
 - **Shared bridge points.** The strings of a key meet the soundboard at the same point, solved once.
 - **Cost**, first 6 s of the Bach prelude, 122 strings, one core: 1.4 s per second of sound with the pedal, 0.65 without
   (3.9 before these five changes), plus about 13 s to prepare the instrument. The waves along the strings and the noise do not change it measurably.

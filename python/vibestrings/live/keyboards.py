@@ -80,6 +80,8 @@ class LiveBoard:
         self.spread = self.columns**2 * self.load              # damping of each mode by each place at rest
         self.den = 0.5 / prepared.cf
         self.num, self.k = prepared.cv * self.den, prepared.cq * self.den
+        self.beside = np.zeros(count)
+        self.beside[prepared.sideways[:, 0]] = prepared.sideways_law / (2 * prepared.z0[prepared.sideways[:, 0]])
         self.seen, self.nothing = None, {}
         self.refresh()
 
@@ -112,6 +114,8 @@ class LiveBoard:
         if len(p.axial):
             p.axial = self.full.axial.copy()
             p.axial[:, 3] = index[self.place[p.axial[:, 0]]]
+        if len(p.sideways):
+            p.sideways = np.stack([self.full.sideways[:, 0], index[self.place[self.full.sideways[:, 0]]]], 1)
 
     def rest(self, strings):
         """Stop computing strings that are no longer heard."""
@@ -119,10 +123,11 @@ class LiveBoard:
             self.sim.rest_in[s] = 1
 
     def level(self, s):
-        """Largest wave on a string over its last period, m/s."""
+        """Largest wave on a string over its last period, m/s. Along the board it counts for what the bridge feels of it."""
         sim, n = self.sim, int(self.p.period[s])
         size, at = sim.r1.shape[1], int(sim.pos[0]) * (2 if s >= self.p.first_fast else 1)
-        return np.max(np.abs(sim.r1[2 * s, (at - 1 - np.arange(min(n, size))) % size]))
+        last = (at - 1 - np.arange(min(n, size))) % size
+        return max(np.max(np.abs(sim.r1[2 * s, last])), self.beside[s] * np.max(np.abs(sim.r1[2 * s + 1, last])))
 
     def run(self, n):
         """[sample, left and right microphone] at 1 m, without the noise of the keys."""

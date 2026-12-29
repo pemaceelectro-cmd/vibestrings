@@ -41,6 +41,9 @@ struct KeyboardBank {
   std::vector<StringSet> strings;
   std::vector<AxialRow> axial;               // place: of the bridge
   std::vector<int> axialOf;                  // string: its row, or -1
+  std::vector<SidewaysRow> sideways;         // place: of the bridge
+  std::vector<double> beside;                // of each string: what the bridge feels of its motion along the board, share; 0: it has none
+  double askew = 0.0;                        // rad, blow of the hammer on these strings
   std::vector<int> place;                    // of each string on the bridge
   std::vector<double> load;                  // N s/m, strings of each place
   Table ports;                               // [place, mode]

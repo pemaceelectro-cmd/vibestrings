@@ -31,6 +31,9 @@ EVEN = (
     -6.0, -2.5, -1.4, 5.5, -1.7, 1.8, -3.3, -5.9, 1.2, -1.8, 5.4, -2.5, 3.9, 0.4, 1.1, 4.0, 4.0, 4.0, 5.2, 2.4, 6.5, 3.2,
     3.3, 2.3, 2.4, 1.2, 2.6, 1.0, -0.4, -0.5, -0.8, 5.2, 0.3, -3.6, -4.4, -5.0, -2.2, -3.9, -4.2, -3.4, -1.4, 0.6, -1.6, -1.8,
 )
+# Key, dB: what the vibration along the board and the smaller losses of the strings add to the first half second. Taken off, so that the
+# balance of the keyboard stays that of the recorded notes.
+LIFT = ((1, 4, 19, 25, 28, 40, 46, 58, 61, 64, 67), (0.3, 1.8, 1.9, 2.5, 1.8, 1.8, 2.8, 2.7, 1.6, 0.3, 0.0))
 APART, FREE = 1.8, 0.4           # rad: phase between the two microphones, and how far the fit may leave it
 KEEP, TURNS = 0.03, 40           # what holds the numbers down, turns of the fit
 
@@ -39,7 +42,7 @@ def target(key, f0, f):
     """dB. Under the note the board must be quiet: the blow of the hammer shakes it there."""
     octaves = np.log2(f / f0)
     level = np.interp(np.log(f), np.log([p[0] for p in LEVEL]), [p[1] for p in LEVEL])
-    level += np.asarray(EVEN)[key - 1] + np.interp(key, *TREBLE) * np.interp(octaves, (0.2, 0.9), (1, 0))
+    level += np.asarray(EVEN)[key - 1] - np.interp(key, *LIFT) + np.interp(key, *TREBLE) * np.interp(octaves, (0.2, 0.9), (1, 0))
     level += np.interp(key, *BASS) * np.clip(np.log2(f / 1800) / np.log2(5000 / 1800), 0, 1.3)
     return level + UNDER * np.interp(octaves, (-1.2, -0.4), (1, 0))
 
