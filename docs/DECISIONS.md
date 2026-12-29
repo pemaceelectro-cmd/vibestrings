@@ -192,4 +192,4 @@ two as expired; the first was not opened. None of this is a legal opinion.
 ### Exported instruments in the repository (2026-12-29)
 
 - **Asked by Pierre:** the `.vsinst` files of `instruments` are committed, so that the plug-in and the installer can be used without preparing them. Their `.bak` copies stay out.
-- **Cost:** about 10 MB for the 14 files, and as much again in the history each time that all of them are exported and committed.
+- **Cost:** about 8 MB for the 14 files, and as much again in the history each time that all of them are exported and committed.
