@@ -408,7 +408,7 @@ void VibeStrings::Layout(IGraphics* graphics) {
   area.ReduceFromTop(10.f);
   const IRECT status = area.ReduceFromBottom(22.f);
   area.ReduceFromBottom(6.f);
-  graphics->AttachControl(new IVKeyboardControl(area.ReduceFromBottom(118.f), 36, 84, false, theme::kText, theme::kDark, theme::kAccent, theme::kEdge, theme::kDim), kTagKeyboard);
+  graphics->AttachControl(new Keys(area.ReduceFromBottom(118.f), 36, 84), kTagKeyboard);
   area.ReduceFromBottom(10.f);
   const IRECT around = area.ReduceFromBottom(196.f);
   area.ReduceFromBottom(10.f);
@@ -419,7 +419,7 @@ void VibeStrings::Layout(IGraphics* graphics) {
 
   // Everything has its place in Arrange(), once the instrument is known.
   const IRECT anywhere = row_.GetFromLeft(74.f);
-  articulations_ = graphics->AttachControl(new Menu(anywhere, "Articulation", "The keys under the lowest note of the instrument choose it too, without a sound.",
+  articulations_ = graphics->AttachControl(new Menu(anywhere, "Articulation", "The green keys under the lowest note of the instrument choose it too, without a sound.",
       [this] { return capital(vs::nameOf(static_cast<vs::Articulation>(GetParam(kArticulation)->Int()))); },
       [this] {
         std::vector<std::string> names;
@@ -608,8 +608,8 @@ void VibeStrings::Arrange() {
   }
   if (now) {
     const int first = vs::MidiMap(*now).firstSwitch;
-    auto* keys = graphics->GetControlWithTag(kTagKeyboard)->As<IVKeyboardControl>();
-    keys->SetNoteRange(first >= 0 ? first : now->lowest, now->highest);
+    auto* keys = graphics->GetControlWithTag(kTagKeyboard)->As<controls::Keys>();
+    keys->Show(first >= 0 ? first : now->lowest, now->highest, first >= 0 ? static_cast<int>(now->articulations.size()) : 0);
   }
   graphics->SetAllControlsDirty();
 }
