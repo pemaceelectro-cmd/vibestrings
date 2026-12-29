@@ -5,7 +5,7 @@ VibeStrings in a host: VST3, CLAP, and a standalone application, for Windows. It
 
 ## Use
 
-1. In the Play tab of VibeStrings, "Export to plug-in…", or `python python/tools/export_plugin.py --all -o exported`.
+1. In the Play tab of VibeStrings, "Export to plug-in…", or `python python/tools/export_plugin.py --all`. The files go to the folder `instruments` at the root of the repository, unless another one is chosen.
 2. Load the plug-in on an instrument track, press "Open…" and choose the `.vsinst` file, or drop it on the window. `<`, `>` and the list go through the
    other instruments of the same folder.
 

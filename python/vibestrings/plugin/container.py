@@ -18,6 +18,7 @@ import numpy as np
 MAGIC = b"VibeStr\x1a"
 VERSION = 1              # of the layout and of the meaning of the names: any change that an older reader would get wrong raises it
 SUFFIX = ".vsinst"
+FOLDER = Path(__file__).resolve().parents[3] / "instruments"      # where the exported instruments go, unless told otherwise
 HEADER, ENTRY = struct.Struct("<8sIIQI36x"), struct.Struct("<64sII4QQQ8x")
 ALIGN = 64
 FLOAT, INTEGER, TEXT = 1, 2, 3
@@ -103,4 +104,4 @@ def read(path):
     return unpack(Path(path).read_bytes())
 
 
-__all__ = ["SUFFIX", "VERSION", "FileError", "pack", "read", "unpack", "write"]
+__all__ = ["FOLDER", "SUFFIX", "VERSION", "FileError", "pack", "read", "unpack", "write"]

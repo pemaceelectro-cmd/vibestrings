@@ -5,7 +5,7 @@ The plug-in is described in `docs/PLUGIN.md`.
 
 | | |
 |---|---|
-| Written by | "Export to plug-in…" in the Play tab, or `python python/tools/export_plugin.py violin grand_piano -o exported` (`--all`: every instrument) |
+| Written by | "Export to plug-in…" in the Play tab, or `python python/tools/export_plugin.py violin grand_piano` (`--all`: every instrument), in the folder `instruments` at the root of the repository, which Git ignores |
 | Layout | `python/vibestrings/plugin/container.py` |
 | Meaning | `python/vibestrings/plugin/export.py` |
 | Read in C++ by | `cpp/adapters/InstrumentFile.h`: header only, C++17, no dependency |

@@ -8,7 +8,7 @@ from tkinter import filedialog, ttk
 from ..audition import note_name, note_number
 from ..live.midi import Mapping
 from ..live.server import RATES, SIZES, Remote
-from ..plugin.container import SUFFIX
+from ..plugin.container import FOLDER, SUFFIX
 from ..presets.fields import PresetError
 from ..progress import Step
 from .theme import ACCENT, BACK, DARK, EDGE, TEXT
@@ -394,8 +394,12 @@ class PlayTab(ttk.Frame):
         except PresetError as error:
             self.app.error(f"Not exported: {error}")
             return
-        path = filedialog.asksaveasfilename(parent=self, title="Export to plug-in", initialfile=editor.doc["id"] + SUFFIX, defaultextension=SUFFIX,
-                                            filetypes=[("VibeStrings instrument", "*" + SUFFIX)])
+        try:
+            FOLDER.mkdir(exist_ok=True)
+        except OSError:
+            pass                             # the window then opens where the system wants
+        path = filedialog.asksaveasfilename(parent=self, title="Export to plug-in", initialdir=FOLDER, initialfile=editor.doc["id"] + SUFFIX,
+                                            defaultextension=SUFFIX, filetypes=[("VibeStrings instrument", "*" + SUFFIX)])
         if not path:
             return
         if self.loaded is not None and self.loaded != text:      # preparing another one would make the sound stutter
