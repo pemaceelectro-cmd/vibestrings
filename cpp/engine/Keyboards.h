@@ -134,7 +134,6 @@ private:
   void lay(int row, bool forced);
   void apply(int s, int row, bool quill);
   void fall(int row);
-  void sympathy(int row);
   void sustain(bool on);
   void sostenuto(bool on);
   void listen();
@@ -144,7 +143,6 @@ private:
   KeyNoise noise_;
   Random chance_{61};                        // for the round robin
   std::vector<int> held_;                    // number of the press, 0: up
-  std::vector<int> order_;                   // keys that are down, oldest first
   std::vector<char> kept_, waiting_;         // by the sostenuto pedal; harpsichord: keys up, held by the pedal
   int press_ = 0, most_, limit_, look_ = 0, wait_ = 0;
   bool sustain_ = false, sostenuto_ = false, soft_ = false;

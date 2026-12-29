@@ -24,7 +24,7 @@ The session of the host holds the whole instrument (0.3 to 1 MB): it opens on an
 | Room, its level, microphones, seat | | See below |
 | Bend range | Pitch wheel | Two semitones at most. The keyboards do not bend |
 | Volume | 7 | Of the output |
-| | 64, 66, 67 | Sustain; sostenuto and soft for the piano |
+| | 64, 66, 67 | Sustain: holds the keys that are played, and frees no other string; sostenuto and soft for the piano |
 | | 120, 123 to 127; 121 | Everything stops; wheel and sustain at rest |
 
 A click on the value of a knob types it; a double click gives back the default. Every control but the pedals is a parameter of the host.
