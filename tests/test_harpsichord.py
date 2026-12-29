@@ -16,6 +16,8 @@ from vibestrings.instruments.harpsichord import (
     HarpsichordSettings,
     jack_speed,
 )
+from vibestrings.live import rig
+from vibestrings.live.keyboards import LiveNoise
 from vibestrings.model import harpsichord as model
 from vibestrings.resonators.harpsichord_board import HarpsichordBoard, harpsichord_body
 
@@ -227,3 +229,36 @@ def test_refusals(tmp_path):
         harpsichord_midi.load(path)
     kept, = harpsichord_midi.load(path, skip_unplayable=True)
     assert kept.key == 32 and kept.start == pytest.approx(harpsichord_midi.LEAD) and kept.end - kept.start == pytest.approx(0.5)
+
+
+def test_live_blows_fade_one_by_one_like_the_rendered_ones():
+    noise = Harpsichord((32,)).noise
+    live, out = LiveNoise(noise, 1.0), np.zeros((70000, 2))
+    blows, expected, done = {300: "bottom", 9000: "return", 9100: "settle", 25000: "bottom"}, np.zeros((70000, 2)), 0
+    for turn, at in enumerate((*blows, len(out))):
+        while done < at:
+            n = min(256, at - done)
+            live.add(out[done:done + n])
+            done += n
+        if at in blows:
+            x = noise.blow(blows[at], 32, turn + 1)
+            live.blow(blows[at], 32)
+            expected[at:at + len(x)] += x
+    np.testing.assert_allclose(out, expected, atol=1e-12)
+    assert not live.state.any()
+
+
+def test_the_release_is_the_same_live_and_in_a_piece():
+    """A piece only has the strings of its keys, live has them all: the board falls silent as fast."""
+    fs, start, held, speed = 48000, 0.1, 0.192, jack_speed(110)
+    keys = (8, 15, 20, 24, 27, 29, 31, 32, 34, 36, 39, 41, 44, 46, 48, 49, 51, 56)
+    piece = Harpsichord(keys).render([HarpsichordPress(start, start + held, 32, speed)], 1.0, noise=0, stereo=True)[int(start * fs):]
+    clock = rig.Clock(rig.Kit("harpsichord", fs, {"harpsichord": Harpsichord(range(1, 62))}, lowest=29, highest=89, stereo=True), 256)
+    clock.voice.noise.level = 0.0
+    clock.voice.note_on(60, 110)
+    live = [clock.run(held)]
+    clock.voice.note_off(60)
+    live = np.concatenate([*live, clock.run(0.6)], 1).T
+    for after in (0.05, 0.1, 0.2, 0.3, 0.5):
+        a, b = (np.sqrt(np.mean(x[int((held + after) * fs):][:3840] ** 2)) for x in (live, piece))
+        assert abs(20 * np.log10(a / b)) < 3, after

@@ -98,6 +98,9 @@ private:
 };
 
 /// Noise of the keys: wooden modes that all the blows set in motion.
+/** Noise of the keys: one bank of modes that all the blows set in motion.
+    A blow is full for 0.42 s, then fades along half a cosine and is over at 0.7 s, as in the Python engine. Half a cosine is the sum of three
+    modes: half of the blow as it was, and two quarters a little higher and a little lower. Two more banks are enough, however many blows ring. */
 class KeyNoise {
 public:
   explicit KeyNoise(const KeyboardBank& bank);
@@ -107,8 +110,15 @@ public:
 
 private:
   const KeyboardBank& bank_;
-  Buffer turnRe_, turnIm_, re_[2], im_[2];
-  int left_ = 0;
+  static constexpr int kBlows = 256;         // that ring together: over 100 notes per second
+  void put(int stage, long long blow);
+  std::size_t modes_;
+  Buffer turnRe_, turnIm_, re_[2], im_[2];   // the bank, then the two beside it
+  Buffer thenRe_[2], thenIm_[2];             // what a mode has become when its blow starts to fade, and when it is over
+  int when_[2];                              // samples after a blow
+  Buffer start_;                             // [blow, microphone, mode], in a ring
+  std::vector<long long> at_;                // sample of each blow
+  long long now_ = 0, blows_ = 0, full_ = 0, fading_ = 0;      // blows given; first one still full; first one still heard
   Random random_{88};
 };
 
