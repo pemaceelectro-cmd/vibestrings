@@ -115,6 +115,7 @@ GUITAR_MODES = (
 # Folk guitar with steel strings. Frequencies: modal analysis of one large flat-top guitar
 # (Russell, Penn State). Peaks: main top mode below that of the best factory steel-string
 # guitars, 0.012 s/kg times Q (Gore); the others are assumed, and so are Q and radiation areas.
+# The gain on the radiation of the plate is set on recorded guitars (docs/ALGORITHMS.md).
 FOLK_GUITAR_MODES = (
     (103.0, 22.0, 0.075, None, 0),      # A0
     (188.0, 15.0, 0.110, 0.040, 0),     # top with air
@@ -151,10 +152,12 @@ class GuitarBody:
     plate_from: float = 450.0       # Hz
     max_freq: float = 9000.0
     edits: tuple = ()               # (((m, n), (freq, Q, mass, lift, turn, radiation)), ...)
+    radiation_trim: tuple = ()      # (Hz, dB) points: gain on the radiation of the plate modes
 
 
 GUITAR_BODY = GuitarBody()
-FOLK_GUITAR_BODY = GuitarBody(modes=FOLK_GUITAR_MODES, bridge_mass=0.025, share=0.34)
+FOLK_GUITAR_BODY = GuitarBody(modes=FOLK_GUITAR_MODES, bridge_mass=0.025, share=0.34,
+                              radiation_trim=((450, 0), (1200, 2), (1850, 8), (2600, 3), (3800, 11), (5500, 9), (9000, 8)))
 
 
 def guitar_plate_modes(spec):
@@ -176,6 +179,8 @@ def guitar_plate_modes(spec):
             wx = _sin_integral(m, a, k_air * np.sin(np.radians(20)))
             wy = _sin_integral(n, b, k_air * np.sin(np.radians(25)))
             weight = wx * wy
+            if spec.radiation_trim:
+                weight *= 10 ** (np.interp(np.log(f), np.log([p[0] for p in spec.radiation_trim]), [p[1] for p in spec.radiation_trim]) / 20)
             keys.append((m, n))
             rows.append(_changed(spec.edits, (m, n), (
                 f, 1 / _plate_loss(spec, f), modal_mass,

@@ -595,7 +595,21 @@ are typed constants: medians for the guitar, rounded averages for the violin.
 steel-string guitars; the other levels, Q, radiation, bridge mass and brace share are assumed. The strings are steel (B, E) and
 phosphor bronze presets with the published gauges and tensions of a light set (.012 to .053); core sizes are assumed. Losses are those of new strings: air as for a thin
 cylinder (`air_excess_m` 0, against 0.2 mm for nylon and gut), bending 1e-3 for the steel as Woodhouse et al. take for a banjo, 3e-3 for the bronze (assumed), friction
-6e-5 and 8e-5 (assumed; Woodhouse et al. take 3e-5). A hard pick (0.06 mm of slip instead of 0.10, assumed) leaves the string sooner. `render_folk_guitar.py` plays a short original piece with picks.
+6e-5 and 8e-5 (assumed; Woodhouse et al. take 3e-5). A hard pick (0.025 mm of slip instead of 0.10) leaves the string sooner: see the next table. `render_folk_guitar.py` plays a short original piece with picks.
+
+The treble of the folk guitar is set on GuitarSet (Xi et al. 2018, CC BY 4.0, one microphone in front of the guitar): 13 solos by six players, whose
+notes are played again by the model and compared one by one (first half second, whole note as reference). Two values were changed: the slip of
+the hard pick, 0.025 mm instead of 0.06, which acts most on the low strings, and `radiation_trim`, a gain on the radiation of the plate modes (up to 11 dB, near 3.8 kHz).
+It must be large to be heard: above 2 kHz the entered low modes keep a constant level that covers the plate.
+Gap with the recordings, mean of the players' medians, in dB:
+
+| Hz | 80-300 | 300-1000 | 1000-1500 | 1500-2200 | 2200-3200 | 3200-4600 | 4600-6500 | 6500-9000 | 9000-13000 |
+|---|---|---|---|---|---|---|---|---|---|
+| Before | 0 | 2 | -2 | -5 | -3 | -7 | -4 | -5 | -8 |
+| After | 0 | 2 | -1 | -3 | 1 | -2 | 0 | 0 | -1 |
+
+The players differ from each other by 10 to 18 dB above 4 kHz (pick, strings, place of the hand), so this is an average guitar. On the two lowest strings, above 6.5 kHz,
+the model stays about 24 dB too weak.
 
 Next to a body resonance the bridge pulls the fundamental of a note and not its other partials. On both guitars,
 `pluck_midi.by_ear` therefore puts partials 1 to 5 in tune on average instead of the fundamental: offsets reach 20 cents,

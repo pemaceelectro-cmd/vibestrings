@@ -126,7 +126,8 @@ def body_parameters(s):
                     bridge=dict(mass_kg=s.bridge_mass, gyration_m=s.bridge_radius, along=s.bridge_place[0],
                                 across=s.bridge_place[1], offset_m=s.bridge_offset, motion_share=s.share),
                     string_height_m=s.string_height, string_spacing_m=s.string_spacing, plate_from_hz=s.plate_from,
-                    max_frequency_hz=s.max_freq, modes=modes("guitar", s.modes), edited_modes=[])
+                    max_frequency_hz=s.max_freq, **({"radiation_trim": pairs(s.radiation_trim)} if s.radiation_trim else {}),
+                    modes=modes("guitar", s.modes), edited_modes=[])
     if isinstance(s, mb.SolidBody):
         return dict(kind="solid", length_m=s.length, conductance_s_per_kg=s.conductance, bridge_share=s.bridge,
                     side_share=s.side, modes=modes("solid", s.modes))

@@ -70,6 +70,8 @@ class BodyEditor(Editor):
         for key, unit, low, high in bodies.CURVES[bodies.kind_of(doc)]:
             scale, shown = (1e6, "×10⁻⁶ s/kg") if key == "mobility" else (100.0, "%") if key == "loss" else (1.0, unit)
             points = get(doc, ("parameters", key), [])
+            if not points:
+                continue
             groups.append((CURVE_NAMES[key], tuple(
                 Field((key, i, 1), f"{hz:g} Hz", shown, low, high, scale, log=key != "radiation_trim") for i, (hz, _) in enumerate(points))))
         return groups

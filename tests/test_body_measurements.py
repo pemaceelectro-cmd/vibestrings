@@ -3,6 +3,8 @@
 Third-octave averages of |velocity/force| at the bridge, in dB re 1 m/s/N, computed once from
 published data sets (docs/ALGORITHMS.md, "Bodies against measurements").
 """
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -54,3 +56,13 @@ def test_cello_main_mode_level():
     body, f = mb.cello_like_body(4), np.linspace(160, 185, 500)
     peaks = [body.admittance(f, 48000, p, p).real.max() for p in (1, 3, 5, 7)]
     assert 0.09 < np.mean(peaks) < 0.19
+
+
+def test_the_trim_of_a_guitar_only_changes_the_sound_of_its_plate():
+    trimmed, plain = mb.guitar_body(mb.FOLK_GUITAR_BODY, 6), mb.guitar_body(replace(mb.FOLK_GUITAR_BODY, radiation_trim=()), 6)
+    assert np.array_equal(trimmed.freq, plain.freq) and np.array_equal(trimmed.ports, plain.ports)      # what the strings feel
+    low = len(mb.FOLK_GUITAR_MODES)
+    assert np.array_equal(trimmed.radiation[:low], plain.radiation[:low])
+    f = np.geomspace(3200, 4600, 200)
+    power = [np.mean(np.abs(mb.radiated(b, f, 0)) ** 2) for b in (trimmed, plain)]
+    assert 2 < 10 * np.log10(power[0] / power[1]) < 8

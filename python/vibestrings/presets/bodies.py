@@ -130,7 +130,7 @@ GROUPS = {
         ("Microphones", tuple(Field(("microphones_m", i, j), f"{side} {axis}", "m", -5.0 if j < 2 else 0.02, 5.0)
                               for i, side in enumerate(("Left", "Right")) for j, axis in enumerate(("across", "along", "height"))))),
 }
-CURVES = {"bowed": (("radiation_trim", "dB", -60.0, 60.0),), "guitar": (), "solid": (),
+CURVES = {"bowed": (("radiation_trim", "dB", -60.0, 60.0),), "guitar": (("radiation_trim", "dB", -60.0, 60.0),), "solid": (),
           "soundboard": (("mobility", "s/kg", 1e-7, 1.0), ("loss", "loss factor", 1e-4, 1.0), ("radiation_trim", "dB", -100.0, 60.0))}
 
 
@@ -194,7 +194,7 @@ def spec_of(doc):
         kind, p = kind_of(doc), doc["parameters"]
         for _, group in fields(doc):
             check_fields(group, p)
-        curves = {c[0]: _curve_points(p, *c) for c in CURVES[kind]}
+        curves = {c[0]: _curve_points(p, *c) for c in CURVES[kind] if kind != "guitar" or c[0] in p}       # a guitar may have none
         modes, edits = _entered(kind, p), _edits(kind, p)
         return {"bowed": _bowed, "guitar": _guitar, "solid": _solid, "soundboard": _soundboard}[kind](p, modes, edits, curves)
     except (KeyError, TypeError, AttributeError) as error:
@@ -236,7 +236,7 @@ def _guitar(p, modes, edits, curves):
         bridge_offset=b["offset_m"], bridge_mass=b["mass_kg"], bridge_radius=b["gyration_m"], share=b["motion_share"],
         string_height=p["string_height_m"], string_spacing=p["string_spacing_m"],
         loss=(p["loss_factor"], p["loss_factor_per_khz"]), plate_from=p["plate_from_hz"], max_freq=p["max_frequency_hz"],
-        edits=edits)
+        edits=edits, radiation_trim=curves.get("radiation_trim", ()))
 
 
 def _solid(p, modes, edits, curves):
