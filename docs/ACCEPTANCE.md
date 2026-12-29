@@ -22,7 +22,7 @@ The figures come from `docs/ALGORITHMS.md` and `docs/PLUGIN.md`, where the condi
 | Room with one common late network, microphones, stereo mix | yes | In the plug-in without spot microphones, see `PATENTS.md` 6.17 |
 | Four quality levels, adaptive oversampling, load management | no | One quality. Strings at rest are not computed, and the keyboards let their weakest strings go when the load is high |
 | CPU and latency measures, automatic tests, documentation in English | yes | |
-| Distribution that respects licenses | no | The license is not chosen, and `PATENTS.md` asks for a professional review first |
+| Distribution that respects licenses | no | GPL v3, with compatible libraries (`PLUGIN.md`, "Licenses"); but `PATENTS.md` asks for a professional review first |
 | C++ engine and plug-in formats | partly | VST3, CLAP and standalone on Windows. No divisi, no orchestra, no spot microphone |
 
 ## Tests (section 19.1)

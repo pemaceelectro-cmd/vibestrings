@@ -50,7 +50,7 @@ of Google Patents, and **no official register was consulted**. "Close" means tha
 | US8530736 (Yamaha), 2031-12-02 | Delay loop, force on a support, body in modal coordinates, sound from the modes; **United States and Japan** | Each element of claims 1, 5 and 6 has a counterpart: 3, VS-P06 | **Close: the whole engine** |
 | EP3800630 (Casio), 2040-09-10 | Loops of two keys summed, own signal subtracted, result returned to the loop | The bridge gives each string its velocity minus the wave that arrived: 3, VS-P03 | **Close: every instrument with several strings, in force in France** |
 | US8895831 (Yamaha), 2030-10-07 | Damper coefficient varied in time from the key and the pedal | The piano damper lands in about 4 ms when the key or the pedal moves: 3, VS-P07 | **Uncertain: piano** |
-| US11961499 (Yamaha), 2040-04-15 | Two sounds per key whose order reverses with the acceleration of the key | Offline piano and harpsichord only: the key noise and a string change order with the speed: 3, VS-P08 | **Close, easy to avoid** |
+| US11961499 (Yamaha), 2040-04-15 | Two sounds per key whose order reverses with the acceleration of the key | The order never reverses since 2026-12-29, offline like in the plug-in: 3, VS-P08 | Element absent |
 | US11922911 (StaffPad), 2042-12-02 | One map per characteristic of the score, a ledger of levels of the dynamics | Lines of tempo and level in `notation/interpret.py`: 6.21 | **Uncertain: scores only** |
 | US8115092 (Yamaha), 2030-06-06 | String displacement **in modal coordinates**, and pressure by **convolution** with an impulse response | Neither is there: 3, VS-P02 | Two elements absent |
 | US7915515 (Modartt), 2027-10-20 | Frequency and damping of each **partial** computed beforehand; sound made of these partials | Strings are delay loops; no partial is computed for synthesis: 3, VS-P01 | Main element absent |
@@ -62,6 +62,39 @@ of Google Patents, and **no official register was consulted**. "Close" means tha
 **France:** of the five first families, only EP3800630 has a member in force there according to Google Patents. The others are listed in the United States, with Japan for the two of VS-P06 and VS-P08, and Germany for VS-P08.
 
 An absent element is a good sign, not a clearance: equivalents and dependent claims are for a specialist. The five first lines are the questions to give to one, **before any public distribution**.
+
+### 1.2 Second look at the five patents (2026-12-29)
+
+Claims of US8530736, EP3800630, US8895831 and US11562723 read again on Google Patents, and earlier publications sought. An engineer's reading, not a legal opinion. The European register and the USPTO Patent Center
+could not be read by a program: both have to be opened by hand ([EP20195432](https://register.epo.org/application?number=EP20195432), and [Patent Center](https://patentcenter.uspto.gov/) for application 13/314,563).
+
+| Patent | In the installer? | What is new | What remains |
+|---|---|---|---|
+| EP3800630 and US11562723 (Casio) | Yes | Smith published in 2005 the very junction that the engine uses, fourteen years before the priority | In force in France, Germany and Great Britain, and in the United States (4th-year fee paid on 2026-07-08): a specialist must confirm the argument |
+| US8530736 (Yamaha) | Yes | Two earlier publications, both more than a year before the filing in the United States | In force in the United States; Japan not read |
+| US8895831 (Yamaha, damper) | Piano only | **Possibly expired since 2026-11-25** | One look at Patent Center |
+| US11961499 (Yamaha, key noise) | No | The Python program now has the timing of the plug-in: the order of the two sounds never reverses | Nothing on the main point; German and Japanese claims not read |
+| US11922911 (StaffPad) | No: it concerns scores, in Python only | Not read again (page not available) | Public release of the Python program |
+
+**Casio.** J. O. Smith, *Physical Audio Signal Processing*, [December 2005 edition](https://ccrma.stanford.edu/~jos/pasp05/Two_Ideal_Strings_Coupled.html), two strings on one bridge: the velocity of the bridge is a filter applied to the
+sum of the waves of the strings, `Vb = Hb (R1 V1+ + R2 V2+)`, and each string receives `v- = vb - v+`, its own wave subtracted. This is what `string_kernel.py` and `StringKernel.cpp` compute, the filter being the modes of the body.
+
+- If claim 1 is read broadly enough to cover the engine, it seems to cover that text too, which bears on its validity. If it is read narrowly, as its description shows it (the sum of the loops minus one's own, so that only the *other* notes return), the engine differs:
+  `vb` still holds the answer of the body to the string itself, and the subtraction is the reflection that closes the loop, not the removal of one's own share.
+- The examiner cited EP0459393 (Yamaha, 1990: two string loops that feed each other). Smith's text is not in the list of citations of Google Patents. No opposition was filed and the time for it is over: a dispute would go through a court.
+- The text says "keys": two notes held together, on any instrument of the plug-in.
+
+**Yamaha, whole engine.** The application was filed in the United States on 2011-12-02, before the law of 2013. Under that law ([35 USC 119(a)](https://bitlaw.com/source/35usc/119-(pre-AIA).html)), a publication more than one year before the *American* filing
+counts against the patent whatever the Japanese priority date. This corrects what VS-P06 said before.
+
+- Bank and Karjalainen, DAFx-10, 6 to 10 September 2010: almost fifteen months before. Waveguide string with loss filters, bridge as a sum of modes, one second-order filter per mode driven by the forces (section 3.2, equations 5a and 5b), wave returned to the string,
+  sound taken from the velocity of the bridge. It does not say "modal coordinates", but each filter is the equation of motion of one mode.
+- J. Woodhouse, [On the synthesis of guitar plucks](https://euphonics.org/wp-content/uploads/2022/03/Guitar_I.pdf), Acta Acustica 90, 2004, section 2.4: waveguide string, and body resonances put in with recursive filters, "one per mode". He found the method often unstable.
+- Whether one of them shows *every* element of claim 1 is the question for a specialist.
+
+**Yamaha, damper.** Granted on 2014-11-25. The 12th-year fee was due by 2026-05-25, or with a surcharge until 2026-11-25. A reminder was mailed on 2026-07-13, so it was not paid then, and Google Patents shows nothing after. If it was not paid, the patent has expired.
+
+**What this changes.** For the plug-in, the question for a specialist comes down to two families, with documents to show for each. It is not a clearance: the engine still resembles the claims, and only a court, or a qualified opinion, can say that a patent does not hold.
 
 ## 2. Legal scope and research methodology
 
@@ -259,7 +292,7 @@ Claim 2 (motion of the support fed back to the loop) also has a counterpart. Cla
 **For validity**, published before the priority of 2010-12-02 and to be compared by a specialist:
 
 - B. Bank and M. Karjalainen, [Passive admittance matrix modeling for guitar synthesis](https://www.dafx.de/paper-archive/2010/DAFx10/BankKarjalainen_DAFx10_P60.pdf), DAFx-10, 6 to 10 September 2010: strings as digital waveguides with loss filters, bridge
-  as a sum of second-order modal filters, reflected wave returned to the strings, output taken as the bridge velocity. **The closest found.** It is less than three months older, and US law before 2013 could let the inventors show an earlier invention.
+  as a sum of second-order modal filters, reflected wave returned to the strings, output taken as the bridge velocity. **The closest found.** Less than three months before the priority, but almost fifteen months before the American filing: see 1.2.
 - Older work named in B. Bank's [thesis](https://home.mit.bme.hu/~bank/phd/phd.pdf) (2006, section 2.5.1): Cuzzucoli and Lombardo 1999 (guitar body with three modes), Woodhouse 2004 (modal guitar body). Seen through the thesis only; whether their strings are delay loops was not checked.
 
 **Action:** have these claims, their validity and the territories reviewed by a qualified person before any public distribution. Candidate directions if needed: a body that is not computed in
@@ -282,13 +315,16 @@ coordinates or a convolution**, so the differences noted for VS-P02 do not help 
 decay of the first is controlled apart from that of the second, by the pedal or the release of the key; their timing depends on a physical quantity of the key press that **includes an acceleration**; the first sounds **before** the second when the
 acceleration is small and **after** it when it is large.
 
+**Before 2026-12-29:**
+
 - **Offline piano** (`exciters/action_noise.py`, `bottom_delay`): the noise of the key bottom comes 12 ms after the hammer when soft and 3 ms before it when loud, so the order reverses as in the claims, and the dampers act on the strings, not on this noise. The quantity is the
   speed of the hammer, from the MIDI velocity, not an acceleration: **the only difference seen.**
 - **Offline harpsichord, registrations with several choirs:** the noise comes 12 ms after the first choir at every speed, and the next choirs later when the key is slow (`STAGGER / speed`: 24 ms at 0.05 m/s,
   4 ms at 0.3 m/s. The noise is before the second choir when slow and after it when fast: the order reverses here too, from the speed of the jack.
 - **Play tab and plug-in:** on the piano the delay is never below zero (`max(0, ...)`); on the harpsichord the noise starts with the first choir. The order never reverses: that element is absent.
 - **For validity:** the reversal is a measured fact of the piano, published by Askenfelt and Jansson in [1990](https://www.speech.kth.se/music/5_lectures/askenflt/keybott.html).
-- **Proposed:** the timing of the Play tab offline too. The noise moves by 3 ms at most on loud piano notes, and by 12 ms on the harpsichord. Not done: it changes the sound, so it waits for Pierre.
+- **Changed on 2026-12-29:** offline has the timing of the Play tab and of the plug-in (`ActionNoise.bottom_delay`, never below zero; `late=0` for the harpsichord). The noise moved by 3 ms at most on loud piano notes, and by 12 ms on the harpsichord.
+  With a real piano it would come first on loud notes: do not put this back without a review.
 
 ## 4. Historical patent references — core synthesis
 
@@ -674,9 +710,9 @@ For each P1 feature:
 
 ## 8. Go/no-go checklist
 
-- [ ] Official register evidence obtained for VS-P01 through VS-P08 in intended territories (Google Patents gives EP3800630 as in force in France, not confirmed in the register).
+- [ ] Official register evidence obtained for VS-P01 through VS-P08 in intended territories (Google Patents gives EP3800630 as in force in France, and US8895831 as unpaid on 2026-07-13; neither confirmed in the register).
 - [ ] Modartt US adjusted expiry and EP/FR status verified; no inference from the FR result alone.
-- [x] Yamaha modal mechanical coupling and Casio resonance claims compared with the actual engine (2026-12-28, section 1.1): **overlap found, opinion of a specialist needed**.
+- [x] Yamaha modal mechanical coupling and Casio resonance claims compared with the actual engine (2026-12-28, section 1.1): **overlap found, opinion of a specialist needed**; earlier publications found for both (section 1.2).
 - [ ] Modal IR fitting workflow and any related active US families reviewed.
 - [ ] VibeReverb code acquired and SDN/FDN topology checked against grants.
 - [ ] Historical and newer improvement patents distinguished.

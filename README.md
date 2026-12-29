@@ -76,4 +76,4 @@ Tested only on Linux, Python 3.12 and 3.13, NumPy/Numba 0.68, SciPy 1.18.
 - `presets/bodies/`, `presets/instruments/`: the 10 bodies and 14 instruments of the engine, in `presets/ensembles/` 5 ensembles, and in `presets/microphones/` 9 arrays, written by
   `python python/tools/build_presets.py` from the definitions in the code.
 
-License: GPL-3.0 is planned; "only" or "or later" is not decided, so no LICENSE file yet.
+License: GNU General Public License, version 3 only (`LICENSE`, SPDX `GPL-3.0-only`). The libraries of the plug-in keep their own licenses, all compatible with it: `installer/licenses`.

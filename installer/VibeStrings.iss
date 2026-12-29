@@ -48,6 +48,7 @@ PrivilegesRequiredOverridesAllowed=dialog commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
+LicenseFile=..\LICENSE
 OutputDir=..\build\installer
 OutputBaseFilename={#AppName}-Setup-{#AppVersion}-Windows-x64
 SetupIconFile=..\cpp\iplug2\resources\VibeStrings.ico
@@ -106,6 +107,7 @@ Source: "{#BuildDir}\VibeStrings.vst3\PlugIn.ico"; DestDir: "{#PluginRoot}\VST3\
 Source: "{#BuildDir}\VibeStrings.vst3\desktop.ini"; DestDir: "{#PluginRoot}\VST3\VibeStrings.vst3"; Attribs: hidden system; Components: vst3; Flags: ignoreversion overwritereadonly uninsremovereadonly
 Source: "{#BuildDir}\VibeStrings.clap"; DestDir: "{#PluginRoot}\CLAP"; Components: clap; Flags: ignoreversion
 Source: "..\cpp\iplug2\resources\VibeStrings.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "licenses\*.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 
 [Registry]

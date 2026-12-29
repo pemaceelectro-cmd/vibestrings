@@ -25,7 +25,7 @@ double hammerSpeed(int velocity) { return 0.3 * std::pow(5.0 / 0.3, velocity / 1
 /// m/s: 0.05 to 0.3 (harpsichord.py).
 double jackSpeed(int velocity) { return 0.05 * std::pow(6.0, velocity / 127.0); }
 
-/// Time from the hammer blow to the key bottom, s: late when soft, early when loud (action_noise.py).
+/// Time from the hammer blow to the key bottom, s: late when soft, never before the blow (action_noise.py; docs/PATENTS.md, VS-P08).
 double bottomDelay(double speed) {
   const double x[3] = {std::log(0.4), std::log(1.2), std::log(5.0)}, y[3] = {0.012, 0.0, -0.003};
   return std::max(0.0, interpolate(std::log(speed), x, y, 3));

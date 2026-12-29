@@ -86,6 +86,11 @@ Not in the plug-in: divisi, several instruments at once (use several tracks), sp
 ## Build
 
 Visual Studio 2026, CMake 4.2 or newer, and iPlug2 with its VST3 and CLAP SDKs in `dependencies/iPlug2` (never committed; `-DIPLUG2_DIR=` takes another copy).
+The standalone application also needs the ASIO SDK of Steinberg in `dependencies/asio` (`-DASIO_SDK_DIR=` for another copy), from the root of the repository:
+
+```powershell
+git clone https://github.com/audiosdk/asio dependencies\asio      # tried with commit 496a076
+```
 
 ```powershell
 cd cpp\iplug2
@@ -232,6 +237,21 @@ On such a computer an ensemble needs blocks of 512, and about six players are th
 
 ## Before any distribution
 
-The engine is the one that `docs/PATENTS.md` describes: the review asked for there (VS-P06 first) also holds for the plug-in. The license of VibeStrings is not
-chosen yet. iPlug2, the VST3 and CLAP SDKs, NanoVG and the Roboto font (Apache 2.0) each ask for their notice to be kept: `installer/licenses` has them.
-The standalone application is also compiled with the ASIO files that come with RtAudio in iPlug2 (2013): their license is to be checked too. The installer is not signed: Windows warns before it runs.
+The engine is the one that `docs/PATENTS.md` describes: the review asked for there (VS-P06 first) also holds for the plug-in. The installer is not signed: Windows warns before it runs.
+The GPL v3 gives those who receive the installer a right to the source code of that version, build scripts included: the repository, private today, must then be opened to them, or the source given with the installer.
+
+## Licenses
+
+VibeStrings is under the GPL, version 3 only (`LICENSE`). What the binaries contain besides is compatible with it (read at the source on 2026-12-29; not a legal opinion). `installer/licenses` holds the notices.
+
+| Component | License |
+|---|---|
+| iPlug2, WDL, NanoVG, NanoSVG | zlib, or alike |
+| VST3 SDK, CLAP SDK, RtAudio, RtMidi, Yoga | MIT |
+| ASIO SDK, `common`: the interface | GPL v3, chosen among the two licenses that Steinberg offers since October 2025 |
+| ASIO SDK, `host`: list of the drivers | BSD, three clauses |
+| Roboto font | Apache 2.0, compatible with the version 3 of the GPL |
+
+RtAudio, in iPlug2, comes with older copies of the ASIO files (1996 to 2013), which carry no license: `cpp/iplug2/CMakeLists.txt` puts those of the SDK in their place.
+One line of the `asio.cpp` of the SDK is changed during the build: a test without which the application stops as soon as ASIO is chosen.
+ASIO is a trademark of Steinberg Media Technologies GmbH: its name and logo have their own rules, in the SDK.

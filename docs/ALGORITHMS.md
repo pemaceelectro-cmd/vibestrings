@@ -279,8 +279,8 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
 - **Noise of the keys** (`exciters/action_noise.py`). The key hits its bottom, then the damper lands and the key comes back on its rest. About 130 damped modes from 28 Hz to 3.8 kHz, at frequencies
   drawn once, each key with its own shares and small changes at each blow. Level per band is given for seven keys, from the floor between the partials of recorded notes, and interpolated; level in proportion to the
   hammer speed as on three nuances. A first version used the spectrum of the top octave for all keys: up to 27 dB too much above 1.8 kHz in the bass, and it rang too long. Noise against the note, A-weighted,
-  first 0.1 s at mezzo forte, seven keys from E2 to G7: 15 to 30 dB under it, against 2 to 18 before; from 50 to 250 ms, 31 to 39 dB under it. The key bottom comes 12 ms after the blow when soft, with it at mezzo forte
-  and 3 ms before when loud (signs and order after Askenfelt and Jansson, values assumed). The release noise has the spectrum of recorded releases, 10 to 25 dB under the
+  first 0.1 s at mezzo forte, seven keys from E2 to G7: 15 to 30 dB under it, against 2 to 18 before; from 50 to 250 ms, 31 to 39 dB under it. The key bottom comes 12 ms after the blow when soft, with it from mezzo forte on
+  (after Askenfelt and Jansson, values assumed; a real key is there up to 3 ms before a loud blow, left out because of `docs/PATENTS.md`, VS-P08). The release noise has the spectrum of recorded releases, 10 to 25 dB under the
   key bottom; its level comes from the settings of a sampler, not from a measurement. The noise is added to the sound and does not shake the strings. `render(noise=0)` leaves it out.
 - **Dampers** take a share of the wave at each round trip (60 dB in 0.5 s in the bass to 0.12 s at F6, assumed), equal for all
   partials. No damper above F6. Sustain, sostenuto and una corda pedals; the last one strikes two strings of three.
@@ -350,7 +350,7 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
   The order follows from the mechanism; no measure of a release was found, so heights, speed, force and resistance are assumed. A key can be struck again on a string that still moves:
   its level then varies, up to 7 dB with three choirs at ten notes a second.
   When the key goes down again, the cloth leaves the string 20 ms before the plectrum touches it (assumed; it is above the plectrum on the jack): a repeated note is then as loud as the first one.
-- **Noise of the jacks and keys**: same model as the piano, set on the recorded releases and on what the notes hold under their fundamental.
+- **Noise of the jacks and keys**: same model as the piano, but always with the first choir, set on the recorded releases and on what the notes hold under their fundamental.
 - **Cost**, first 7 s of the Bach prelude, one core: 0.45 to 0.58 s per second of sound, plus 1.1 to 1.4 s of preparation.
 - **Not modelled:** the strings behind the bridge, the ringing of strings that are not
   played, the horizontal motion of the strings, the case and the lid.
