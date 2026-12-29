@@ -51,7 +51,7 @@
 | Doubling | Double basses play the part of the cellos an octave lower when the score has none for them | Proposed |
 | Preset files | JSON, schema 1 for bodies and instruments, described in PRESETS.md; unknown keys are kept | Tested |
 | Presets of VibeStrings | Never written by the editors: a change is saved as a copy in the folder of the person | Tested |
-| License | GPL-3.0, "only" or "or later". `acoustics/` and `dsp/band_filter.py` derive from VibeReverb, which is under GPL v3 | Open |
+| License | GPL v3, that version only: chosen by the owner on 2026-12-29. `acoustics/` and `dsp/band_filter.py` derive from VibeReverb, which is under GPL v3 too | Decided |
 
 ## Patent review status
 

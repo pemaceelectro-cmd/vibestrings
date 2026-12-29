@@ -885,7 +885,7 @@ Record each accepted choice in docs/decisions with context, options, chosen algo
 | ADR-009 | Separate direct/early and shared late FDN | Candidate; actual VibeReverb API/algorithm missing |
 | ADR-010 | Versioned JSON definitions and portable references | Exact schemas and microphone extension to finalize |
 | ADR-011 | Mechanical/empirical calibration, Scala and pitch tests | Measurement methods and VibeOrgan interoperability open |
-| ADR-012 | GPL-3.0 and native plugin integration | Exact GPL-only/or-later, dependency and packaging review pending |
+| ADR-012 | GPL-3.0 and native plugin integration | GPL-3.0-only (2026-12-29); licenses of the libraries reviewed in `PLUGIN.md` |
 | ADR-013 | Quality fallback and overrun recovery | Thresholds, memory capacity, machine reference and latency targets open |
 | ADR-014 | Virtual pickup output/raw electrical spatial routing | Exact transduction circuits, position conventions, default mix open |
 

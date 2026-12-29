@@ -211,8 +211,8 @@ BEGIN
             VALUE "InternalName", "VibeStrings"
             VALUE "ProductName", "VibeStrings"
             VALUE "CompanyName", "VibeOrgan"
-            VALUE "LegalCopyright", "Copyright 2026 VibeOrgan"
-            VALUE "LegalTrademarks", "VST is a trademark of Steinberg Media Technologies GmbH, Audio Unit is a trademark of Apple, Inc."
+            VALUE "LegalCopyright", "Copyright 2026 VibeOrgan - GPL v3"
+            VALUE "LegalTrademarks", "VST and ASIO are trademarks of Steinberg Media Technologies GmbH, Audio Unit is a trademark of Apple, Inc."
         END
     END
     BLOCK "VarFileInfo"

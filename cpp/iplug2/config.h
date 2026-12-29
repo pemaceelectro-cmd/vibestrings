@@ -7,7 +7,7 @@
 #define PLUG_MFR_ID 'VbOr'
 #define PLUG_URL_STR "https://github.com/pemaceelectro-cmd/vibestrings"
 #define PLUG_EMAIL_STR ""
-#define PLUG_COPYRIGHT_STR "Copyright 2026 VibeOrgan"
+#define PLUG_COPYRIGHT_STR "Copyright 2026 VibeOrgan - GPL v3"
 #define PLUG_CLASS_NAME VibeStrings
 
 #define BUNDLE_NAME "VibeStrings"
