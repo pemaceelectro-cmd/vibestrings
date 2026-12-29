@@ -1,8 +1,9 @@
 """Export instruments for the VibeStrings plug-in: one file each, with everything already computed.
 
-    python python/tools/export_plugin.py violin grand_piano -o exported
-    python python/tools/export_plugin.py --all -o exported
+    python python/tools/export_plugin.py violin grand_piano
+    python python/tools/export_plugin.py --all
 
+The files go to the folder "instruments" at the root of the repository, or to another one with -o.
 An instrument is the id of a preset of the library, or a file made with "Export…" in the editors.
 """
 import argparse
@@ -15,7 +16,7 @@ from pathlib import Path
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
-from vibestrings.plugin.container import SUFFIX  # noqa: E402
+from vibestrings.plugin.container import FOLDER, SUFFIX  # noqa: E402
 from vibestrings.plugin.export import export  # noqa: E402
 from vibestrings.presets.library import Library, PresetError  # noqa: E402
 
@@ -35,7 +36,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("instruments", nargs="*")
     parser.add_argument("--all", action="store_true", help="every instrument of the library")
-    parser.add_argument("-o", "--output", type=Path, default=Path("."), help="folder of the files")
+    parser.add_argument("-o", "--output", type=Path, default=FOLDER, help="folder of the files; default: %(default)s")
     a = parser.parse_args()
     names = [e.id for e in library.list("instrument")] if a.all else a.instruments
     if not names:

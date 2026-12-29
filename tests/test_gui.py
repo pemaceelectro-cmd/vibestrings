@@ -725,8 +725,10 @@ def test_live_settings_are_kept(app, live, tmp_path):
 def test_export_to_the_plugin(app, live, monkeypatch, tmp_path):
     asked, path = [], str(tmp_path / "mine.vsinst")
     monkeypatch.setattr(play_tab_module.filedialog, "asksaveasfilename", lambda **kw: asked.append(kw) or path)
+    monkeypatch.setattr(play_tab_module, "FOLDER", tmp_path / "instruments")
     remote, doc = live.remote, app.editors[2].doc
     live.export.invoke()
+    assert asked[0]["initialdir"] == tmp_path / "instruments" and (tmp_path / "instruments").is_dir()
     assert asked[0]["initialfile"] == doc["id"] + ".vsinst"
     assert remote.last("export") == ("export", path, doc, *app.library.parts(doc)) and live.loaded is not None      # it goes on playing
     assert live.export.instate(["disabled"]) and live.start.instate(["disabled"])

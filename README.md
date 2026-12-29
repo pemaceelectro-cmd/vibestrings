@@ -46,7 +46,7 @@ Everything goes to the folder `.venv`; run the install script again after an upd
     python python/tools/harpsichord_midi.py piece.mid piece.wav  # MIDI file, harpsichord
     python python/tools/render_harpsichord.py tour harpsichord.wav --room  # its registrations (or: prelude)
 
-    python python/tools/export_plugin.py violin -o exported   # one file for the plug-in (or: --all)
+    python python/tools/export_plugin.py violin   # one file for the plug-in, in instruments/ (or: --all)
 
 To play live, choose an instrument in the "Play" tab, press Start, and play with a MIDI keyboard, the mouse or the keys of the computer. The first start of an
 instrument prepares it, for up to a minute and a half; the result is kept in `VibeStrings/cache`. Windows needs nothing more for MIDI; on Linux and
