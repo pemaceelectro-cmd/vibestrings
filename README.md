@@ -1,79 +1,154 @@
-# VibeStrings reference engine (prototype)
+<div align="center">
 
-Physical string synthesis in Python/Numba. This revision covers stage 0 (algorithm
-choice), stage 1 (string, tension variation, wound strings, fretted and
-finger-stopped notes) and first versions of stage 2 (nonlinear pluck) and stage 3 (bridge and modal body), plus a room
-reverb reduced from VibeReverb. A first bow (stage 4) plays violin, viola,
-cello and double bass strings. A felt hammer (stage 5) plays a grand piano of 88 keys with
-its three pedals, and quills play a French harpsichord with three choirs of strings. MIDI files and MusicXML scores can be rendered offline. Two electric guitars and three basses give the raw signal
-of their pickups. An electromagnetic sustainer can drive their strings. Fingering is chosen automatically, and articulations (harmonics,
-spiccato, tremolo, hammer-ons, bends...) can be played. Ensembles of up to 100 bowed players sit in a room, heard through any number of
-microphones (stage 10). A window edits strings, bodies, instruments, ensembles and microphones, saved as presets, and plays them on demand, or live from a MIDI keyboard (stage 8).
-Live playing has not been tried yet with a real MIDI keyboard. An instrument can be exported, with all that was computed for it, to one file for
-the C++ plug-in: VST3, CLAP and a standalone application with sections of up to 16 players, a room with microphones and an electromagnetic sustainer (`docs/PLUGIN.md`). `docs/ACCEPTANCE.md` says what is done and what is not against the specification.
+# VibeStrings
 
-To install and start the window: `install.bat` then `launch.bat` on Windows, `./install.sh` then `./launch.sh` on Linux. Windows needs
-Python 3.10 or newer from python.org; on Linux, the script installs it, with Tkinter and PortAudio, through `sudo` (Debian, Ubuntu, Fedora, Arch, openSUSE; tried on Ubuntu only).
-Everything goes to the folder `.venv`; run the install script again after an update that adds a dependency. For development, or by hand:
+**Strings, bows, hammers and wood. Computed, not sampled.**
 
-    python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
-    pip install -e "python[dev,gui]"
-    python -m vibestrings.gui                         # the editors
-    python -m pytest tests
-    python python/tools/check_instruments.py --all    # pitch and level of every note
-    python python/tools/live_benchmark.py --device    # can this computer play live? load and latency
-    python python/tools/render_samples.py samples
-    python python/tools/render_room_demo.py room.wav   # dry, then in four rooms
-    python python/tools/render_violin.py violin.wav   # violin pizzicato, dry
-    python python/tools/render_bowed_violin.py bowed  # bowed violin, dry
-    python python/tools/render_bowed_cello.py cello.wav  # bowed and plucked cello, dry
-    python python/tools/render_bowed_contrabass.py bass.wav  # bowed and plucked double bass, dry
-    python python/tools/render_quartet.py quartet.wav  # string quartet in a small hall
-    python python/tools/play_midi.py piece.mid piece.wav --instrument cello --bars 4  # MIDI file, bowed
-    python python/tools/play_musicxml.py score.mxl    # lists the staves of a MusicXML score
-    python python/tools/play_musicxml.py score.mxl staff.wav --staff 1  # plays one: 48 kHz, 24 bits, any instrument (options: --play-with col-legno, --mute on, --humanize 0)
-    python python/tools/pluck_midi.py piece.mid piece.wav --instrument guitar  # MIDI file, plucked
-    python python/tools/pluck_midi.py piece.mid piece.wav --instrument single-coils --pickup neck  # electric guitar
-    python python/tools/render_electric.py electric    # electric guitars and basses, raw signal
-    python python/tools/render_fretless.py fretless    # fretless bass, strings hitting the board or not
-    python python/tools/render_slap.py slap            # slap bass, against the same line with the fingers
-    python python/tools/pluck_midi.py line.mid line.wav --instrument slap-bass  # MIDI file, slapped
-    python python/tools/render_sustainer.py sustainer.wav  # the same with an electromagnetic sustainer
-    python python/tools/render_articulations.py violin violin.wav  # articulations (or: guitar, electric)
-    python python/tools/render_vibrato.py vibrato.wav     # regular vibrato, then a real hand, on each bowed instrument
-    python python/tools/piano_midi.py piece.mid piece.wav  # MIDI file, grand piano
-    python python/tools/render_piano.py prelude piano.wav  # piano: Bach prelude (or: tour)
-    python python/tools/harpsichord_midi.py piece.mid piece.wav  # MIDI file, harpsichord
-    python python/tools/render_harpsichord.py tour harpsichord.wav --room  # its registrations (or: prelude)
+Fourteen string instruments, from solo violin to concert grand, played by a physical model.<br>
+A plug-in for your DAW, a studio to build your own instruments, and a string orchestra of 46.
 
-    python python/tools/export_plugin.py violin   # one file for the plug-in, in instruments/ (or: --all)
+[Listen](#listen) · [Instruments](#fourteen-instruments) · [Get started](#get-started) · [How it works](#how-it-works) · [Documentation](#documentation)
 
-To play live, choose an instrument in the "Play" tab, press Start, and play with a MIDI keyboard, the mouse or the keys of the computer. The first start of an
-instrument prepares it, for up to a minute and a half; the result is kept in `VibeStrings/cache`. Windows needs nothing more for MIDI; on Linux and
-macOS, install python-rtmidi: `pip install -e "python[dev,gui,midi]"`.
+![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0--only-c39060)
+![Plug-in: VST3, CLAP, standalone](https://img.shields.io/badge/plug--in-VST3%20%C2%B7%20CLAP%20%C2%B7%20standalone-c39060)
+![Studio: Windows, Linux](https://img.shields.io/badge/studio-Windows%20%C2%B7%20Linux-c39060)
 
-To play a MIDI file with an ensemble, from one violin to 46 strings: `python python/tools/render_ensemble.py piece.mid piece.wav --ensemble symphonic_strings`, with `--microphones hall_decca_spots` for others than those of the ensemble. The tracks go to the
-sections in order (`--parts` changes that). It is computed, not live. `python python/tools/quartet_midi.py piece.mid 17 26` writes a piece to try.
+<img src="docs/images/plugin.png" width="800" alt="The VibeStrings plug-in with the violin loaded: articulation, mute, dynamics, vibrato, bow place, players, room and microphones">
 
-The editors need Tkinter, which comes with Python on Windows (`apt install python3-tk` on Debian and Ubuntu). Without
-`sounddevice` they work, but silently. Presets you save go to `VibeStrings/presets` in your home folder, or in the folder named
-by the environment variable `VIBESTRINGS_HOME`. On a computer without a display, the tests of the window run under `xvfb-run`,
-and are skipped otherwise.
+</div>
 
-Tested only on Linux, Python 3.12 and 3.13, NumPy/Numba 0.68, SciPy 1.18.
+There are no recordings inside VibeStrings. When you press a key, a bow really catches a string, a hammer really strikes one, a quill really lets one go,
+and the vibration travels through a bridge into a body that answers. That is why the notes of a phrase stay connected, why the open strings ring along, and why
+you can move the bow towards the bridge *in the middle of a note*.
 
-- `docs/ALGORITHMS.md`: equations, sources, measured results and known limits.
-- `docs/DECISIONS.md`: choices made, and the ones still open.
-- `docs/VibeStrings_Cahier_des_charges_v0.0.1.md`: functional specification (French).
-- `docs/ARCHITECTURE.md`: proposed software and DSP architecture.
-- `docs/PRESETS.md`: the preset files and the editors.
-- `docs/PLUGIN.md`: the plug-in, its C++ engine in `cpp/`, and how to build them.
-- `docs/PLUGIN_FILE.md`: the instrument file of the plug-in.
-- `docs/PATENTS.md`: patent screening and review gates.
-- `samples/`: listening samples rendered by the current code.
-- `presets/strings/`: string definitions. `provenance` says which values are
-  published and which are assumed.
-- `presets/bodies/`, `presets/instruments/`: the 10 bodies and 14 instruments of the engine, in `presets/ensembles/` 5 ensembles, and in `presets/microphones/` 9 arrays, written by
-  `python python/tools/build_presets.py` from the definitions in the code.
+It also travels light: **all fourteen instruments together take about 8 MB.**
 
-License: GNU General Public License, version 3 only (`LICENSE`, SPDX `GPL-3.0-only`). The libraries of the plug-in keep their own licenses, all compatible with it: `installer/licenses`.
+## Listen
+
+Everything here was computed by VibeStrings. GitHub does not play audio in the page: open a file, then download it.
+
+| | |
+|---|---|
+| **String orchestra** | [46 players, each with their own simulation, in a concert hall](samples/VibeStrings_orchestra_46_strings.mp3) |
+| **String quartet** | [Andante in G major, in a small hall](samples/VibeStrings_quatuor.mp3) |
+| **Grand piano** | [Bach, prelude](samples/VibeStrings_piano_bach_prelude.mp3) |
+| **Harpsichord** | [Its registrations and its two keyboards](samples/VibeStrings_clavecin_registres_clavier_salle.mp3) |
+| **Violin** | [Its articulations, one after the other](samples/VibeStrings_violon_articulations_salle.mp3) |
+| **Electric guitar** | [One phrase through each pickup, without an amplifier](samples/VibeStrings_electrique_guitare_5_micros.mp3) |
+| **Electric guitars and basses** | [Held by an electromagnetic sustainer](samples/VibeStrings_electrique_sustainer.mp3) |
+
+More in [`samples/`](samples). They were rendered as the project grew, so some are older than the current sound.
+
+## Why a physical model
+
+- **Expression that is continuous.** Bow place, dynamics, vibrato and its rate are quantities of the simulation. There are no layers to cross-fade.
+- **No two notes alike.** The round robin does not alternate recordings: each attack is made again, a little differently.
+- **Sections of real individuals.** Up to 16 bowed players in the plug-in, each with their own instrument, bow, vibrato and tuning. No chorus effect, no copies.
+- **Instruments that you can open.** Change the gauge of a string, the thickness of a top plate or the mass of a bridge, and hear what it does.
+- **Strings that behave like strings.** Stiff ones have stretched partials, checked against published measurements. Hard plucks start a little sharp, and glide down.
+
+## Fourteen instruments
+
+| Family | Instruments | What you can do with them |
+|---|---|---|
+| **Bowed** | Violin, viola, cello, double bass | Arco legato and sustain with double stops, pizzicato, spiccato, tremolo, sul ponticello, sul tasto, harmonics, mute |
+| **Acoustic guitars** | Classical, folk | Fingered notes, hammer-ons and pull-offs, palm mute, harmonics |
+| **Electric guitars** | Single coils, humbuckers | Pickup selection, volumes and tone as a real passive circuit, electromagnetic sustainer |
+| **Electric basses** | Split coil, two coils, fretless, slap | Strings that really hit the fingerboard or the frets on the fretless and slap basses |
+| **Keyboards** | Grand piano, French harpsichord | 88 keys and three pedals; two manuals and three choirs of strings |
+
+## Two ways to use it
+
+### The plug-in: play
+
+VST3, CLAP and a standalone application, for Windows.
+
+- Keyswitches, MIDI learn on the controls, and usual controllers already assigned.
+- A room seen from above: drag the players and the microphones while the notes sound.
+- The host session holds the whole instrument, so it opens on another computer without the file.
+- A solo violin takes about 20 % of one core of a 2017 laptop. The piano, the fretless and slap basses and the larger sections ask for more. [All the measurements](docs/PLUGIN.md#load)
+
+### The studio: build, compose, render
+
+A desktop application in Python, for Windows and Linux.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/editor_bodies.png" alt="The body editor, with the plates and modes of a violin"><br><b>Build a body.</b> Wood, plates, bridge, and every mode of vibration.</td>
+<td width="50%"><img src="docs/images/editor_ensemble.png" alt="The ensemble editor, with 46 musicians on the plan of a concert hall"><br><b>Seat an orchestra.</b> Move each musician, choose the hall and the microphones.</td>
+</tr>
+<tr>
+<td><img src="docs/images/editor_play.png" alt="The Play tab, with its controls, articulations and keyboard"><br><b>Play it live.</b> From a MIDI keyboard, the mouse or the keys of the computer.</td>
+<td><img src="docs/images/editor_score.png" alt="The Score tab, with the staves of a string quartet"><br><b>Hand it a score.</b> MusicXML in, 48 kHz / 24-bit WAV out.</td>
+</tr>
+</table>
+
+The score reader follows tempo words, dynamics, slurs, ornaments, pizzicato, *col legno*, *con sordino* and the piano pedals, with an adjustable touch of human
+imprecision. And whatever you build in the studio, you can export as one file for the plug-in.
+
+## Get started
+
+### Studio
+
+```sh
+git clone https://github.com/pemaceelectro-cmd/vibestrings.git
+cd vibestrings
+```
+
+| | Install, once | Start |
+|---|---|---|
+| **Windows** | `install.bat` | `launch.bat` |
+| **Linux** | `./install.sh` | `./launch.sh` |
+
+Windows needs [Python](https://www.python.org/downloads/windows/) 3.10 or newer. On Linux, the script installs what is missing through `sudo`; it was tried on Ubuntu only.
+
+Then open the **Play** tab, choose an instrument and press **Start**. The first time, it is prepared for up to a minute and a half; after that, it is kept ready.
+
+### Plug-in
+
+There is no download yet: for now the plug-in is built from source, with Visual Studio 2026 and iPlug2. Follow [the build steps](docs/PLUGIN.md#build).
+Then press **Open…** and choose one of the instruments of the folder [`instruments/`](instruments), ready to play.
+
+## How it works
+
+```mermaid
+flowchart LR
+    G["Bow, finger, pick,<br>hammer or quill"] <--> S["String<br>digital waveguide"]
+    S <--> B["Bridge and body<br>modes of vibration"]
+    B --> R["Room and<br>microphones"]
+    S --> P["Pickups and<br>circuit"]
+```
+
+The arrows that go both ways matter most. The string pushes back on the bow, and the body pushes back on the string: the grip of an attack
+and the resonance of the open strings come out of the model instead of being added to it.
+
+Every equation, source, measured result and known limit is written down in [ALGORITHMS.md](docs/ALGORITHMS.md). The studio is Python and Numba; the plug-in has its own
+C++17 engine, tested against the Python one.
+
+## Where the project stands
+
+VibeStrings is young and moving fast. What to know before you rely on it:
+
+- The plug-in is for Windows only, and its installer is not published yet.
+- Large ensembles, divisi and spot microphones are rendered offline by the studio, not in real time.
+- Live playing has not been tested yet with a hardware MIDI keyboard.
+- Not everything in the specification is done: [ACCEPTANCE.md](docs/ACCEPTANCE.md) keeps the honest list.
+
+Found a note that sounds wrong? [Open an issue](https://github.com/pemaceelectro-cmd/vibestrings/issues) with the instrument, the note and the articulation.
+
+## Documentation
+
+| | |
+|---|---|
+| [PLUGIN.md](docs/PLUGIN.md) | Every control of the plug-in, its MIDI, how to build it, and the load it puts on a computer |
+| [COMMAND_LINE.md](docs/COMMAND_LINE.md) | Render MIDI files, scores and demos from a terminal, and install for development |
+| [PRESETS.md](docs/PRESETS.md) | The editors and the preset files: strings, bodies, instruments, ensembles, microphones |
+| [ALGORITHMS.md](docs/ALGORITHMS.md) | The physics, the sources, the measurements |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md), [DECISIONS.md](docs/DECISIONS.md) | How the software is designed, and why |
+| [PLUGIN_FILE.md](docs/PLUGIN_FILE.md) | The format of the `.vsinst` instrument files |
+| [PATENTS.md](docs/PATENTS.md) | Patent screening |
+| [Specification](docs/VibeStrings_Cahier_des_charges_v0.0.1.md) | The original specification, in French |
+
+## License
+
+[GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). The libraries of the plug-in keep their own licenses, all compatible with it: [`installer/licenses`](installer/licenses).
