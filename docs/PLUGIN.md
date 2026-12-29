@@ -98,6 +98,26 @@ antivirus or by a host: build again.
 
 The engine is built for AVX2, which processors have had since about 2013; `-DVIBESTRINGS_AVX2=OFF` makes a slower one for the others.
 
+## Installer
+
+One Setup.exe with the VST3, the CLAP, the standalone application and the instruments, made with Inno Setup 6. From the root of the repository, after the build:
+
+```powershell
+.venv\Scripts\python.exe python\tools\export_plugin.py --all
+& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\VibeStrings.iss      # result in build\installer
+```
+
+It takes every `.vsinst` file of `instruments`, and is not made if there is none. The version is that of `config.h`.
+
+| | For everyone (administrator) | For the current user |
+|---|---|---|
+| Plug-ins | `C:\Program Files\Common Files\VST3` and `CLAP` | `%LOCALAPPDATA%\Programs\Common\VST3` and `CLAP` |
+| Application | `C:\Program Files\VibeStrings` | `%LOCALAPPDATA%\Programs\VibeStrings` |
+| Instruments | Public documents, `VibeStrings\Instruments` | Documents, `VibeStrings\Instruments` |
+
+The registry holds the folder of the instruments (`Software\VibeStrings`, `InstrumentsDir`). With no instrument open, or when the folder of the last one is gone, the list, `<`, `>` and "Open…" use it.
+Your own exports can be added there: removing VibeStrings leaves them, but a new version replaces the files that have the same names as its own.
+
 ## How it is made
 
 | Folder | Content |
@@ -213,4 +233,5 @@ On such a computer an ensemble needs blocks of 512, and about six players are th
 ## Before any distribution
 
 The engine is the one that `docs/PATENTS.md` describes: the review asked for there (VS-P06 first) also holds for the plug-in. The license of VibeStrings is not
-chosen yet. iPlug2, the VST3 and CLAP SDKs, NanoVG and the Roboto font (Apache 2.0) each ask for their notice to be kept.
+chosen yet. iPlug2, the VST3 and CLAP SDKs, NanoVG and the Roboto font (Apache 2.0) each ask for their notice to be kept: `installer/licenses` has them.
+The standalone application is also compiled with the ASIO files that come with RtAudio in iPlug2 (2013): their license is to be checked too. The installer is not signed: Windows warns before it runs.
