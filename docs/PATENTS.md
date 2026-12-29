@@ -654,6 +654,7 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
 - **Humanization of a score:** the independent, bounded random deviations of the ensembles (6.16) applied to one staff, drawn from a seed. No new search was made: US7342166 (randomized variation of musical data), seen for 6.20, is given as expired.
 - **Col legno and mute** (one web query): the struck string, the bow and the mass on the bridge are those of the engine, with other values. The query gave US5359146 (smoothly varying parameters, priority 1991-02-19: expired according to Google Patents)
   and US4449438 and US4667560, which are mutes to put on an instrument, not sound synthesis; claims not read. Nothing on synthesis of either was seen.
+  The mute of the plug-in (2026-12-29) is the same body, chosen by a setting; no new search was made for it.
 - A screening, not an exhaustive search, and not a legal opinion. VS-P06 remains open for the engine.
 
 ### 6.22 Bow friction and legato from MIDI (2026-12-28)

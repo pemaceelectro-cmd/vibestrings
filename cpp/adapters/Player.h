@@ -111,6 +111,8 @@ private:
 
   static std::size_t index(Control x) { return static_cast<std::size_t>(x); }
   static std::size_t number(Setting x) { return static_cast<std::size_t>(static_cast<int>(x) - kFirstNumber); }
+  /// The instrument that must sound: with its mute if the setting asks for it.
+  std::shared_ptr<const Instrument> wanted(const std::shared_ptr<const Instrument>& instrument) const;
   std::unique_ptr<Seat> make(const std::shared_ptr<const Instrument>& instrument) const;
   void replace(std::unique_ptr<Seat> seat);
   void feed(Seat& seat);

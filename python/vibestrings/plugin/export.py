@@ -18,6 +18,8 @@ from ..instruments.simulator import StringSimulator
 from ..live import rig
 from ..live.bank import ROWS, STEP
 from ..live.rate import Resampler
+from ..notation.render import MUTED_LEVEL, muted_body
+from ..presets import instruments
 from ..resonators.modal_body import AIR_DENSITY
 from .container import write
 
@@ -58,6 +60,20 @@ def _body(p):
     """Modes of the body, discretized."""
     b = p.body
     return under("body", dict(cv=p.cv, cq=p.cq, cf=p.cf, radiation=b.radiation, velocity_radiation=b.velocity_radiation, side=b.side_factors))
+
+
+def _muted(kit, body):
+    """The body of a bowed instrument with a mute on its bridge, as the strings of the bow and of the finger meet it. The strings stay
+    those of the open instrument: their notes are then a few cents away at most."""
+    out = {"level": reals(MUTED_LEVEL)}
+    for bank, prefix in ((kit.parts["bank"], "strings"), (kit.parts["pizzicato"], "pizzicato/strings")):
+        cv, cq, cf = body.discretize(bank.live.fs)
+        z = np.repeat(bank.live.z0, 2)
+        seen = (body.ports * cf[:, None]).T @ body.ports * z             # as in `PreparedStrings`
+        solve = np.linalg.inv(np.eye(len(z)) + seen)
+        out |= under(f"{prefix}/body", dict(cv=cv, cq=cq, cf=cf, radiation=body.radiation, velocity_radiation=body.velocity_radiation, side=body.side_factors,
+                                            ports=body.ports, solve=solve, drive=2.0 * solve @ seen))
+    return under("muted", out)
 
 
 def _sizes(p):
@@ -219,7 +235,8 @@ def entries(kit, instrument, strings, body):
         return out | _harpsichord(parts["harpsichord"])
     out |= _plucked(parts["plucked"])
     if kit.kind == "bowed":
-        return out | _bank(parts["bank"]) | under("pizzicato", _bank(parts["pizzicato"])) | _bowed(parts["style"])
+        muted = instruments.build(instrument, strings, muted_body(body)).bowed.player.body
+        return out | _bank(parts["bank"]) | under("pizzicato", _bank(parts["pizzicato"])) | _bowed(parts["style"]) | _muted(kit, muted)
     out |= _board(parts["bank"]) if kit.kind == "board" else _bank(parts["bank"])
     return out | (_circuit(kit) if parts["plucked"].electric else {})
 

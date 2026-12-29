@@ -101,6 +101,7 @@ Axis 0 is normal to the plate, axis 1 along it. "Contact": the place of the fing
 | `body/cv`, `cq`, `cf`, `ports` [mode, 2 string + axis] | Modes of the body, discretized |
 | `body/radiation`, `velocity_radiation`, `side` | What each mode radiates |
 | `body/solve`, `drive` | Joint solution of the bridge for all the strings |
+| `muted/level`, `muted/strings/body/…`, `muted/pizzicato/strings/body/…` | At the root of the file, bowed instruments, since 2026-12-29; may be absent. The same arrays as `body/…` with a mute on the bridge, and the factor on the gain |
 | `bow/…` | Hair and rosin: `width`, `grain`, `hair`, `hair_damping`, `hair_stiffness`, `friction` against temperature and `friction_step`, `heat` |
 
 ### `strings/` of `piano` and `harpsichord`

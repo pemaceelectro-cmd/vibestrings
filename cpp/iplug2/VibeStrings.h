@@ -45,10 +45,11 @@ enum Parameters {
   kTogether,
   kSustainer,
   kVariation,
+  kMute,
   kNumParams
 };
 static_assert(kNumParams == vibestrings::kSettings && kBendRange == static_cast<int>(vibestrings::Setting::BendRange) &&
-              kVariation == static_cast<int>(vibestrings::Setting::Variation));
+              kMute == static_cast<int>(vibestrings::Setting::Mute));
 
 enum ControlTags { kTagKeyboard = 0 };
 
@@ -105,7 +106,7 @@ private:
   std::vector<double> left_, right_;
 #if IPLUG_EDITOR
   std::vector<std::pair<IControl*, int>> knobs_;                     // and their parameters
-  IControl *articulations_ = nullptr, *pickups_ = nullptr, *sustainer_ = nullptr;
+  IControl *articulations_ = nullptr, *pickups_ = nullptr, *sustainer_ = nullptr, *mute_ = nullptr;
   std::vector<std::pair<IControl*, int>> around_;                    // the knobs of the players and of the room
   IRECT row_, second_;
   bool room_ = false;                                                // the window shows a room

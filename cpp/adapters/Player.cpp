@@ -69,8 +69,12 @@ Scene Player::scene() const {
   return s;
 }
 
+std::shared_ptr<const Instrument> Player::wanted(const std::shared_ptr<const Instrument>& instrument) const {
+  return get(Setting::Mute) > 0.5 && instrument->muted() ? instrument->muted() : instrument;
+}
+
 std::unique_ptr<Player::Seat> Player::make(const std::shared_ptr<const Instrument>& instrument) const {
-  return std::make_unique<Seat>(instrument, rate_, longest_, instrument->bowed() ? static_cast<int>(get(Setting::Players)) : 1, get(Setting::Differences), scene());
+  return std::make_unique<Seat>(wanted(instrument), rate_, longest_, instrument->bowed() ? static_cast<int>(get(Setting::Players)) : 1, get(Setting::Differences), scene());
 }
 
 void Player::refresh() {
@@ -78,7 +82,7 @@ void Player::refresh() {
   const std::lock_guard<std::mutex> turn(main_);
   if (!newest_) return;
   const bool several = instrument_->bowed() && get(Setting::Players) > 1.0;
-  if (newest_->players != (several ? static_cast<int>(get(Setting::Players)) : 1) || (several && newest_->amount != get(Setting::Differences))) replace(make(instrument_));
+  if (newest_->instrument != wanted(instrument_) || newest_->players != (several ? static_cast<int>(get(Setting::Players)) : 1) || (several && newest_->amount != get(Setting::Differences))) replace(make(instrument_));
   else newest_->placement.set(scene());
   newest_->placement.tidy();
 }

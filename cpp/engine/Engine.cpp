@@ -85,7 +85,7 @@ Event panic() {
 
 // --- instrument
 
-Instrument::Instrument(std::shared_ptr<const InstrumentFile> file) : file_(std::move(file)) {
+Instrument::Instrument(std::shared_ptr<const InstrumentFile> file, bool withMute) : file_(std::move(file)) {
   const InstrumentFile& f = *file_;
   const auto kind = f.text("kind");
   name = f.text("name");
@@ -113,8 +113,11 @@ Instrument::Instrument(std::shared_ptr<const InstrumentFile> file) : file_(std::
   if (kind == "board") board_ = std::make_unique<BoardBank>(f);
   else if (kind == "bowed") {
     bow_ = std::make_unique<BowStyle>(f);
-    strings_ = std::make_unique<StringBank>(f, "strings");
-    pizzicato_ = std::make_unique<StringBank>(f, "pizzicato/strings");
+    const std::string bodies = withMute && mutes() ? "muted/" : "";
+    strings_ = std::make_unique<StringBank>(f, "strings", bodies);
+    pizzicato_ = std::make_unique<StringBank>(f, "pizzicato/strings", bodies);
+    if (!bodies.empty()) gain *= f.number("muted/level");
+    else if (mutes()) muted_ = std::make_shared<const Instrument>(file_, true);
   } else strings_ = std::make_unique<StringBank>(f, "strings");
   const auto count = pluck_->neck.tuning.size();
   if (pluck_->force.size() != count || pluck_->profile.size() != count) throw std::runtime_error("the file has strings that this engine does not play");

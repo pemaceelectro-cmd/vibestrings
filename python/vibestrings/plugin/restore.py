@@ -244,9 +244,11 @@ def _bowed(e):
     return Style(player, _hand(s), 0.0, s["longest"].item())
 
 
-def restore(entries):
-    """The `Kit` of the entries of a file."""
+def restore(entries, muted=False):
+    """The `Kit` of the entries of a file. muted: a bowed instrument with the mute on its bridge."""
     e, kind = entries, entries["kind"]
+    if muted:
+        e = {**e, **part(e, "muted"), "gain": e["gain"] * e["muted/level"]}
     if kind == "piano":
         parts = {"piano": _piano(e)}
     elif kind == "harpsichord":
@@ -269,8 +271,8 @@ def restore(entries):
                words(e["controls"]), e["channels"].item() == 2)
 
 
-def load(path):
-    return restore(read(path))
+def load(path, muted=False):
+    return restore(read(path), muted)
 
 
 __all__ = ["load", "restore"]
