@@ -131,29 +131,19 @@ def test_the_jacks_fall_one_after_the_other():
     assert all(0 < quill < damper < 0.05 for _, quill, damper in falls) and falls[0][1] < falls[1][1] < falls[2][1]
 
 
-def test_the_quill_is_heard_when_it_comes_back():
+def test_the_quill_is_heard_when_it_comes_back_and_the_felt_stops_the_high_partials_first():
     x, made = play(32, LOWER, hold=2.0, seconds=2.6)
-    end = 2.0
+    end, w = 2.0, np.hanning(1200)
     late = made.falls(32)[0][1]
     snap = np.abs(np.diff(x, 2))
     before, quill = snap[int((end - 0.03) * FS):int(end * FS)].max(), snap[int((end + late) * FS):int((end + late + 0.012) * FS)].max()
     assert 1.5 < quill / before and quill < 0.2 * snap[:int(0.2 * FS)].max()      # a small sound, far under the note
 
-
-# Recorded releases of two harpsichords, room included: 40 to 130 dB/s in the bass, 90 to 200 above, about as fast for all partials.
-@pytest.mark.parametrize("key, slowest, fastest", [(8, 60, 170), (32, 100, 250), (50, 120, 300)])
-def test_the_partials_fade_together_under_the_cloth(key, slowest, fastest):
-    x, made = play(key, hold=0.6, seconds=1.0)
-    s, w = made.strings[0], np.hanning(2880)
-    f = s.partial_frequency(np.arange(1, 40))
-    f = f[f < 5000]
-
-    def levels(t):
-        a = x[int(t * FS) - 1440:int(t * FS) + 1440] * w
-        return np.array([20 * np.log10(abs(np.sum(a * np.exp(-2j * np.pi * q * np.arange(2880) / FS)))) for q in f])
-    rate = (levels(0.65) - levels(0.75)) / 0.1
-    low, high = np.median(rate[f < 1000]), np.median(rate[f > 1500])
-    assert slowest < low < fastest and slowest < high < fastest and high < 2 * low
+    def band(t, low, high):
+        spectrum = np.abs(np.fft.rfft(x[int(t * FS):int(t * FS) + 1200] * w)) ** 2
+        f = np.fft.rfftfreq(1200, 1 / FS)
+        return 10 * np.log10(spectrum[(f >= low) & (f < high)].sum())
+    assert band(end - 0.03, 1500, 6000) - band(end + 0.1, 1500, 6000) > band(end - 0.03, 200, 700) - band(end + 0.1, 200, 700) + 5
 
 
 def test_no_second_click_once_the_jacks_have_landed():

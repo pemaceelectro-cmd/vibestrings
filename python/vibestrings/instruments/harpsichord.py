@@ -28,9 +28,8 @@ OVER = 0.8e-3                # m, from the string to the quill of the choir that
 DROP = 1.2e-3                # m, from the passage of the quill to the damper
 BRUSH = 0.06                 # force of the tongue when it gives way, share of the force of the pluck
 LIFT = 0.02                  # s, from the moment the cloth leaves to that of the quill touching the string: it leaves with a 4 ms time constant
-# The cloth, set on the releases of two recorded harpsichords (docs/ALGORITHMS.md): a light touch, whose partials fade together.
-CLOTH = 2.5                  # Hz: resistance at its place on the string, in 2 Z0, times the frequency of the string
-FADE = (0.8, 0.35)           # s, for the 60 dB that it takes from all partials, at F1 and at F6
+# Stops a note faster than on two recorded harpsichords (docs/ALGORITHMS.md): a cloth set on them was refused by listening (docs/DECISIONS.md).
+CLOTH = 1.0                  # resistance of the cloth at its place on the string, in 2 Z0
 # Jacks and keys. Levels and decays: the release of the keys of a recorded harpsichord, and what its notes hold
 # under their fundamental for the key bottom, extended above 700 Hz with the spectrum of the release. Put at the level of the
 # notes of this model.
@@ -108,9 +107,8 @@ class Harpsichord:
         return Pluck(0.0, i, force, np.pi, replace(QUILL, speed=FALL * F_REF / force))
 
     def damper(self, i):
-        """The cloth takes a little more from the partials that move where it touches; `absorption` stands for its width."""
-        s = self.strings[i]
-        return Damp(0.0, i, CLOTH / s.f0 * 2 * s.impedance, self._absorption(i))
+        """The cloth stops the high partials first, those that move where it touches; `absorption` stands for its width."""
+        return Damp(0.0, i, CLOTH * 2 * self.strings[i].impedance, self._absorption(i))
 
     def falls(self, key):
         """[(string, seconds from the release of the key to the passage of its quill, then to its damper)], the last choir first."""
@@ -141,9 +139,9 @@ class Harpsichord:
         return [replace(self.brush(i), time=quill)] * bool(quill > plucked + 0.02) + [replace(self.damper(i), time=land)]
 
     def _absorption(self, i):
-        """What the cloth takes from all partials, per round trip."""
+        """What the cloth takes from all partials: 60 dB in 0.8 s at F1, 0.25 s at F6. Assumed."""
         jack = self.jacks[i]
-        return 1 - 10 ** (-3 / (jack.string.f0 * np.interp(jack.key, (1, 61), FADE)))
+        return 1 - 10 ** (-3 / (jack.string.f0 * np.interp(jack.key, (1, 61), (0.8, 0.25))))
 
     def render(self, presses, seconds=None, stereo=False, noise=None):
         """Sound at about 1 m, Pa: [sample] or, in stereo, [sample, left and right microphone]."""

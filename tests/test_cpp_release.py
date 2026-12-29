@@ -20,7 +20,7 @@ def release(built, path, folder):  # noqa: F811
 
 def test_the_sound_fades_without_a_second_click(built, tmp_path):  # noqa: F811
     now = release(built, FILE, tmp_path)
-    assert max(now[4:]) < now[2] - 3 and now[-1] < now[0] - 15
+    assert max(now[4:]) < now[2] and now[-1] < now[0] - 15
 
 
 def test_a_file_exported_before_keeps_its_two_blows(built, tmp_path):  # noqa: F811

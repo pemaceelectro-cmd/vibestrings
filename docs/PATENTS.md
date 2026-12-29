@@ -656,7 +656,7 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
   and US4449438 and US4667560, which are mutes to put on an instrument, not sound synthesis; claims not read. Nothing on synthesis of either was seen.
   The mute of the plug-in (2026-12-29) is the same body, chosen by a setting; no new search was made for it.
 - A screening, not an exhaustive search, and not a legal opinion. VS-P06 remains open for the engine.
-- **Release of the harpsichord** (2026-12-29, one query): other values for the quill, cloth and noises that were already there, no new method. The query gave US4418601 (string snub effect: the envelope and harmonics change
+- **Release of the harpsichord** (2026-12-29, one query): other values for the noises that were already there, no new method. The query gave US4418601 (string snub effect: the envelope and harmonics change
   when the key is let go), given as expired by Google Patents, and US7754957, US8785759 and US6765142, seen by their titles only.
 
 ### 6.22 Bow friction and legato from MIDI (2026-12-28)

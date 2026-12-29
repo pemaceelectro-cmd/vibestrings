@@ -345,21 +345,21 @@ piano to fortissimo; the model gives 18 % more at 0.5 m/s and 10 % less at 4 m/s
   absolute level is probably several dB low. This changes nothing in a file, which is brought to a peak level. From key to key, levels differ from the
   recorded ones by 4 dB on half of the notes and up to 13 on a few.
 - **Release.** The jacks fall at 0.15 m/s, the choir that plucked last first. Each quill comes back on its string, turns away on its tongue with 0.06 times the force
-  of the pluck, and slips under: a small sound, about 25 dB under the partials of the note. The cloth of the damper lands 8 ms later. It takes 60 dB from all partials
-  in 0.8 s at F1 to 0.35 s at F6, plus a light resistance at one place, 2.5 Hz / f0 in units of 2 Z0, which makes the partials fade at slightly different speeds.
-  A key can be struck again on a string that still moves: its level then varies, up to 7 dB with three choirs at ten notes a second.
+  of the pluck, and slips under: a small sound, about 25 dB under the partials of the note. The cloth of the damper lands 8 ms later. It is a resistance of
+  2 Z0 at one place, which stops the high partials in some 50 ms and lets the low ones ring a little, plus a loss for all partials (60 dB in 0.8 s at F1 to 0.25 s at F6).
+  Heights, speed, force and resistance are assumed. A key can be struck again on a string that still moves: its level then varies, up to 7 dB with three choirs at ten notes a second.
   When the key goes down again, the cloth leaves the string 20 ms before the plectrum touches it (assumed; it is above the plectrum on the jack): a repeated note is then as loud as the first one.
 - **Recorded releases** (2026-12-29), 23 of the French harpsichord and those of a Flemish one, from the same published tables. They were recorded on strings that no
   longer sounded: their partials are what the quill sets in motion when it comes back, then what the cloth leaves of it. Room included:
 
-  | | Recorded, French / Flemish | Model, before | Model |
-  |---|---|---|---|
-  | Partials set in motion by the quill, under those of the note | 20 to 37 / 14 to 32 dB | 20 to 45 dB | the same |
-  | Fade under the cloth, bass (F1 to B2) | 40 / 100 dB/s | 150 to 800 dB/s | 110 to 145 dB/s |
-  | Fade, C3 and above | 130 to 200 / 90 to 150 dB/s | 200 to 900 dB/s | 125 to 250 dB/s |
-  | Noise above 700 Hz, from 30 to 80 ms after its start | falls by 7 to 10 / 3 to 7 dB | rises by 4 to 5 dB | falls by 2 to 3 dB |
+  | | Recorded, French / Flemish | Model |
+  |---|---|---|
+  | Partials set in motion by the quill, under those of the note | 20 to 37 / 14 to 32 dB | 20 to 45 dB |
+  | Fade under the cloth, bass (F1 to B2) | 40 / 100 dB/s | 150 to 800 dB/s |
+  | Fade, C3 and above | 130 to 200 / 90 to 150 dB/s | 200 to 900 dB/s |
+  | Noise above 700 Hz, from 30 to 80 ms after its start | falls by 7 to 10 / 3 to 7 dB | falls by 2 to 3 dB (before: rose by 4 to 5) |
 
-  The cloth of the model is a little faster than the recordings in the bass and the treble, because these include the room. Heights, speed and force of the quill are still assumed.
+  The model stops the strings faster than the recordings, on purpose: a cloth set on them was tried and refused by Pierre after listening (`docs/DECISIONS.md`).
 - **Noise of the jacks and keys**: same model as the piano, but always with the first choir, set on the recorded releases and on what the notes hold under their fundamental.
   At the release, the noise of the jacks comes with the cloth; the key that comes to rest 60 ms later is a dull sound, below 700 Hz. Levels are near those of the French harpsichord; the Flemish one is some 14 dB louder.
 - **Cost**, first 7 s of the Bach prelude, one core: 0.45 to 0.58 s per second of sound, plus 1.1 to 1.4 s of preparation.
