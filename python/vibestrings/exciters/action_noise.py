@@ -38,6 +38,7 @@ PIANO = Action(
     release=(-41, -27, -26, -34, -36, -45, -56, -64), bottom_speed=1.2,
     loss=((28, 60, 180, 400, 750, 1500, 3800), (0.10, 0.050, 0.022, 0.015, 0.016, 0.018, 0.010)))
 WINDOW, LAST = 0.05, 0.7                                          # s
+FADE_FROM = 0.6                                                   # part of `LAST`: a blow fades from there. Also in cpp/engine/Keyboards.cpp
 KINDS = ("bottom", "return", "settle")
 SHARED = 0.6                                                      # correlation of the two microphones
 
@@ -50,7 +51,7 @@ class ActionNoise:
         rate = np.pi * freq * np.interp(freq, *action.loss) * np.exp(rng.uniform(np.log(0.35), np.log(1.8), len(freq)))
         self.freq, self.rate = freq, rate
         t = np.arange(int(LAST * fs)) / fs
-        fade = 0.5 * (1 + np.cos(np.pi * np.clip((t - 0.6 * LAST) / (0.4 * LAST), 0, 1)))
+        fade = 0.5 * (1 + np.cos(np.pi * np.clip((t - FADE_FROM * LAST) / ((1 - FADE_FROM) * LAST), 0, 1)))
         self.modes = fade * np.exp(-rate[:, None] * t) * np.sin(2 * np.pi * freq[:, None] * t)
         # Energy of one mode of unit size in the window, then the size that gives the level.
         energy = 48000 * (1 - np.exp(-2 * rate * WINDOW)) / (4 * rate)

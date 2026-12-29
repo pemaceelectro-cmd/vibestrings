@@ -827,6 +827,9 @@ the score is not known.
 - **Hand.** Same costs as "Fingering and articulations", one note at a time. A note with no free string is refused and reported; no
   sounding note is taken away. An earlier note of the same chord may move to another string during its first 35 ms.
 - **Piano and harpsichord.** Only the strings that move are solved with the soundboard. Those at rest load it as damping, spread over its modes, instead of being solved place by place.
+  On the harpsichord they count for 0.3 of their load (`REST_LOAD`): a rendered piece only has the strings of its keys, and with all the strings at full load the board fell silent
+  up to 10 dB sooner in the first 0.3 s after a note. The value is set on a rendered piece, not measured.
+  Each blow of the keys fades on its own, from 0.42 to 0.7 s, as in the renderings. Before, the noise of a short note rang on after its release, 5 to 9 dB louder, then was cut at once.
   The sustain pedal holds the keys that are played and leaves the other dampers down, unlike the offline piano, where it frees all the strings. When the
   computation takes too long, the weakest strings are damped.
 - **Time.** Audio and MIDI are in their own process. A message is placed in the block at its own time plus one block, so

@@ -7,14 +7,16 @@ board, as before, but their load is spread over its modes as damping, mode by mo
 from __future__ import annotations
 
 import copy
+from collections import deque
 
 import numpy as np
 from numba import njit
 
+from ..exciters.action_noise import FADE_FROM, LAST
 from ..exciters.hammer import Strike
 from ..exciters.pluck import F_REF, Damp
 from ..instruments.grand_piano import SOSTENUTO, SUSTAIN, UNA_CORDA, hammer_speed
-from ..instruments.harpsichord import QUILL, STAGGER, jack_speed
+from ..instruments.harpsichord import QUILL, REST_LOAD, STAGGER, jack_speed
 from ..instruments.simulator import StringSimulator
 from ..resonators.modal_body import AIR_DENSITY
 from .bank import release
@@ -38,33 +40,62 @@ def ring(state, turn_re, turn_im, out):
 
 
 class LiveNoise:
-    """Noise of the keys: the modes of `ActionNoise`, as one bank that all the blows set in motion."""
+    """Noise of the keys: the modes of `ActionNoise`, as one bank that all the blows set in motion.
+
+    Each blow fades as in `ActionNoise`: full for 0.42 s, then half a cosine, silent at 0.7 s. Half a cosine is the sum of three modes: half
+    of the blow as it was, and two quarters a little higher and a little lower. So two more banks are enough, however many blows ring.
+    """
 
     def __init__(self, noise, level):
         self.noise, self.level = noise, level
+        end, self.count = int(LAST * noise.fs), len(noise.freq)
+        self.when = int(FADE_FROM * LAST * noise.fs), end       # samples after a blow: it starts to fade, it is over
         turn = np.exp((-noise.rate + 2j * np.pi * noise.freq) / noise.fs)
+        beside = np.exp(1j * np.pi / (end - self.when[0]))
+        self.then = [turn**n for n in self.when]                # what a mode has become at these moments
+        turn = np.concatenate([turn, turn * beside, turn / beside])
         self.turn = turn.real.copy(), turn.imag.copy()
-        self.state, self.turns, self.left = np.zeros((len(turn), 2, 2)), 0, 0
+        self.state, self.turns, self.now = np.zeros((len(turn), 2, 2)), 0, 0
+        self.full, self.fading = deque(), deque()               # (sample of the blow, its modes)
 
     def blow(self, kind, key, size=1.0):
         if self.level > 0:
             self.turns += 1
-            self.state[:, :, 0] += self.level * size * self.noise.shares(kind, key, self.turns).T
-            self.left = int(0.7 * self.noise.fs)
+            start = self.level * size * self.noise.shares(kind, key, self.turns).T
+            self.state[:self.count, :, 0] += start
+            self.full.append((self.now, start))
+
+    def _put(self, start, stage, centre, beside):
+        """Add these shares of a blow, as it is at this moment, to the bank and to the two beside it."""
+        x = start * self.then[stage][:, None]
+        x = np.stack([x.real, x.imag], 2)
+        for bank, share in enumerate((centre, beside, beside)):
+            self.state[bank * self.count:(bank + 1) * self.count] += share * x
 
     def add(self, out):
-        if self.left > 0:
-            ring(self.state, *self.turn, out)
-            self.left -= len(out)
-            if self.left <= 0:
-                self.state[:] = 0.0
+        at = 0
+        while at < len(out) and (self.full or self.fading):
+            while self.full and self.now - self.full[0][0] >= self.when[0]:
+                self.fading.append(self.full.popleft())
+                self._put(self.fading[-1][1], 0, -0.5, 0.25)
+            while self.fading and self.now - self.fading[0][0] >= self.when[1]:
+                self._put(self.fading.popleft()[1], 1, -0.5, 0.25)      # the two beside have turned by half a turn: nothing is left
+            n = min([len(out) - at] + [blows[0][0] + when - self.now for blows, when in zip((self.full, self.fading), self.when) if blows])
+            used = len(self.state) if self.fading else self.count
+            ring(self.state[:used], self.turn[0][:used], self.turn[1][:used], out[at:at + n])
+            at, self.now = at + n, self.now + n
+            if not self.fading:
+                self.state[self.count:] = 0.0
+        self.now += len(out) - at
+        if not (self.full or self.fading):
+            self.state[:] = 0.0
 
 
 class LiveBoard:
     """The strings of a keyboard and their soundboard. Strings are at rest until something moves them."""
 
-    def __init__(self, prepared, keys):
-        """keys: key of each string."""
+    def __init__(self, prepared, keys, rest_load=1.0):
+        """keys: key of each string. rest_load: share of the load of the strings at rest that the board feels."""
         self.full, self.keys = prepared, np.asarray(keys)
         self.p = copy.copy(prepared)
         self.sim = StringSimulator(self.p)
@@ -75,6 +106,7 @@ class LiveBoard:
         columns, self.place = np.unique(ports, axis=1, return_inverse=True)
         self.place = self.place.reshape(-1)
         self.columns = np.ascontiguousarray(columns)
+        self.rest_load = rest_load
         self.load = np.bincount(self.place, prepared.z0, columns.shape[1])      # N s/m, strings of each place
         self.spread = self.columns**2 * self.load              # damping of each mode by each place at rest
         self.den = 0.5 / prepared.cf
@@ -96,7 +128,7 @@ class LiveBoard:
             used = np.array([0])
         rest = np.ones(len(self.load), bool)
         rest[used] = False
-        half = 0.5 * self.spread[:, rest].sum(1)
+        half = 0.5 * self.rest_load * self.spread[:, rest].sum(1)
         den = self.den + half
         p.cv, p.cq, p.cf = (self.num - half) / den, self.k / den, 0.5 / den
         # All the strings of a place that moves are solved, also those that rest: they load it.
@@ -301,7 +333,7 @@ class LiveHarpsichord(Keyboard):
 
     def __init__(self, harpsichord, most=120):
         groups = {k: tuple(v) for k, v in harpsichord.of_key.items()}
-        super().__init__(LiveBoard(harpsichord.prepared, [j.key for j in harpsichord.jacks]), groups,
+        super().__init__(LiveBoard(harpsichord.prepared, [j.key for j in harpsichord.jacks], REST_LOAD), groups,
                          LiveNoise(harpsichord.noise, harpsichord.settings.noise), 29, most)
         self.harpsichord, self.pedal_down, self.waiting = harpsichord, False, set()
 

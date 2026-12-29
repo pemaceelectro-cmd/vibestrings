@@ -18,6 +18,8 @@ constexpr int kMostPiano = 130, kMostHarpsichord = 120;      // strings computed
 
 /// m/s: 0.3 at velocity 0, 1.2 at 64, 5 at 127 (grand_piano.py).
 // Round robin, standard deviations of a full one, shares: speed and felt of the hammer, speed of the jack, force of the quill. Assumed.
+constexpr double kNoiseLast = 0.7, kNoiseFadeFrom = 0.6;     // s, and the part of it where a blow starts to fade: LAST and FADE_FROM in Python
+constexpr double kRestLoad = 0.3;          // harpsichord, share of the load of the strings at rest: REST_LOAD in Python
 constexpr double kHammerSpread = 0.06, kFeltSpread = 0.15, kJackSpread = 0.05, kQuillSpread = 0.03;
 
 double hammerSpeed(int velocity) { return 0.3 * std::pow(5.0 / 0.3, velocity / 127.0); }
@@ -251,8 +253,9 @@ void KeyboardStrings::refresh() {
     std::copy(port, port + modes, ports_[row]);
     for (int k = 0; k < modes; ++k) half_[static_cast<std::size_t>(k)] -= port[k] * port[k] * load;
   }
+  const double rest = bank_.piano ? 1.0 : kRestLoad;
   for (std::size_t k = 0; k < half_.size(); ++k) {
-    const double half = 0.5 * std::max(0.0, half_[k]), den = den_[k] + half;
+    const double half = 0.5 * rest * std::max(0.0, half_[k]), den = den_[k] + half;
     cv_[k] = (num_[k] - half) / den;
     cq_[k] = stiff_[k] / den;
     cf_[k] = 0.5 / den;
@@ -406,61 +409,109 @@ void KeyboardStrings::brush(int s, const KeyboardBank::Jack& jack) {
 
 // --- noise
 
-KeyNoise::KeyNoise(const KeyboardBank& bank) : bank_(bank) {
-  const auto modes = static_cast<std::size_t>(bank.noiseModes);
-  for (Buffer* x : {&turnRe_, &turnIm_, &re_[0], &re_[1], &im_[0], &im_[1]}) x->assign(modes, 0.0);
-  for (std::size_t k = 0; k < modes; ++k) {
-    const double size = std::exp(-bank.noiseDecay[k] / bank.layout.fs), turn = 2.0 * kPi * bank.noiseFrequency[k] / bank.layout.fs;
-    turnRe_[k] = size * std::cos(turn);
-    turnIm_[k] = size * std::sin(turn);
+KeyNoise::KeyNoise(const KeyboardBank& bank) : bank_(bank), modes_(static_cast<std::size_t>(bank.noiseModes)) {
+  const double fs = bank.layout.fs;
+  when_[1] = static_cast<int>(kNoiseLast * fs);
+  when_[0] = static_cast<int>(kNoiseFadeFrom * kNoiseLast * fs);
+  for (Buffer* x : {&turnRe_, &turnIm_, &re_[0], &re_[1], &im_[0], &im_[1]}) x->assign(3 * modes_, 0.0);
+  const double beside[3] = {0.0, kPi / (when_[1] - when_[0]), -kPi / (when_[1] - when_[0])};
+  for (std::size_t k = 0; k < modes_; ++k) {
+    const double size = std::exp(-bank.noiseDecay[k] / fs), turn = 2.0 * kPi * bank.noiseFrequency[k] / fs;
+    for (std::size_t j = 0; j < 3; ++j) {
+      turnRe_[j * modes_ + k] = size * std::cos(turn + beside[j]);
+      turnIm_[j * modes_ + k] = size * std::sin(turn + beside[j]);
+    }
   }
+  for (int stage = 0; stage < 2; ++stage) {
+    thenRe_[stage].assign(modes_, 0.0);
+    thenIm_[stage].assign(modes_, 0.0);
+    for (std::size_t k = 0; k < modes_; ++k) {
+      const double size = std::exp(-bank.noiseDecay[k] * when_[stage] / fs), turn = 2.0 * kPi * bank.noiseFrequency[k] * when_[stage] / fs;
+      thenRe_[stage][k] = size * std::cos(turn);
+      thenIm_[stage][k] = size * std::sin(turn);
+    }
+  }
+  start_.assign(kBlows * 2 * modes_, 0.0);
+  at_.assign(kBlows, 0);
 }
 
 void KeyNoise::clear() {
   for (Buffer* x : {&re_[0], &re_[1], &im_[0], &im_[1]}) std::fill(x->begin(), x->end(), 0.0);
-  left_ = 0;
+  now_ = blows_ = full_ = fading_ = 0;
 }
 
 void KeyNoise::blow(int kind, int row, double size) {
-  if (bank_.noiseLevel <= 0.0) return;
+  if (bank_.noiseLevel <= 0.0 || blows_ - fading_ >= kBlows) return;
   // One size per mode for all the keys, or one row per key.
   const auto& sizes = bank_.size[kind];
-  const std::size_t first = sizes.size() > re_[0].size() ? static_cast<std::size_t>(row) * re_[0].size() : 0;
-  for (std::size_t k = 0; k < re_[0].size(); ++k) {
+  const std::size_t first = sizes.size() > modes_ ? static_cast<std::size_t>(row) * modes_ : 0, slot = static_cast<std::size_t>(blows_ % kBlows);
+  double* start = start_.data() + slot * 2 * modes_;
+  for (std::size_t k = 0; k < modes_; ++k) {
     const double both = bank_.varied[0] * random_.normal();
-    for (int ch = 0; ch < 2; ++ch)
-      re_[ch][k] += bank_.noiseLevel * size * (bank_.fixed[kind](row, ch, k) + (both + bank_.varied[1] * random_.normal()) * sizes[first + k]);
+    for (int ch = 0; ch < 2; ++ch) {
+      const double x = bank_.noiseLevel * size * (bank_.fixed[kind](row, ch, k) + (both + bank_.varied[1] * random_.normal()) * sizes[first + k]);
+      start[static_cast<std::size_t>(ch) * modes_ + k] = x;
+      re_[ch][k] += x;
+    }
   }
-  left_ = static_cast<int>(0.7 * bank_.layout.fs);
+  at_[slot] = now_;
+  ++blows_;
+}
+
+/** Take half of a blow, as it is now, from the bank, and give a quarter to each of the two beside it. When it is over these two have turned
+    by half a turn, and the same step leaves nothing of it. */
+void KeyNoise::put(int stage, long long blow) {
+  const double* start = start_.data() + static_cast<std::size_t>(blow % kBlows) * 2 * modes_;
+  for (int ch = 0; ch < 2; ++ch, start += modes_)
+    for (std::size_t j = 0; j < 3; ++j) {
+      const double share = j == 0 ? -0.5 : 0.25;
+      for (std::size_t k = 0; k < modes_; ++k) {
+        re_[ch][j * modes_ + k] += share * start[k] * thenRe_[stage][k];
+        im_[ch][j * modes_ + k] += share * start[k] * thenIm_[stage][k];
+      }
+    }
 }
 
 void KeyNoise::run(int n, double* const* out) {
-  if (left_ <= 0) return;
-  const int modes = bank_.noiseModes;
-  for (int ch = 0; ch < 2; ++ch) {
-    double *re = re_[ch].data(), *im = im_[ch].data();
-    for (int i = 0; i < n; ++i) {
-      Pack sum = Pack::all(0.0);
-      int k = 0;
-      for (; k + 4 <= modes; k += 4) {
-        const Pack a = Pack::load(re + k), b = Pack::load(im + k), c = Pack::load(turnRe_.data() + k), s = Pack::load(turnIm_.data() + k);
-        (c * a - s * b).store(re + k);
-        Pack::fma(s, a, c * b).store(im + k);
-        sum = sum + b;
+  if (blows_ == 0) return;
+  for (int done = 0; done < n && fading_ < blows_;) {
+    const auto due = [&](long long blow, int stage) { return at_[static_cast<std::size_t>(blow % kBlows)] + when_[stage] - now_; };
+    for (; full_ < blows_ && due(full_, 0) <= 0; ++full_) put(0, full_);
+    for (; fading_ < full_ && due(fading_, 1) <= 0; ++fading_) put(1, fading_);
+    long long until = n - done;
+    if (full_ < blows_) until = std::min(until, due(full_, 0));
+    if (fading_ < full_) until = std::min(until, due(fading_, 1));
+    const int step = static_cast<int>(until), modes = static_cast<int>(fading_ < full_ ? 3 * modes_ : modes_);
+    for (int ch = 0; ch < 2; ++ch) {
+      double *re = re_[ch].data(), *im = im_[ch].data();
+      if (fading_ == full_) {          // what rounding left in the two banks beside
+        std::fill(re + modes_, re + 3 * modes_, 0.0);
+        std::fill(im + modes_, im + 3 * modes_, 0.0);
       }
-      double total = sum.sum();
-      for (; k < modes; ++k) {
-        const auto m = static_cast<std::size_t>(k);
-        const double a = re[k], b = im[k];
-        re[k] = turnRe_[m] * a - turnIm_[m] * b;
-        im[k] = turnIm_[m] * a + turnRe_[m] * b;
-        total += b;
+      for (int i = done; i < done + step; ++i) {
+        Pack sum = Pack::all(0.0);
+        int k = 0;
+        for (; k + 4 <= modes; k += 4) {
+          const Pack a = Pack::load(re + k), b = Pack::load(im + k), c = Pack::load(turnRe_.data() + k), s = Pack::load(turnIm_.data() + k);
+          (c * a - s * b).store(re + k);
+          Pack::fma(s, a, c * b).store(im + k);
+          sum = sum + b;
+        }
+        double total = sum.sum();
+        for (; k < modes; ++k) {
+          const auto m = static_cast<std::size_t>(k);
+          const double a = re[k], b = im[k];
+          re[k] = turnRe_[m] * a - turnIm_[m] * b;
+          im[k] = turnIm_[m] * a + turnRe_[m] * b;
+          total += b;
+        }
+        out[ch][i] += total;
       }
-      out[ch][i] += total;
     }
+    done += step;
+    now_ += step;
   }
-  left_ -= n;
-  if (left_ <= 0) clear();
+  if (fading_ == blows_) clear();
 }
 
 // --- keys

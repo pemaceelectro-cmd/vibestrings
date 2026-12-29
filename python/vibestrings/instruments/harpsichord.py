@@ -29,6 +29,9 @@ DROP = 1.2e-3                # m, from the passage of the quill to the damper
 BRUSH = 0.06                 # force of the tongue when it gives way, share of the force of the pluck
 LIFT = 0.02                  # s, from the moment the cloth leaves to that of the quill touching the string: it leaves with a 4 ms time constant
 # Stops a note faster than on two recorded harpsichords (docs/ALGORITHMS.md): a cloth set on them was refused by listening (docs/DECISIONS.md).
+# Live, all the strings are there, those at rest too. With their whole load the board would fall silent up to 10 dB sooner at the end of a note than
+# in a rendered piece, which has only the strings of its keys. Set on such a piece (docs/ALGORITHMS.md). Also in cpp/engine/Keyboards.cpp.
+REST_LOAD = 0.3              # share of their load
 CLOTH = 1.0                  # resistance of the cloth at its place on the string, in 2 Z0
 # Jacks and keys. Levels and decays: the release of the keys of a recorded harpsichord, and what its notes hold
 # under their fundamental for the key bottom, extended above 700 Hz with the spectrum of the release. Put at the level of the
