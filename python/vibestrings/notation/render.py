@@ -22,7 +22,7 @@ from ..acoustics.room_reverb import place
 from ..acoustics.scene import ROOMS
 from ..electric.circuit import Electronics
 from ..ensemble.render import leave_with_parent
-from ..instruments.grand_piano import SUSTAIN, Piano, Press, finish, hammer_speed
+from ..instruments.grand_piano import SOSTENUTO, SUSTAIN, UNA_CORDA, Piano, Press, finish, hammer_speed
 from ..instruments.harpsichord import Harpsichord, HarpsichordPress, jack_speed
 from ..model import harpsichord
 from ..performance import bowing
@@ -31,7 +31,7 @@ from ..performance.one_note import FS_ELECTRIC, render_note
 from ..performance.one_note import FS as FS_PLUCKED
 from ..performance.score import choose_strings, plan
 from ..progress import Course
-from . import musicxml, wood
+from . import musicxml, pedals, wood
 from .human import humanize
 from .interpret import Reading, interpret
 from .musicxml import QUARTER, ScoreError
@@ -45,6 +45,7 @@ TAIL, OPEN_TAIL = 1.5, 5.0       # s, kept after a passage of a keyboard: with d
 MUTE, MUTED_BRIDGE, MUTE_GROWTH = 6.44e-3, 2.4e-3, 0.6
 # Level of the muted notes. The mass alone changes the colour and hardly the level; a real mute also makes the instrument softer.
 MUTED_LEVEL = 10 ** (-8 / 20)
+PEDALS = {pedals.SUSTAIN: SUSTAIN, pedals.SOSTENUTO: SOSTENUTO, pedals.UNA_CORDA: UNA_CORDA}
 LEAD = 0.2                       # s before the first note
 PEAK = 10 ** (-1 / 20)           # of the file
 DRY = "dry"
@@ -110,6 +111,7 @@ class Result:
 
     ways: dict = field(default_factory=dict)         # notes by technique, apart from the plain bow
     tempo: str = ""              # what was understood in the score
+    pedals: dict = field(default_factory=dict)       # how many times each one goes down
 
     @property
     def seconds(self):
@@ -122,6 +124,8 @@ class Result:
             out.append("of which " + ", ".join(f"{count} {name}" for name, count in self.ways.items()))
         if self.tempo:
             out.append(self.tempo)
+        if self.pedals:
+            out.append("pedal: " + ", ".join(f"{name} {count}" for name, count in self.pedals.items()) + " times down")
         if self.moved:
             out.append(f"moved by {self.moved:+d} semitones to fit the instrument")
         if self.refused:
@@ -201,7 +205,8 @@ def render(request, say=lambda text: None, workers=None):
     if not top:
         raise ScoreError("this staff makes no sound")
     refused = sorted(refused + lost, key=lambda n: n.on)
-    return Result((sound * (share * PEAK / top)).astype(np.float32), count - len(lost), refused, moved, played.remarks, dict(ways), played.tempo)
+    return Result((sound * (share * PEAK / top)).astype(np.float32), count - len(lost), refused, moved, played.remarks, dict(ways), played.tempo,
+                  dict(Counter(name for _, name, down in played.pedals if down)) if made.piano else {})
 
 
 def _groups(notes):
@@ -486,7 +491,8 @@ def scenes(presses, pedals=()):
     out, now, until = [], [], 0.0
     moves = sorted(pedals)
     for p in sorted(presses, key=lambda p: p.start):
-        up = not any(value for _, _, value in [m for m in moves if m[0] <= p.start][-1:])
+        now_down = {c: value for t, c, value in moves if t <= p.start}
+        up = not now_down.get(SUSTAIN) and not now_down.get(SOSTENUTO)
         if now and until <= p.start + 1e-3 and up and p.start - now[0].start >= SCENE:
             out.append(now)
             now = []
@@ -495,8 +501,10 @@ def scenes(presses, pedals=()):
     out.append(now)
     begins = [0.0, *(round((part[0].start - 0.05) * FS) / FS for part in out[1:])]      # whole samples
     ends = [*(b + 0.05 for b in begins[1:]), np.inf]
-    return [([replace(p, start=p.start - a, end=p.end - a) for p in part], [(t - a, *m) for t, *m in moves if a + 0.05 * (a > 0) < t <= b or a == 0 == t], a)
-            for part, a, b in zip(out, begins, ends)]
+    # The soft pedal stays down from one passage to the next.
+    soft = [[(0.0, c, v) for t, c, v in moves if c == UNA_CORDA and t <= a + 0.05][-1:] if a else [] for a in begins]
+    return [([replace(p, start=p.start - a, end=p.end - a) for p in part],
+             [*(m for m in held if m[2]), *((t - a, *m) for t, *m in moves if a + 0.05 * (a > 0) < t <= b or a == 0 == t)], a) for part, a, b, held in zip(out, begins, ends, soft)]
 
 
 @lru_cache(maxsize=1)
@@ -522,14 +530,15 @@ def _scene(job):
 def _keys(made, played, pool, course):
     seconds = played.seconds
     notes = _keyed(played.notes, seconds)
-    first, pedals = notes[0][0] - 0.1, []
+    first, moves = notes[0][0] - 0.1, []
     if made.piano:
         presses = [Press(s - first, e - first, q - 20, hammer_speed(v)) for s, e, q, v in notes]
         presses = [p for p in presses if 1 <= p.key <= 88]
-        pedals = [(max(0.0, seconds(t) - first), SUSTAIN, 127 if down else 0) for t, down in played.pedals]
-        if pedals and pedals[-1][2]:
-            pedals.append((max(p.end for p in presses) + 1.0, SUSTAIN, 0))
-        settings, silent = made.piano, tuple(range(1, 89)) if pedals else ()
+        moves = [(max(0.0, seconds(t) - first), PEDALS[name], 127 if down else 0) for t, name, down in played.pedals]
+        last = max(p.end for p in presses) + 1.0
+        moves += [(max(last, t), c, 0) for c, (t, value) in {c: (t, v) for t, c, v in moves}.items() if value and c != UNA_CORDA]
+        # All the strings ring along when their dampers are up.
+        settings, silent = made.piano, tuple(range(1, 89)) if any(c == SUSTAIN for _, c, _ in moves) else ()
     else:
         if played.pedals:
             played.remarks.append("pedal")
@@ -537,7 +546,7 @@ def _keys(made, played, pool, course):
         presses = [p for p in presses if p.key in harpsichord.KEYS]
         settings, silent = made.harpsichord, None
     keys = tuple(sorted({p.key for p in presses}))
-    parts = scenes(presses, pedals)
+    parts = scenes(presses, moves)
     say = course.stage(len(notes))
     say(f"{len(notes)} notes on one keyboard" + (", in one computation" if len(parts) == 1 else ""))
     sounds = []

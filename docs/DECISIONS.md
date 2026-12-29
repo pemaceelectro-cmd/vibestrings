@@ -169,3 +169,9 @@ two as expired; the first was not opened. None of this is a legal opinion.
   with a time constant of 4 ms, so it still took a part of the note; a string that had never been damped had none. The damper now leaves 20 ms earlier, as on a jack, where the cloth is above the plectrum.
 - **Kept:** the level of the first note, which is the one that was calibrated. Repeated notes are therefore louder than before. The Play tab and the plug-in lift the damper at once and never had this defect.
 - Scores on the harpsichord can now be cut in passages: 14 s in place of 22 for 23 s of music, on 4 cores.
+
+### Pedals written in a score (2026-12-29)
+
+- **Asked by Pierre.** Only the plain signs were followed, with two mistakes: a pedal pressed exactly with a chord kept the chord before it, and a stop and a start at the same place left the pedal up.
+- **Read now:** words, playback marks, "con pedale", sostenuto and una corda. A score without any of them is played without pedal: nothing is added.
+- The harpsichord has no pedal; the report says so, as before.

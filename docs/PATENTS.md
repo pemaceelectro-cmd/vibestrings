@@ -649,6 +649,8 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
   - The official register must be read **before any public distribution**.
 - **Expired according to Google Patents:** US7105733 and US7439441 ("Musical notation system", priority 2002-06-11). US7589271, same family: page not read.
 - **Not used:** US6911591 (rendition style found from the lengths and gaps of the notes), seen in summary, dates not seen. Here the score states the articulations.
+- **Pedals** (one web query, 2026-12-29, on pedal data made from a score): signs are read as up or down, and "con pedale" follows plain rules on the notes written. The query gave US12437737 (performance analysis) and US6703549 (generation of performance data), seen by their
+  titles only, claims **not read**. No half pedal, for VS-P07.
 - **Humanization of a score:** the independent, bounded random deviations of the ensembles (6.16) applied to one staff, drawn from a seed. No new search was made: US7342166 (randomized variation of musical data), seen for 6.20, is given as expired.
 - **Col legno and mute** (one web query): the struck string, the bow and the mass on the bridge are those of the engine, with other values. The query gave US5359146 (smoothly varying parameters, priority 1991-02-19: expired according to Google Patents)
   and US4449438 and US4667560, which are mutes to put on an instrument, not sound synthesis; claims not read. Nothing on synthesis of either was seen.
