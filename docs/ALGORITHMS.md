@@ -892,7 +892,7 @@ Over the 12 instruments with a neck: 36 notes of 1186 are left, about 840 before
 - The bias hardly depends on the velocity; what is left is a spread of about 0.7 to 0.9 cent (median) from soft to loud, as the string stretches more.
 - The measure is the one that the tuning uses. The first partial alone, which a tuner would read, is within 0.2 to 0.9 cent (median), but up to 1.8 on the acoustic guitars.
 
-Limits of live playing: no MIDI keyboard was tried. On the low strings of the basses, harmonics 2 and 3 are refused, because the
+Limits of live playing: on the low strings of the basses, harmonics 2 and 3 are refused, because the
 loop has no room for the light finger. The slow pull before a pluck, and its small noise, are missing. The hand does not know the next notes, so its choice can be worse than that of the
 offline fingering. One instrument at a time; no MPE, no aftertouch.
 

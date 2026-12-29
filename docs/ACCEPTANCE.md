@@ -14,7 +14,7 @@ The figures come from `docs/ALGORITHMS.md` and `docs/PLUGIN.md`, where the condi
 | Calibration under 1 cent | partly | On 14 instruments, over 95 % of the notes with a neck; see "Tuning by ear" in ALGORITHMS.md for those that are not |
 | Modes and parameters set from authorised measurements | partly | Done by hand and with tools for the bodies and the piano. Automatic extraction from an impulse response is held back by `PATENTS.md` |
 | Tunings, temperaments, Scala, fingering, polyphony | partly | No import of Scala files. Temperaments on the harpsichord only |
-| MIDI, CC1, MIDI Learn, keyswitches | yes | Never tried with a real MIDI keyboard |
+| MIDI, CC1, MIDI Learn, keyswitches | yes | |
 | Tkinter window: zoom, editors, keyboard, oscilloscope, undo | partly | No oscilloscope |
 | Documented JSON formats and presets | yes | `PRESETS.md` |
 | Ensembles: 3D seats, 2D view, independent musicians, profiles | yes | In the plug-in: one bowed section of 1 to 16 |

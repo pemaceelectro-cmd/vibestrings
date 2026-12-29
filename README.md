@@ -7,7 +7,7 @@
 Fourteen string instruments, from solo violin to concert grand, played by a physical model.<br>
 A plug-in for your DAW, a studio to build your own instruments, and a string orchestra of 46.
 
-[Listen](#listen) · [Instruments](#fourteen-instruments) · [Get started](#get-started) · [How it works](#how-it-works) · [Documentation](#documentation)
+[Listen](#listen) · [Instruments](#fourteen-instruments) · [Download](https://github.com/pemaceelectro-cmd/vibestrings/releases) · [Get started](#get-started) · [How it works](#how-it-works) · [Documentation](#documentation)
 
 ![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0--only-c39060)
 ![Plug-in: VST3, CLAP, standalone](https://img.shields.io/badge/plug--in-VST3%20%C2%B7%20CLAP%20%C2%B7%20standalone-c39060)
@@ -106,8 +106,10 @@ Then open the **Play** tab, choose an instrument and press **Start**. The first 
 
 ### Plug-in
 
-There is no download yet: for now the plug-in is built from source, with Visual Studio 2026 and iPlug2. Follow [the build steps](docs/PLUGIN.md#build).
-Then press **Open…** and choose one of the instruments of the folder [`instruments/`](instruments), ready to play.
+Download the Windows installer from the [releases page](https://github.com/pemaceelectro-cmd/vibestrings/releases). It holds the VST3, the CLAP, the standalone application and the fourteen instruments.
+Load VibeStrings on an instrument track, choose an instrument in the list, and play.
+
+To build it yourself, with Visual Studio 2026 and iPlug2, follow [the build steps](docs/PLUGIN.md#build).
 
 ## How it works
 
@@ -129,9 +131,8 @@ C++17 engine, tested against the Python one.
 
 VibeStrings is young and moving fast. What to know before you rely on it:
 
-- The plug-in is for Windows only, and its installer is not published yet.
+- The plug-in is for Windows only. Its installer is not signed, so Windows warns before it runs.
 - Large ensembles, divisi and spot microphones are rendered offline by the studio, not in real time.
-- Live playing has not been tested yet with a hardware MIDI keyboard.
 - Not everything in the specification is done: [ACCEPTANCE.md](docs/ACCEPTANCE.md) keeps the honest list.
 
 Found a note that sounds wrong? [Open an issue](https://github.com/pemaceelectro-cmd/vibestrings/issues) with the instrument, the note and the articulation.
