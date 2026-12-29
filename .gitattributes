@@ -1,3 +1,6 @@
 # cmd.exe misreads scripts with Unix line ends, and sh those with Windows ones.
 *.bat text eol=crlf
 *.sh text eol=lf
+
+# Exported instruments: no change of line ends, no text comparison
+*.vsinst binary
