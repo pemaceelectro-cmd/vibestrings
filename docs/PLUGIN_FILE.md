@@ -116,7 +116,7 @@ The same names without sets, [string, …]. Strings from `first_fast` on are com
 | `keys/number`, `keys/strings` [key, 3] | Key from 1; its strings, -1 where there are fewer |
 | `keys/hammer` [key, 4], `damped`, `absorption` | Piano: mass, stiffness, exponent, damping of the hammer; whether it has a damper, and what the damper takes |
 | `keys/choirs_apart`, `jacks/…` | Harpsichord: m between two choirs; per string, force and place of the quill, resistance and absorption of its damper, and seconds from the release of the key to each |
-| `noise/…` | Noise of the keys: `frequency` and `decay` (1/s) of the modes, `bottom_fixed` and `return_fixed` [key, microphone, mode], always the same. For each blow add (`varied`[0] a + `varied`[1] b) `…_size`, with a normal draw a per mode and b per microphone and mode. A size is [mode], or [key, mode] when it changes along the keyboard |
+| `noise/…` | Noise of the keys: `frequency` and `decay` (1/s) of the modes, `bottom_fixed`, `return_fixed` and, for the harpsichord, `settle_fixed` [key, microphone, mode], always the same. `back`, absent before 2026-12-29: what is heard once a key is let go, [blow, (0 bottom, 1 return or 2 settle; seconds; size)]. For each blow add (`varied`[0] a + `varied`[1] b) `…_size`, with a normal draw a per mode and b per microphone and mode. A size is [mode], or [key, mode] when it changes along the keyboard |
 
 ### `board/` of `board`
 

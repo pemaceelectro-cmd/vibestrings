@@ -165,6 +165,18 @@ KeyboardBank::KeyboardBank(const InstrumentFile& file) {
   varied[0] = spread[0], varied[1] = spread[1];
   fixed[0] = numbers("noise/bottom_fixed"), fixed[1] = numbers("noise/return_fixed");
   size[0] = numbers("noise/bottom_size"), size[1] = numbers("noise/return_size");
+  const bool settles = static_cast<bool>(file.numbers("noise/settle_fixed"));
+  if (settles) fixed[2] = numbers("noise/settle_fixed"), size[2] = numbers("noise/settle_size");
+  // Not in the files exported before 2026-12-29: the damper lands, then the key comes back on its rest.
+  back = {{1, 0.015, 0.5}, {1, 0.075, 0.9}};
+  if (const auto x = file.numbers("noise/back")) {
+    back.clear();
+    if (x.shape(1) != 3) throw std::runtime_error("the noises of the keys are not complete");
+    for (std::size_t k = 0; k < x.shape(0); ++k) {
+      if (!(x(k, 0) >= 0.0 && x(k, 0) < (settles ? 3.0 : 2.0)) || !(x(k, 1) >= 0.0)) throw std::runtime_error("the file has noises of the keys that this engine does not play");
+      back.push_back({static_cast<int>(x(k, 0)), x(k, 1), x(k, 2)});
+    }
+  }
 }
 
 // --- strings
@@ -409,15 +421,15 @@ void KeyNoise::clear() {
   left_ = 0;
 }
 
-void KeyNoise::blow(bool back, int row, double size) {
+void KeyNoise::blow(int kind, int row, double size) {
   if (bank_.noiseLevel <= 0.0) return;
   // One size per mode for all the keys, or one row per key.
-  const auto& sizes = bank_.size[back];
+  const auto& sizes = bank_.size[kind];
   const std::size_t first = sizes.size() > re_[0].size() ? static_cast<std::size_t>(row) * re_[0].size() : 0;
   for (std::size_t k = 0; k < re_[0].size(); ++k) {
     const double both = bank_.varied[0] * random_.normal();
     for (int ch = 0; ch < 2; ++ch)
-      re_[ch][k] += bank_.noiseLevel * size * (bank_.fixed[back](row, ch, k) + (both + bank_.varied[1] * random_.normal()) * sizes[first + k]);
+      re_[ch][k] += bank_.noiseLevel * size * (bank_.fixed[kind](row, ch, k) + (both + bank_.varied[1] * random_.normal()) * sizes[first + k]);
   }
   left_ = static_cast<int>(0.7 * bank_.layout.fs);
 }
@@ -492,14 +504,14 @@ void Keyboard::noteOn(int note, int velocity) {
       if (order == 0) quill(s, speed);
       else later(order * bank_.apart / speed, Quill, s, press_, speed);
     }
-    noise_.blow(false, row, speed / bank_.bottomSpeed);
+    noise_.blow(0, row, speed / bank_.bottomSpeed);
     return;
   }
   const double speed = hammerSpeed(velocity) * about(kHammerSpread);
   if (k.damped)
     for (int j = 0; j < k.count; ++j) strings_.wake(k.strings[j]);
   strings_.strike(k.strings, soft_ && k.count == 3 ? 2 : k.count, k, speed, about(kFeltSpread));
-  later(bottomDelay(speed), Bottom, row, 0, speed / bank_.bottomSpeed);
+  later(bottomDelay(speed), Noise, row, 0, speed / bank_.bottomSpeed);
 }
 
 /// One quill plucks its string. It does not hold it quite alike each time.
@@ -509,8 +521,7 @@ void Keyboard::noteOff(int note) {
   const int row = rowOf(note);
   if (row < 0 || !down(row)) return;
   held_[static_cast<std::size_t>(row)] = 0;
-  later(0.015, Return, row, 0, 0.5);                   // the damper lands, then the key comes back on its rest
-  later(0.075, Return, row, 0, 0.9);
+  for (const KeyboardBank::Blow& x : bank_.back) later(x.after, Noise, row, x.kind, x.size);
   if (bank_.piano) {
     if (!sustain_ && !kept_[static_cast<std::size_t>(row)]) lay(row, false);
   } else if (sustain_) waiting_[static_cast<std::size_t>(row)] = 1;      // no such pedal on the instrument: the fingers hold the keys
@@ -528,8 +539,8 @@ void Keyboard::fall(int row) {
 }
 
 void Keyboard::remind(const Reminder& what) {
-  if (what.what == Bottom || what.what == Return) {
-    noise_.blow(what.what == Return, what.a, what.x);
+  if (what.what == Noise) {
+    noise_.blow(what.b, what.a, what.x);
     return;
   }
   const int s = what.a, row = bank_.jacks[static_cast<std::size_t>(s)].key;

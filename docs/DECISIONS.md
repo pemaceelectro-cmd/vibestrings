@@ -193,3 +193,10 @@ two as expired; the first was not opened. None of this is a legal opinion.
 
 - **Asked by Pierre:** the `.vsinst` files of `instruments` are committed, so that the plug-in and the installer can be used without preparing them. Their `.bak` copies stay out.
 - **Cost:** about 8 MB for the 14 files, and as much again in the history each time that all of them are exported and committed.
+
+### Release of the harpsichord (2026-12-29)
+
+- **Asked by Pierre.** Compared with recorded releases of two harpsichords, the key coming to rest made a second click, louder than the first, on strings that were already silent. That second noise is now dull.
+- **Refused after listening:** a softer cloth, set on the recordings, whose notes fade in a few tenths of a second. The dampers keep their fast stop, two to six times faster than recorded. A cloth between the two was offered and not chosen.
+- **Files of the plug-in:** the noises of a release are now in the file (`noise/back`, `noise/settle_…`). Files exported before still play as they did; an instrument saved in a session keeps its old release until the new file is opened.
+- **Corrected on the way:** `tools/render_harpsichord.py prelude` stopped on an error since the change of the dampers of 2026-12-28.

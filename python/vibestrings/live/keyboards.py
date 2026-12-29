@@ -206,8 +206,8 @@ class Keyboard:
 
     def _back(self, k):
         """The damper lands, then the key comes back on its rest."""
-        self.later(0.015, lambda: self.noise.blow("return", k, 0.5))
-        self.later(0.075, lambda: self.noise.blow("return", k, 0.9))
+        for kind, after, size in self.noise.noise.action.back:
+            self.later(after, lambda kind=kind, size=size: self.noise.blow(kind, k, size))
 
     def bend(self, semitones):
         """The keys of these instruments do not bend."""

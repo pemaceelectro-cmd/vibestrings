@@ -146,6 +146,17 @@ def test_the_quill_is_heard_when_it_comes_back_and_the_felt_stops_the_high_parti
     assert band(end - 0.03, 1500, 6000) - band(end + 0.1, 1500, 6000) > band(end - 0.03, 200, 700) - band(end + 0.1, 200, 700) + 5
 
 
+def test_no_second_click_once_the_jacks_have_landed():
+    """Recorded releases: above 600 Hz the noise only falls after its first 50 ms. The key that comes to rest is a dull sound."""
+    noise = ActionNoise(FS, action=ACTION)
+    f, late, first = np.fft.rfftfreq(1440, 1 / FS), [], []
+    for key in range(1, 62, 6):
+        x = noise.render(FS, [(0.1, 0.8, key, 1e-6)])[:, 0]
+        for t, out in ((0.02, first), (0.08, late)):
+            out.append(np.sum(np.abs(np.fft.rfft(x[int((0.8 + t) * FS):][:1440] * np.hanning(1440)))[f > 700] ** 2))
+    assert np.mean(late) < np.mean(first)
+
+
 def test_registrations():
     sounds = {name: play(32, HarpsichordSettings(registration=name), seconds=1.0) for name in REGISTRATIONS}
     assert {n: len(h.strings) for n, (_, h) in sounds.items()} == {"lower 8'": 1, "upper 8'": 1, "8' + 8'": 2, "8' + 4'": 2, "full": 3, "4'": 1, "buff": 1}

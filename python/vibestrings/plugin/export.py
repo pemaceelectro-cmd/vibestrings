@@ -10,7 +10,7 @@ import json
 import numpy as np
 
 from .. import __version__
-from ..exciters.action_noise import SHARED
+from ..exciters.action_noise import KINDS, SHARED
 from ..exciters.pluck import F_REF
 from ..instruments.fingerboard import RELAXATIONS
 from ..instruments.harpsichord import BRUSH, FALL, QUILL, STAGGER
@@ -128,10 +128,11 @@ def _noise(noise, level, keys):
     """The part of `ActionNoise` that is always the same; the rest is drawn at each blow."""
     out = dict(level=reals(level), frequency=noise.freq, decay=noise.rate, bottom_speed=reals(noise.action.bottom_speed),
                varied=np.sqrt(0.15) * np.sqrt([SHARED, 1 - SHARED]))
-    for kind in ("bottom", "return"):
+    out["back"] = np.array([[KINDS.index(kind), after, size] for kind, after, size in noise.action.back], float)
+    for kind in KINDS[:3 if noise.action.settle else 2]:
         one, sizes = [], np.array([noise.size(kind, key) for key in keys])
         for key, size in zip(keys, sizes):
-            both, *each = np.random.default_rng((key, kind == "return")).standard_normal((3, len(noise.freq)))
+            both, *each = np.random.default_rng((key, KINDS.index(kind))).standard_normal((3, len(noise.freq)))
             one.append(np.sqrt(0.85) * (np.sqrt(SHARED) * both + np.sqrt(1 - SHARED) * np.stack(each)) * size)
         out |= {f"{kind}_fixed": np.array(one), f"{kind}_size": sizes if np.ptp(sizes, axis=0).any() else sizes[0]}
     return under("noise", out)

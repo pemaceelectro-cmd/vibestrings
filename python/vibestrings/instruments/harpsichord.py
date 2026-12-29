@@ -28,13 +28,17 @@ OVER = 0.8e-3                # m, from the string to the quill of the choir that
 DROP = 1.2e-3                # m, from the passage of the quill to the damper
 BRUSH = 0.06                 # force of the tongue when it gives way, share of the force of the pluck
 LIFT = 0.02                  # s, from the moment the cloth leaves to that of the quill touching the string: it leaves with a 4 ms time constant
+# Stops a note faster than on two recorded harpsichords (docs/ALGORITHMS.md): a cloth set on them was refused by listening (docs/DECISIONS.md).
 CLOTH = 1.0                  # resistance of the cloth at its place on the string, in 2 Z0
 # Jacks and keys. Levels and decays: the release of the keys of a recorded harpsichord, and what its notes hold
 # under their fundamental for the key bottom, extended above 700 Hz with the spectrum of the release. Put at the level of the
 # notes of this model.
 ACTION = Action(
     edges=(20, 60, 150, 330, 670, 1330, 2660, 5310, 10000), per_band=(3, 6, 10, 14, 20, 26, 30, 30),
-    bottom=(-10, -12, -12, -14, -25, -26, -28, -29), release=(-32, -37, -36, -40, -47, -47, -50, -51), bottom_speed=0.12,
+    bottom=(-10, -12, -12, -14, -25, -26, -28, -29), bottom_speed=0.12,
+    # The jacks land with the cloth, and that is all that is heard above 500 Hz; the key that comes to rest is a dull sound under it.
+    release=(-33, -32, -36, -40, -46, -46, -49, -50), settle=(-35, -37, -42, -50, -60, -62, -65, -66),
+    back=(("return", 0.015, 1.0), ("settle", 0.075, 1.0)),
     loss=((35, 100, 230, 480, 950, 1900, 3800, 7300), (0.074, 0.026, 0.016, 0.0069, 0.0023, 0.00106, 0.00044, 0.00025)),
     late=0.0)                 # with the first choir: never after the next ones (docs/PATENTS.md, VS-P08)
 
@@ -132,7 +136,7 @@ class Harpsichord:
         quill, damper = next((a, b) for j, a, b in self.falls(key) if j == i)
         land = max(plucked, min(end + damper, before))
         quill = land + quill - damper
-        return [replace(self.brush(i), time=quill)] * (quill > plucked + 0.02) + [replace(self.damper(i), time=land)]
+        return [replace(self.brush(i), time=quill)] * bool(quill > plucked + 0.02) + [replace(self.damper(i), time=land)]
 
     def _absorption(self, i):
         """What the cloth takes from all partials: 60 dB in 0.8 s at F1, 0.25 s at F6. Assumed."""
