@@ -99,6 +99,7 @@ GROUPS = {
             Field(("post_share",), "Motion left by the soundpost", "%", 0.0, 1.0, 100.0))),
         ("Computed modes", (
             Field(("plate_from_hz",), "From", "Hz", 50.0, 5000.0), Field(("max_frequency_hz",), "Up to", "Hz", 500.0, 16000.0),
+            Field(("air_to_hz",), "A few more up to", "Hz", 500.0, 20000.0, optional=True, help="Sparse modes for the highest frequencies."),
             Field(("damping_from_hz",), "Q is 32 at", "Hz", 20.0, 5000.0)))),
     "guitar": (
         ("Size", (Field(("length_m",), "Plate length", "mm", 0.05, 2.0, 1e3, help="Effective plate, along the grain. Moves the computed modes."),
@@ -130,7 +131,7 @@ GROUPS = {
         ("Microphones", tuple(Field(("microphones_m", i, j), f"{side} {axis}", "m", -5.0 if j < 2 else 0.02, 5.0)
                               for i, side in enumerate(("Left", "Right")) for j, axis in enumerate(("across", "along", "height"))))),
 }
-CURVES = {"bowed": (("radiation_trim", "dB", -60.0, 60.0),), "guitar": (), "solid": (),
+CURVES = {"bowed": (("radiation_trim", "dB", -60.0, 60.0),), "guitar": (("radiation_trim", "dB", -60.0, 60.0),), "solid": (),
           "soundboard": (("mobility", "s/kg", 1e-7, 1.0), ("loss", "loss factor", 1e-4, 1.0), ("radiation_trim", "dB", -100.0, 60.0))}
 
 
@@ -194,7 +195,7 @@ def spec_of(doc):
         kind, p = kind_of(doc), doc["parameters"]
         for _, group in fields(doc):
             check_fields(group, p)
-        curves = {c[0]: _curve_points(p, *c) for c in CURVES[kind]}
+        curves = {c[0]: _curve_points(p, *c) for c in CURVES[kind] if kind != "guitar" or c[0] in p}       # a guitar may have none
         modes, edits = _entered(kind, p), _edits(kind, p)
         return {"bowed": _bowed, "guitar": _guitar, "solid": _solid, "soundboard": _soundboard}[kind](p, modes, edits, curves)
     except (KeyError, TypeError, AttributeError) as error:
@@ -220,7 +221,7 @@ def _bowed(p, modes, edits, curves):
         string_height=p["string_height_m"], string_span=p["string_span_m"], arch=p["arch_radius_m"], bridge=bridge,
         signature=modes, plates=plates, plate_from=p["plate_from_hz"], damping_from=p["damping_from_hz"],
         radiation_trim=curves["radiation_trim"], bar=p["bass_bar_share"], post=p["post_share"],
-        max_freq=p["max_frequency_hz"], edits=edits)
+        max_freq=p["max_frequency_hz"], edits=edits, air_to=p.get("air_to_hz") or 0.0)
 
 
 def _guitar(p, modes, edits, curves):
@@ -236,7 +237,7 @@ def _guitar(p, modes, edits, curves):
         bridge_offset=b["offset_m"], bridge_mass=b["mass_kg"], bridge_radius=b["gyration_m"], share=b["motion_share"],
         string_height=p["string_height_m"], string_spacing=p["string_spacing_m"],
         loss=(p["loss_factor"], p["loss_factor_per_khz"]), plate_from=p["plate_from_hz"], max_freq=p["max_frequency_hz"],
-        edits=edits)
+        edits=edits, radiation_trim=curves.get("radiation_trim", ()))
 
 
 def _solid(p, modes, edits, curves):

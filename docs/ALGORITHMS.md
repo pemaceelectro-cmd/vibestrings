@@ -97,6 +97,20 @@ brighter. This slip law is our own simplification, with `w` set so that duration
 with published ones: about 0.5 ms for guitar, 1.2 to 6.1 ms for harp. Stiffness and
 damping values are assumed.
 
+**Pizzicato of the violin family** (`PIZZICATO`). The release time grows with the impedance of the string, so the usual fingertip left
+these heavy strings in 1 to 8 ms, against 0.5 ms on a guitar: almost nothing was heard above 1 kHz. The slip is now 0.12 mm instead of 0.6, set on recorded
+pizzicati (VSCO 2 Community Edition, CC0, two dynamics; only levels were compared). Level of the first 0.6 s against the
+recordings, whole note as reference, median over eight pitches, with slips of 0.6, 0.14 and 0.10 mm:
+
+| | 1 to 2 kHz | 2 to 4 kHz |
+|---|---|---|
+| Violin | -9 / -2 / -1 dB | -17 / -6 / -5 dB |
+| Cello | -16 / -6 / -2 dB | -15 / -9 / -5 dB |
+| Double bass | -17 / -18 / -12 dB | -40 / -45 / -45 dB |
+
+Single notes scatter by 10 dB. The double bass stays too dull, above all above 2 kHz: the noise of the finger and of the string on the
+fingerboard is not modelled. The viola has no recordings to compare with; it follows the violin.
+
 A damper is a resistance at the contact point.
 
 ## Bow
@@ -581,7 +595,21 @@ are typed constants: medians for the guitar, rounded averages for the violin.
 steel-string guitars; the other levels, Q, radiation, bridge mass and brace share are assumed. The strings are steel (B, E) and
 phosphor bronze presets with the published gauges and tensions of a light set (.012 to .053); core sizes are assumed. Losses are those of new strings: air as for a thin
 cylinder (`air_excess_m` 0, against 0.2 mm for nylon and gut), bending 1e-3 for the steel as Woodhouse et al. take for a banjo, 3e-3 for the bronze (assumed), friction
-6e-5 and 8e-5 (assumed; Woodhouse et al. take 3e-5). A hard pick (0.06 mm of slip instead of 0.10, assumed) leaves the string sooner. `render_folk_guitar.py` plays a short original piece with picks.
+6e-5 and 8e-5 (assumed; Woodhouse et al. take 3e-5). A hard pick (0.025 mm of slip instead of 0.10) leaves the string sooner: see the next table. `render_folk_guitar.py` plays a short original piece with picks.
+
+The treble of the folk guitar is set on GuitarSet (Xi et al. 2018, CC BY 4.0, one microphone in front of the guitar): 13 solos by six players, whose
+notes are played again by the model and compared one by one (first half second, whole note as reference). Two values were changed: the slip of
+the hard pick, 0.025 mm instead of 0.06, which acts most on the low strings, and `radiation_trim`, a gain on the radiation of the plate modes (up to 11 dB, near 3.8 kHz).
+It must be large to be heard: above 2 kHz the entered low modes keep a constant level that covers the plate.
+Gap with the recordings, mean of the players' medians, in dB:
+
+| Hz | 80-300 | 300-1000 | 1000-1500 | 1500-2200 | 2200-3200 | 3200-4600 | 4600-6500 | 6500-9000 | 9000-13000 |
+|---|---|---|---|---|---|---|---|---|---|
+| Before | 0 | 2 | -2 | -5 | -3 | -7 | -4 | -5 | -8 |
+| After | 0 | 2 | -1 | -3 | 1 | -2 | 0 | 0 | -1 |
+
+The players differ from each other by 10 to 18 dB above 4 kHz (pick, strings, place of the hand), so this is an average guitar. On the two lowest strings, above 6.5 kHz,
+the model stays about 24 dB too weak.
 
 Next to a body resonance the bridge pulls the fundamental of a note and not its other partials. On both guitars,
 `pluck_midi.by_ear` therefore puts partials 1 to 5 in tune on average instead of the fundamental: offsets reach 20 cents,
@@ -727,7 +755,23 @@ Mean share of the energy of a note in each band, in dB, same pitches, real notes
   a mechanical part, and again on the measured bodies. In bands of a third of an octave up to 6.5 kHz, notes played by the model are then 2.8 (violin and
   viola), 2.3 (cello) and 4.1 dB rms (double bass) from the recorded ones; 3.2, 3.2, 2.6 and 4.2 before the bodies
   were set on measurements. The table above dates from before the bridge.
-  The double bass lacks sound above 5 kHz, where its body model stops.
+- **Air** (2026-12-29). The plate modes stopped at 9 kHz (violin, viola), 6 kHz (cello) and 5 kHz (double bass), and the notes lacked sound above.
+  They now go on up to 14 kHz (`air_to`), but only one every 60 Hz: they are some 100 Hz wide there, and all of them would have doubled the
+  number of modes of the cello. The trim was set again above 3 kHz on the same recordings (mf). Gap with them, each note against
+  the same recorded one, median, in dB:
+
+  | Hz | 3000-4500 | 4500-6000 | 6000-7500 | 7500-9000 | 9000-11000 | 11000-14000 |
+  |---|---|---|---|---|---|---|
+  | Violin, before / after | -5 / -2 | -4 / -1 | -5 / -1 | -7 / -2 | -23 / 1 | -34 / 0 |
+  | Viola | -2 / 0 | -3 / 0 | -4 / 0 | -9 / -2 | -18 / -3 | -26 / -4 |
+  | Cello | -6 / -2 | -2 / 1 | -16 / -5 | -31 / -6 | -42 / -18 | -44 / -7 |
+  | Double bass | -2 / -1 | -3 / 1 | -28 / -5 | -35 / -9 | -36 / -6 | -41 / -16 |
+
+  The gain is a compromise between strings: a higher one, right for the low strings, made the A string of the cello up to 20 dB too bright above 7.5 kHz.
+
+  The load of the engine grows by 10 to 25 %. The other tables of this section date from before.
+- **Not reproduced:** a real instrument gets brighter when played louder, by 1 to 5 dB above 3 kHz from mf to ff in the same recordings, the double bass
+  most. In the model the velocity changes the level only, and moving the bow nearer the bridge brings that change on the double bass alone.
 - The recordings include their room and microphone, so the balance is no finer than a few dB. The
   listener is in one direction; real instruments radiate differently all around above 1 kHz.
 

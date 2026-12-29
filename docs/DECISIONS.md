@@ -43,6 +43,9 @@
 | Plucks played live | The string starts already pulled, because a slow pull would delay the note by 20 to 80 ms | Tested, listening pending |
 | Too many strings for the computer | Piano and harpsichord damp their weakest strings; a refused note is reported, never moved | Provisional |
 | Growl of the fretless bass | Its strings are computed on a grid of points, to know where they hit the board; the waveguide stays for all other instruments | Asked by Pierre, 2026-12-27; tested, listening pending |
+| Pizzicato of the violin family | Its own fingertip, which leaves the string five times sooner than on a guitar, set on recorded pizzicati | Direction approved by Pierre on a sketch, 2026-12-29; final sound pending |
+| Treble of the folk guitar | Pick that leaves the string sooner and a gain on the radiation of the plate, set on 13 recorded solos by six players | Direction approved by Pierre on a sketch, 2026-12-29; final sound pending |
+| Air of the bowed instruments | Sparse plate modes up to 14 kHz and a new balance above 3 kHz, set on the recorded notes of TinySOL | Direction approved by Pierre on a sketch, 2026-12-29; final sound pending |
 | Slap on the electric basses | A technique of the instrument (fingers or slap), computed on the grid of the fretless bass with frets added; fingers keep the waveguide | Asked by Pierre, 2026-12-27; tested, listening pending |
 | Harpsichord | French double manual after Taskin 1769, equal temperament and A = 440 Hz by default so that it plays with the other instruments; one registration per render | Tested, listening pending |
 | File for the plug-in | Named arrays in one binary file, read by a C++ header without dependency; results of the computations, not Python objects; the plug-in itself is stage 12 | Asked by Pierre, 2026-12-27; tested: the file alone gives the same sound |

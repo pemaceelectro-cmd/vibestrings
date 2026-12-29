@@ -65,3 +65,19 @@ def test_radiation_does_not_act_on_the_strings():
     assert np.array_equal(bridge, bridge_2)
     assert np.max(np.abs(late)) > 0
     assert np.allclose(full, direct + late, atol=1e-9 * np.max(np.abs(full)))
+
+
+def test_the_air_of_the_bowed_bodies_is_sparse_and_edited_modes_stay():
+    from vibestrings.resonators import modal_body as mb
+
+    for spec in (mb.VIOLIN, mb.VIOLA, mb.CELLO, mb.CONTRABASS):
+        keys, rows = mb.bowed_plate_modes(spec)
+        below, _ = mb.bowed_plate_modes(replace(spec, air_to=0.0))
+        assert [k for k, r in zip(keys, rows) if r[0] < spec.max_freq] == below
+        high = np.sort(rows[rows[:, 0] >= spec.max_freq, 0])
+        assert high[-1] > 0.98 * spec.air_to and 0.6 * mb.AIR_SPACING < np.mean(np.diff(high)) < 1.5 * mb.AIR_SPACING
+        all_keys, all_rows = mb.bowed_plate_modes(replace(spec, max_freq=spec.air_to, air_to=0.0))
+        removed = [(k, r) for k, r in zip(all_keys, all_rows) if k not in keys][:1]       # none on the violin, whose modes are few
+        assert removed or spec is mb.VIOLIN
+        for key, row in removed:
+            assert key in mb.bowed_plate_modes(replace(spec, edits=((key, tuple(row)),)))[0]

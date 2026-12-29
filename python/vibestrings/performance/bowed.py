@@ -14,7 +14,7 @@ from ..calibration.pitch import cents, partial_frequency, period_cents
 from ..exciters.bow import Bow, BowStroke
 from ..exciters.finger import PitchCurve, Touch
 from ..exciters.hammer import Hammer, Strike
-from ..exciters.pluck import FINGER, Damp, Pluck
+from ..exciters.pluck import PIZZICATO, Damp, Pluck
 from ..instruments.simulator import PreparedStrings, StringSimulator
 from ..resonators.modal_body import ModalBody
 from . import vibrato
@@ -244,7 +244,7 @@ class Player:
                 close(self.lift)
                 force = self.pluck_force[s] * n.level
                 if n.technique == "pizzicato":
-                    events.append(Pluck(t, s, force, 1.2, FINGER))
+                    events.append(Pluck(t, s, force, 1.2, PIZZICATO))
                 else:
                     events.append(Strike(t, (s,), self.stick_speed * n.level, STICK))
                 follower = notes[k + 1] if k + 1 < len(notes) else None

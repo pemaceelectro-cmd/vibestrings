@@ -417,3 +417,22 @@ def test_an_electric_string_follows_a_high_curve_past_its_far_pickup():
     prepared = PreparedStrings([s], FS, body, [p.from_bridge / s.length], highest=[729.0], pickups=p.electric.pickups)
     assert np.isfinite(prepared.bend_delay(0, np.array([0.0, 729.0]))).all()
     assert np.max(np.abs(prepared.dispersion_cents[0][:12])) < 3        # the engine itself allows 30 on the highest
+
+
+def test_a_pizzicato_is_not_dull():
+    """With the fingertip of the guitar, the heavy strings of a cello had next to nothing above 1 kHz."""
+    from vibestrings.audition import Request, render
+    from vibestrings.presets.library import Library
+
+    library = Library()
+    doc = library.load("instrument", "cello")
+    strings, body = library.parts(doc)
+
+    def treble(profile):
+        for row in doc["parameters"]["strings"]:
+            row["pluck_with"] = profile
+        x = render(Request(doc, strings, body, note=57))[:48000]
+        power = np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2
+        return 10 * np.log10(power[1000:4000].sum() / power.sum())        # 1 Hz per bin
+
+    assert treble("pizzicato") > treble("finger") + 8
