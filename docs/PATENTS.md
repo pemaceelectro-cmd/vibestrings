@@ -63,6 +63,39 @@ of Google Patents, and **no official register was consulted**. "Close" means tha
 
 An absent element is a good sign, not a clearance: equivalents and dependent claims are for a specialist. The five first lines are the questions to give to one, **before any public distribution**.
 
+### 1.2 Second look at the five patents (2026-12-29)
+
+Claims of US8530736, EP3800630, US8895831 and US11562723 read again on Google Patents, and earlier publications sought. An engineer's reading, not a legal opinion. The European register and the USPTO Patent Center
+could not be read by a program: both have to be opened by hand ([EP20195432](https://register.epo.org/application?number=EP20195432), and [Patent Center](https://patentcenter.uspto.gov/) for application 13/314,563).
+
+| Patent | In the installer? | What is new | What remains |
+|---|---|---|---|
+| EP3800630 and US11562723 (Casio) | Yes | Smith published in 2005 the very junction that the engine uses, fourteen years before the priority | In force in France, Germany and Great Britain, and in the United States (4th-year fee paid on 2026-07-08): a specialist must confirm the argument |
+| US8530736 (Yamaha) | Yes | Two earlier publications, both more than a year before the filing in the United States | In force in the United States; Japan not read |
+| US8895831 (Yamaha, damper) | Piano only | **Possibly expired since 2026-11-25** | One look at Patent Center |
+| US11961499 (Yamaha, key noise) | No: the order never reverses in the plug-in | Nothing | Offline Python piano and harpsichord; avoided by using the timing of the plug-in |
+| US11922911 (StaffPad) | No: it concerns scores, in Python only | Not read again (page not available) | Public release of the Python program |
+
+**Casio.** J. O. Smith, *Physical Audio Signal Processing*, [December 2005 edition](https://ccrma.stanford.edu/~jos/pasp05/Two_Ideal_Strings_Coupled.html), two strings on one bridge: the velocity of the bridge is a filter applied to the
+sum of the waves of the strings, `Vb = Hb (R1 V1+ + R2 V2+)`, and each string receives `v- = vb - v+`, its own wave subtracted. This is what `string_kernel.py` and `StringKernel.cpp` compute, the filter being the modes of the body.
+
+- If claim 1 is read broadly enough to cover the engine, it seems to cover that text too, which bears on its validity. If it is read narrowly, as its description shows it (the sum of the loops minus one's own, so that only the *other* notes return), the engine differs:
+  `vb` still holds the answer of the body to the string itself, and the subtraction is the reflection that closes the loop, not the removal of one's own share.
+- The examiner cited EP0459393 (Yamaha, 1990: two string loops that feed each other). Smith's text is not in the list of citations of Google Patents. No opposition was filed and the time for it is over: a dispute would go through a court.
+- The text says "keys": two notes held together, on any instrument of the plug-in.
+
+**Yamaha, whole engine.** The application was filed in the United States on 2011-12-02, before the law of 2013. Under that law ([35 USC 119(a)](https://bitlaw.com/source/35usc/119-(pre-AIA).html)), a publication more than one year before the *American* filing
+counts against the patent whatever the Japanese priority date. This corrects what VS-P06 said before.
+
+- Bank and Karjalainen, DAFx-10, 6 to 10 September 2010: almost fifteen months before. Waveguide string with loss filters, bridge as a sum of modes, one second-order filter per mode driven by the forces (section 3.2, equations 5a and 5b), wave returned to the string,
+  sound taken from the velocity of the bridge. It does not say "modal coordinates", but each filter is the equation of motion of one mode.
+- J. Woodhouse, [On the synthesis of guitar plucks](https://euphonics.org/wp-content/uploads/2022/03/Guitar_I.pdf), Acta Acustica 90, 2004, section 2.4: waveguide string, and body resonances put in with recursive filters, "one per mode". He found the method often unstable.
+- Whether one of them shows *every* element of claim 1 is the question for a specialist.
+
+**Yamaha, damper.** Granted on 2014-11-25. The 12th-year fee was due by 2026-05-25, or with a surcharge until 2026-11-25. A reminder was mailed on 2026-07-13, so it was not paid then, and Google Patents shows nothing after. If it was not paid, the patent has expired.
+
+**What this changes.** For the plug-in, the question for a specialist comes down to two families, with documents to show for each. It is not a clearance: the engine still resembles the claims, and only a court, or a qualified opinion, can say that a patent does not hold.
+
 ## 2. Legal scope and research methodology
 
 ### 2.1 Sources and limits
@@ -259,7 +292,7 @@ Claim 2 (motion of the support fed back to the loop) also has a counterpart. Cla
 **For validity**, published before the priority of 2010-12-02 and to be compared by a specialist:
 
 - B. Bank and M. Karjalainen, [Passive admittance matrix modeling for guitar synthesis](https://www.dafx.de/paper-archive/2010/DAFx10/BankKarjalainen_DAFx10_P60.pdf), DAFx-10, 6 to 10 September 2010: strings as digital waveguides with loss filters, bridge
-  as a sum of second-order modal filters, reflected wave returned to the strings, output taken as the bridge velocity. **The closest found.** It is less than three months older, and US law before 2013 could let the inventors show an earlier invention.
+  as a sum of second-order modal filters, reflected wave returned to the strings, output taken as the bridge velocity. **The closest found.** Less than three months before the priority, but almost fifteen months before the American filing: see 1.2.
 - Older work named in B. Bank's [thesis](https://home.mit.bme.hu/~bank/phd/phd.pdf) (2006, section 2.5.1): Cuzzucoli and Lombardo 1999 (guitar body with three modes), Woodhouse 2004 (modal guitar body). Seen through the thesis only; whether their strings are delay loops was not checked.
 
 **Action:** have these claims, their validity and the territories reviewed by a qualified person before any public distribution. Candidate directions if needed: a body that is not computed in
@@ -674,9 +707,9 @@ For each P1 feature:
 
 ## 8. Go/no-go checklist
 
-- [ ] Official register evidence obtained for VS-P01 through VS-P08 in intended territories (Google Patents gives EP3800630 as in force in France, not confirmed in the register).
+- [ ] Official register evidence obtained for VS-P01 through VS-P08 in intended territories (Google Patents gives EP3800630 as in force in France, and US8895831 as unpaid on 2026-07-13; neither confirmed in the register).
 - [ ] Modartt US adjusted expiry and EP/FR status verified; no inference from the FR result alone.
-- [x] Yamaha modal mechanical coupling and Casio resonance claims compared with the actual engine (2026-12-28, section 1.1): **overlap found, opinion of a specialist needed**.
+- [x] Yamaha modal mechanical coupling and Casio resonance claims compared with the actual engine (2026-12-28, section 1.1): **overlap found, opinion of a specialist needed**; earlier publications found for both (section 1.2).
 - [ ] Modal IR fitting workflow and any related active US families reviewed.
 - [ ] VibeReverb code acquired and SDN/FDN topology checked against grants.
 - [ ] Historical and newer improvement patents distinguished.
