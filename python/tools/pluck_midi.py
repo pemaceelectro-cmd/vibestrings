@@ -28,7 +28,7 @@ from render_samples import FINGER, GUITAR, NAIL, PICK, STR
 
 from vibestrings.electric.circuit import Electronics
 from vibestrings.electric.instruments import ELECTRIC
-from vibestrings.exciters.pluck import BASS_FINGER, HARD_PICK
+from vibestrings.exciters.pluck import BASS_FINGER, HARD_PICK, PIZZICATO
 from vibestrings.exciters.sustainer import Sustainer
 from vibestrings.performance import fingering
 from vibestrings.performance.fingering import Neck
@@ -47,7 +47,7 @@ __all__ = ["FS", "FS_ELECTRIC", "INSTRUMENTS", "Plucked", "by_ear", "perform", "
 
 
 def bowed_family(names, tuning, body, force, from_bridge, damping, hand):
-    return Plucked(tuple(STR[k] for k in names), tuning, body, force, from_bridge, (FINGER,) * 4,
+    return Plucked(tuple(STR[k] for k in names), tuning, body, force, from_bridge, (PIZZICATO,) * 4,
                    1.22, damping, hand=hand)
 
 

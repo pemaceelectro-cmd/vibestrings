@@ -97,6 +97,20 @@ brighter. This slip law is our own simplification, with `w` set so that duration
 with published ones: about 0.5 ms for guitar, 1.2 to 6.1 ms for harp. Stiffness and
 damping values are assumed.
 
+**Pizzicato of the violin family** (`PIZZICATO`). The release time grows with the impedance of the string, so the usual fingertip left
+these heavy strings in 1 to 8 ms, against 0.5 ms on a guitar: almost nothing was heard above 1 kHz. The slip is now 0.12 mm instead of 0.6, set on recorded
+pizzicati (VSCO 2 Community Edition, CC0, two dynamics; only levels were compared). Level of the first 0.6 s against the
+recordings, whole note as reference, median over eight pitches, with slips of 0.6, 0.14 and 0.10 mm:
+
+| | 1 to 2 kHz | 2 to 4 kHz |
+|---|---|---|
+| Violin | -9 / -2 / -1 dB | -17 / -6 / -5 dB |
+| Cello | -16 / -6 / -2 dB | -15 / -9 / -5 dB |
+| Double bass | -17 / -18 / -12 dB | -40 / -45 / -45 dB |
+
+Single notes scatter by 10 dB. The double bass stays too dull, above all above 2 kHz: the noise of the finger and of the string on the
+fingerboard is not modelled. The viola has no recordings to compare with; it follows the violin.
+
 A damper is a resistance at the contact point.
 
 ## Bow
