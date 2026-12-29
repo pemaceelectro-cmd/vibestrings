@@ -23,6 +23,9 @@ class Action:
     loss: tuple              # (Hz, loss factor of the modes)
     keys: tuple = ()         # keys of the rows of `bottom`; empty: one row for all of them
     late: float = 0.012      # s, from a soft blow to the key bottom; 0: always together
+    settle: tuple = ()       # a third spectrum, for "settle" in `back`; empty: none
+    # What is heard once the key is let go: kind of blow, s after that moment, size. The damper lands, then the key comes back on its rest.
+    back: tuple = (("return", 0.015, 0.5), ("return", 0.075, 0.9))
 
 
 # Read between the partials of recorded notes and under them, then 4 dB less: the microphones of these notes are inside the piano.
@@ -35,6 +38,7 @@ PIANO = Action(
     release=(-41, -27, -26, -34, -36, -45, -56, -64), bottom_speed=1.2,
     loss=((28, 60, 180, 400, 750, 1500, 3800), (0.10, 0.050, 0.022, 0.015, 0.016, 0.018, 0.010)))
 WINDOW, LAST = 0.05, 0.7                                          # s
+KINDS = ("bottom", "return", "settle")
 SHARED = 0.6                                                      # correlation of the two microphones
 
 
@@ -54,15 +58,15 @@ class ActionNoise:
 
     def size(self, kind, key):
         """Size of each mode for a blow of this key."""
-        level = self.action.release if kind == "return" else self.action.bottom
-        if self.action.keys and kind != "return":
+        level = {"bottom": self.action.bottom, "return": self.action.release, "settle": self.action.settle}[kind]
+        if self.action.keys and kind == "bottom":
             level = [np.interp(key, self.action.keys, band) for band in zip(*level)]
         return np.sqrt(10 ** (np.repeat(level, self.action.per_band) / 10)) * self.per_mode
 
     def shares(self, kind, key, turn=0):
         """[microphone, mode] sizes of the modes set in motion by one blow. turn: number of the blow, no two are quite alike."""
-        same = np.random.default_rng((key, kind == "return")).standard_normal((3, len(self.freq)))
-        other = np.random.default_rng((key, kind == "return", turn)).standard_normal((3, len(self.freq)))
+        same = np.random.default_rng((key, KINDS.index(kind))).standard_normal((3, len(self.freq)))
+        other = np.random.default_rng((key, KINDS.index(kind), turn)).standard_normal((3, len(self.freq)))
         one, left, right = np.sqrt(0.85) * same + np.sqrt(0.15) * other
         return (np.sqrt(SHARED) * one + np.sqrt(1 - SHARED) * np.stack([left, right])) * self.size(kind, key)
 
@@ -79,9 +83,8 @@ class ActionNoise:
         """presses: (start, end, key, hammer speed). Returns [sample, microphone]."""
         out = np.zeros((frames, 2))
         for turn, (start, end, key, speed) in enumerate(presses):
-            # The damper lands first, then the key comes back on its rest.
             for kind, time, gain in (("bottom", start + self.bottom_delay(speed), speed / self.action.bottom_speed),
-                                     ("return", end + 0.015, 0.5), ("return", end + 0.075, 0.9)):
+                                     *((kind, end + after, size) for kind, after, size in self.action.back)):
                 i = max(0, int(round(time * self.fs)))
                 if i < frames:
                     x = self.blow(kind, key, 2 * turn + (time > end + 0.03))

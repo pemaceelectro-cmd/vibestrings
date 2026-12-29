@@ -28,13 +28,18 @@ OVER = 0.8e-3                # m, from the string to the quill of the choir that
 DROP = 1.2e-3                # m, from the passage of the quill to the damper
 BRUSH = 0.06                 # force of the tongue when it gives way, share of the force of the pluck
 LIFT = 0.02                  # s, from the moment the cloth leaves to that of the quill touching the string: it leaves with a 4 ms time constant
-CLOTH = 1.0                  # resistance of the cloth at its place on the string, in 2 Z0
+# The cloth, set on the releases of two recorded harpsichords (docs/ALGORITHMS.md): a light touch, whose partials fade together.
+CLOTH = 2.5                  # Hz: resistance at its place on the string, in 2 Z0, times the frequency of the string
+FADE = (0.8, 0.35)           # s, for the 60 dB that it takes from all partials, at F1 and at F6
 # Jacks and keys. Levels and decays: the release of the keys of a recorded harpsichord, and what its notes hold
 # under their fundamental for the key bottom, extended above 700 Hz with the spectrum of the release. Put at the level of the
 # notes of this model.
 ACTION = Action(
     edges=(20, 60, 150, 330, 670, 1330, 2660, 5310, 10000), per_band=(3, 6, 10, 14, 20, 26, 30, 30),
-    bottom=(-10, -12, -12, -14, -25, -26, -28, -29), release=(-32, -37, -36, -40, -47, -47, -50, -51), bottom_speed=0.12,
+    bottom=(-10, -12, -12, -14, -25, -26, -28, -29), bottom_speed=0.12,
+    # The jacks land with the cloth, and that is all that is heard above 500 Hz; the key that comes to rest is a dull sound under it.
+    release=(-33, -32, -36, -40, -46, -46, -49, -50), settle=(-35, -37, -42, -50, -60, -62, -65, -66),
+    back=(("return", 0.015, 1.0), ("settle", 0.075, 1.0)),
     loss=((35, 100, 230, 480, 950, 1900, 3800, 7300), (0.074, 0.026, 0.016, 0.0069, 0.0023, 0.00106, 0.00044, 0.00025)),
     late=0.0)                 # with the first choir: never after the next ones (docs/PATENTS.md, VS-P08)
 
@@ -103,8 +108,9 @@ class Harpsichord:
         return Pluck(0.0, i, force, np.pi, replace(QUILL, speed=FALL * F_REF / force))
 
     def damper(self, i):
-        """The cloth stops the high partials first, those that move where it touches; `absorption` stands for its width."""
-        return Damp(0.0, i, CLOTH * 2 * self.strings[i].impedance, self._absorption(i))
+        """The cloth takes a little more from the partials that move where it touches; `absorption` stands for its width."""
+        s = self.strings[i]
+        return Damp(0.0, i, CLOTH / s.f0 * 2 * s.impedance, self._absorption(i))
 
     def falls(self, key):
         """[(string, seconds from the release of the key to the passage of its quill, then to its damper)], the last choir first."""
@@ -132,12 +138,12 @@ class Harpsichord:
         quill, damper = next((a, b) for j, a, b in self.falls(key) if j == i)
         land = max(plucked, min(end + damper, before))
         quill = land + quill - damper
-        return [replace(self.brush(i), time=quill)] * (quill > plucked + 0.02) + [replace(self.damper(i), time=land)]
+        return [replace(self.brush(i), time=quill)] * bool(quill > plucked + 0.02) + [replace(self.damper(i), time=land)]
 
     def _absorption(self, i):
-        """What the cloth takes from all partials: 60 dB in 0.8 s at F1, 0.25 s at F6. Assumed."""
+        """What the cloth takes from all partials, per round trip."""
         jack = self.jacks[i]
-        return 1 - 10 ** (-3 / (jack.string.f0 * np.interp(jack.key, (1, 61), (0.8, 0.25))))
+        return 1 - 10 ** (-3 / (jack.string.f0 * np.interp(jack.key, (1, 61), FADE)))
 
     def render(self, presses, seconds=None, stereo=False, noise=None):
         """Sound at about 1 m, Pa: [sample] or, in stereo, [sample, left and right microphone]."""

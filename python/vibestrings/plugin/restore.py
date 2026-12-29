@@ -11,6 +11,7 @@ import numpy as np
 
 from ..electric.circuit import Circuit
 from ..electric.pickups import MagneticPickup
+from ..exciters.action_noise import KINDS, PIANO, ActionNoise
 from ..exciters.hammer import Hammer
 from ..exciters.pluck import F_REF, Damp, Pluck, PluckProfile
 from ..instruments.simulator import PreparedStrings
@@ -129,15 +130,17 @@ def _keyboard(e):
     row = {key: k for k, key in enumerate(e["keys/number"].tolist())}
 
     def shares(kind, key, turn=0):
-        both, *each = np.random.default_rng((key, kind == "return", turn)).standard_normal((3, len(n["frequency"])))
+        both, *each = np.random.default_rng((key, KINDS.index(kind), turn)).standard_normal((3, len(n["frequency"])))
         (a, b), size = n["varied"], n[f"{kind}_size"]
         return n[f"{kind}_fixed"][row[key]] + (a * both + b * np.stack(each)) * (size[row[key]] if size.ndim == 2 else size)
 
-    return p, SimpleNamespace(fs=p.fs, freq=n["frequency"], rate=n["decay"], shares=shares, action=SimpleNamespace(bottom_speed=n["bottom_speed"].item()))
+    # Not in the files exported before 2026-12-29: those of every keyboard were alike.
+    back = tuple((KINDS[int(kind)], after, size) for kind, after, size in n["back"].tolist()) if "back" in n else PIANO.back
+    action = SimpleNamespace(bottom_speed=n["bottom_speed"].item(), back=back)
+    return p, SimpleNamespace(fs=p.fs, freq=n["frequency"], rate=n["decay"], shares=shares, action=action)
 
 
 def _piano(e):
-    from ..exciters.action_noise import PIANO, ActionNoise
     p, noise = _keyboard(e)
     noise.action.late = PIANO.late
     noise.bottom_delay = lambda speed: ActionNoise.bottom_delay(noise, speed)

@@ -52,7 +52,9 @@ struct KeyboardBank {
   // Noise of the keys
   int noiseModes = 0;
   double noiseLevel = 0.0, bottomSpeed = 1.0, varied[2] = {};
-  ArrayView<double> noiseFrequency, noiseDecay, fixed[2], size[2];      // the key that reaches the bottom, and that comes back
+  ArrayView<double> noiseFrequency, noiseDecay, fixed[3], size[3];      // the key that reaches the bottom, that comes back, and that comes to rest
+  struct Blow { int kind; double after, size; };
+  std::vector<Blow> back;                    // what is heard once a key is let go, s after that moment
 };
 
 /// The strings of a keyboard and their soundboard. Strings are at rest until something moves them.
@@ -100,7 +102,7 @@ class KeyNoise {
 public:
   explicit KeyNoise(const KeyboardBank& bank);
   void clear();
-  void blow(bool back, int row, double size);
+  void blow(int kind, int row, double size);
   void run(int n, double* const* out);
 
 private:
@@ -125,7 +127,7 @@ public:
   void busy(double load) override;
 
 private:
-  enum { Bottom, Return, Brush, Fall, Quill };
+  enum { Noise, Brush, Fall, Quill };
   const KeyboardBank::Key& key(int row) const { return bank_.keys[static_cast<std::size_t>(row)]; }
   int rowOf(int note) const;
   void quill(int s, double speed);
