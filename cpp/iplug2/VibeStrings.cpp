@@ -35,6 +35,27 @@ std::string capital(std::string x) {
   return x;
 }
 
+/// Where the installer (installer/VibeStrings.iss) put the instruments, or nothing. An installation for the user alone comes first.
+fs::path Installed() {
+#ifdef OS_WIN
+  for (HKEY root : {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}) {
+    wchar_t folder[1024];
+    DWORD bytes = sizeof(folder);
+    if (RegGetValueW(root, L"Software\\VibeStrings", L"InstrumentsDir", RRF_RT_REG_SZ, nullptr, folder, &bytes) != ERROR_SUCCESS) continue;
+    std::error_code problem;
+    if (fs::is_directory(folder, problem)) return folder;
+  }
+#endif
+  return {};
+}
+
+/// The folder of the instrument that plays. Without one, or if the folder is gone (a session of another computer), that of the installer.
+fs::path Folder(const std::string& instrument) {
+  std::error_code problem;
+  const auto own = fs::u8path(instrument).parent_path();
+  return !own.empty() && fs::is_directory(own, problem) ? own : Installed();
+}
+
 }  // namespace
 
 VibeStrings::VibeStrings(const InstanceInfo& info) : iplug::Plugin(info, MakeConfig(kNumParams, kNumPresets)) {
@@ -317,8 +338,9 @@ std::vector<std::string> VibeStrings::Neighbours() const {
   }
   std::vector<std::string> found;
   std::error_code problem;
-  if (path.empty()) return found;
-  for (fs::directory_iterator it(fs::u8path(path).parent_path(), problem), end; !problem && it != end; it.increment(problem))
+  const auto folder = Folder(path);
+  if (folder.empty()) return found;
+  for (fs::directory_iterator it(folder, problem), end; !problem && it != end; it.increment(problem))
     if (it->path().extension() == std::string(".") + kSuffix) found.push_back(it->path().u8string());
   std::sort(found.begin(), found.end());
   return found;
@@ -356,7 +378,7 @@ void VibeStrings::Layout(IGraphics* graphics) {
   graphics->AttachControl(new Live(header.ReduceFromLeft(120.f), theme::Title(), [] { return Live::Line{"VibeStrings"}; }));
   graphics->AttachControl(new Button(header.ReduceFromRight(70.f), "Open...", "Open an instrument exported by VibeStrings (.vsinst). It can also be dropped on the window.", [this, graphics] {
     WDL_String file, folder;
-    const auto before = fs::u8path(path_).parent_path().u8string();
+    const auto before = Folder(path_).u8string();
     folder.Set(before.c_str());
     graphics->PromptForFile(file, folder, EFileAction::Open, kSuffix, [this](const WDL_String& chosen, const WDL_String&) {
       if (chosen.GetLength()) Open(chosen.Get());
