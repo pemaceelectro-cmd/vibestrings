@@ -188,3 +188,8 @@ two as expired; the first was not opened. None of this is a legal opinion.
 - **In the file, not computed in C++:** the damping of the bridge changes with the mass, and this cannot be found again from the discretized modes. The sound is the same as in Python.
 - **A setting, not an articulation:** it goes with all of them. It is off by default, so older sessions do not change.
 - **The strings are not tuned again** for the muted body: the bowed notes stay within 8 cents, and the export takes no more time.
+
+### The exported instruments in the repository (2026-12-29)
+
+- **Asked by Pierre:** the `*.vsinst` files of the folder `instruments` are committed, 8 MB in all. Before, Git ignored the folder. Its backups stay ignored.
+- They are still made from the presets: export them again, and commit them, when a preset or the engine changes them.

@@ -10,5 +10,6 @@ dist/
 # iPlug2 and the other libraries of the C++ build: local copies, never committed
 dependencies/
 
-# Instruments exported for the plug-in: made from the presets, about 1 MB each
-/instruments/
+# Beside the instruments exported for the plug-in, which are in the repository: backups and temporary files
+/instruments/*
+!/instruments/*.vsinst
