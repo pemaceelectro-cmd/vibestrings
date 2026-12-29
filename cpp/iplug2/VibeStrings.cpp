@@ -91,6 +91,7 @@ VibeStrings::VibeStrings(const InstanceInfo& info) : iplug::Plugin(info, MakeCon
   number(kTogether, "Together", 1.0, "%");
   number(kVariation, "Round robin", 1.0, "%");
   GetParam(kSustainer)->InitEnum("Sustainer", 0, {"Off", "On the note", "On a harmonic"});
+  GetParam(kMute)->InitEnum("Mute", 0, {"Off", "On"});
   for (int k = 0; k < kNumParams; ++k) OnParamChange(k);
 
 #if IPLUG_EDITOR
@@ -460,6 +461,7 @@ void VibeStrings::Layout(IGraphics* graphics) {
         [this, param](int k) { Set(param, k); }, this, param));
   };
   sustainer_ = choice(kSustainer, "Sustainer", "An electromagnet held by hand over one string: a note without a pick, for as long as the key is down. One note at a time.");
+  mute_ = choice(kMute, "Mute", "Con sordino: a mute on the bridge of a bowed instrument. Darker and softer. Notes that are held stop when it is put on or taken off.");
   knobs_.clear();
   const auto knob = [&](int param, const char* label, const char* help) {
     knobs_.emplace_back(graphics->AttachControl(new Knob(anywhere, param, label, help, *this)), param);
@@ -581,11 +583,11 @@ void VibeStrings::Arrange() {
   };
   if (const int waits = player_.assignments().learning(); waits >= 0 && !shows(waits)) player_.assignments().cancel();
   const bool plays = shows(kArticulation), switches = shows(kPickups);
-  const bool sustained = shows(kSustainer);
+  const bool sustained = shows(kSustainer), mutes = shows(kMute);
   int count = 0;
   for (const auto& [control, param] : knobs_) count += shows(param);
   IRECT row = row_;
-  const float room = row.W() - (plays ? 128.f : 0.f) - (switches ? 118.f : 0.f) - (sustained ? 118.f : 0.f), width = std::min(74.f, room / static_cast<float>(count) - 6.f);
+  const float room = row.W() - (plays ? 128.f : 0.f) - (switches ? 118.f : 0.f) - (sustained ? 118.f : 0.f) - (mutes ? 90.f : 0.f), width = std::min(74.f, room / static_cast<float>(count) - 6.f);
   const auto place = [&](IControl* control, bool shown, float wide, float height) {
     control->Hide(!shown);
     if (!shown) return;
@@ -595,6 +597,7 @@ void VibeStrings::Arrange() {
   place(articulations_, plays, 122.f, 48.f);
   place(pickups_, switches, 112.f, 48.f);
   place(sustainer_, sustained, 112.f, 48.f);
+  place(mute_, mutes, 84.f, 48.f);
   for (const auto& [control, param] : knobs_) place(control, shows(param), width, std::min(row_.H(), 112.f));
   row = second_;
   room_ = GetParam(kHall)->Int() > 0;

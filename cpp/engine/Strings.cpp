@@ -67,7 +67,7 @@ double between(const ArrayView<double>& table, int s, double stop) {
 
 // --- coefficients
 
-StringBank::StringBank(const InstrumentFile& file, const std::string& prefix) {
+StringBank::StringBank(const InstrumentFile& file, const std::string& prefix, const std::string& bodies) {
   const auto numbers = [&](const char* name) { return need(file.numbers(prefix + "/" + name), name); };
   const auto integers = [&](const char* name) { return need(file.integers(prefix + "/" + name), name); };
   const auto number = [&](const char* name) { return file.number(prefix + "/" + name); };
@@ -123,18 +123,19 @@ StringBank::StringBank(const InstrumentFile& file, const std::string& prefix) {
   bendCents_ = numbers("bend/cents");
   bendDelay_ = numbers("bend/delay");
 
-  const auto shares = numbers("body/ports");
+  const auto ofBody = [&](const char* name) { return need(file.numbers(bodies + prefix + "/body/" + name), name); };
+  const auto shares = ofBody("ports");
   body.modes = layout.modes = static_cast<int>(shares.shape(0));
-  body.cv = numbers("body/cv").data();
-  body.cq = numbers("body/cq").data();
-  body.cf = numbers("body/cf").data();
-  body.radiation = numbers("body/radiation").data();
-  body.velocityRadiation = numbers("body/velocity_radiation").data();
+  body.cv = ofBody("cv").data();
+  body.cq = ofBody("cq").data();
+  body.cf = ofBody("cf").data();
+  body.radiation = ofBody("radiation").data();
+  body.velocityRadiation = ofBody("velocity_radiation").data();
   ports.resize(2 * strings, body.modes);
   for (int k = 0; k < body.modes; ++k)
     for (int j = 0; j < 2 * strings; ++j) ports[j][k] = shares(k, j);
-  solve = numbers("body/solve").data();
-  drive = numbers("body/drive").data();
+  solve = ofBody("solve").data();
+  drive = ofBody("drive").data();
 
   const auto friction = numbers("bow/friction"), profile = numbers("bow/hair"), heat = numbers("bow/heat");
   bowWidth = number("bow/width");

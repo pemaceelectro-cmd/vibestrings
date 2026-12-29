@@ -21,7 +21,6 @@ from .bank import release
 
 QUIET = 3e-6             # m/s, waves of a string that is no longer heard: about 90 dB under a soft note
 LISTEN = 0.05            # s, between two looks for such strings
-SYMPATHY = (-12, 12, -19, 19, -24, 24, 7, -7, 28, -28, 31, -31, 5, -5)      # semitones, best first
 
 
 @njit(cache=True, nogil=True)
@@ -222,7 +221,7 @@ class LivePiano(Keyboard):
         super().__init__(LiveBoard(piano.prepared, numbers), piano.groups, LiveNoise(piano.noise, piano.settings.noise), 21, most)
         self.piano = piano
         self.down = {SUSTAIN: False, SOSTENUTO: False, UNA_CORDA: False}
-        self.kept, self.free = set(), set()
+        self.kept = set()
         # The strings of a key stretch alike: the waves along them are computed on the first, for all of them.
         p, group = self.board.p, {g[0]: len(g) for g in piano.groups.values()}
         if len(p.axial):
@@ -236,7 +235,6 @@ class LivePiano(Keyboard):
 
     def lay(self, k, forced=False):
         """The damper falls on the strings of a key. forced: also where the piano has none."""
-        self.free.discard(k)
         on = [s for s in self.groups[k] if not self.board.sim.resting[s]]
         events = self.piano.damper(0.0, k, True)
         if forced and not events:
@@ -249,7 +247,6 @@ class LivePiano(Keyboard):
             self.refused += 1
             return
         self.held[k] = True
-        self.free.discard(k)
         group, speed = self.groups[k], hammer_speed(velocity)
         self._apply(self.piano.damper(0.0, k, False))
         if self.down[UNA_CORDA] and len(group) == 3:
@@ -259,18 +256,6 @@ class LivePiano(Keyboard):
             self.board.sim.axial_on[~self.first] = 0
         noise = self.piano.noise
         self.later(noise.bottom_delay(speed), lambda: self.noise.blow("bottom", k, speed / noise.action.bottom_speed))
-        if self.down[SUSTAIN]:
-            self._sympathy(k)
-
-    def _sympathy(self, k):
-        """The pedal frees all the strings. Those that share partials with this key ring with it, one per key."""
-        for x in SYMPATHY:
-            other = k + x
-            if other in self.groups and not self.held.get(other) and self.board.sim.resting[self.groups[other][0]]:
-                if self.board.sounding >= self.limit - 12:
-                    return
-                self._apply([Damp(0.0, self.groups[other][0], 0.0, 0.0)])
-                self.free.add(other)
 
     def note_off(self, note):
         k = self.key(note)
@@ -291,9 +276,7 @@ class LivePiano(Keyboard):
                     if not self.held.get(k):
                         self.lay(k)
         elif which == SUSTAIN:
-            if on:
-                for k in [k for k in self.held if not self.board.sim.resting[self.groups[k][0]]][-6:]:
-                    self._sympathy(k)
+            if on:                           # it holds the keys that are played; the other dampers stay down, unlike on a real piano
                 return
             for k in self.groups:
                 if not self.held.get(k) and k not in self.kept and not self.board.sim.resting[list(self.groups[k])].all():

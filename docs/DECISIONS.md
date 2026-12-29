@@ -175,3 +175,16 @@ two as expired; the first was not opened. None of this is a legal opinion.
 - **Asked by Pierre.** Only the plain signs were followed, with two mistakes: a pedal pressed exactly with a chord kept the chord before it, and a stop and a start at the same place left the pedal up.
 - **Read now:** words, playback marks, "con pedale", sostenuto and una corda. A score without any of them is played without pedal: nothing is added.
 - The harpsichord has no pedal; the report says so, as before.
+
+### The hold pedal in live playing (2026-12-29)
+
+- **Asked by Pierre:** in the plug-in, controller 64 holds the keys without making all the strings sound. On the piano it also freed up to 14 strings around each note, those that share partials with it. They now stay under their dampers.
+- A key let go under the pedal sounds exactly like a key kept down. The harpsichord, the plucked and the bowed instruments already worked that way.
+- **The Play tab does the same**, because it is the reference that the plug-in is tested against. Scores and MIDI files rendered offline keep the pedal of a real piano, which frees all the strings.
+
+### The mute in the plug-in (2026-12-29)
+
+- **Asked by Pierre.** Read as the mute on the bridge of the bowed instruments, the one of the scores, with its 8 dB. The hand on plucked strings is already the articulation "Palm mute".
+- **In the file, not computed in C++:** the damping of the bridge changes with the mass, and this cannot be found again from the discretized modes. The sound is the same as in Python.
+- **A setting, not an articulation:** it goes with all of them. It is off by default, so older sessions do not change.
+- **The strings are not tuned again** for the muted body: the bowed notes stay within 8 cents, and the export takes no more time.

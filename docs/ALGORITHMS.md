@@ -816,7 +816,7 @@ the score is not known.
 - **Hand.** Same costs as "Fingering and articulations", one note at a time. A note with no free string is refused and reported; no
   sounding note is taken away. An earlier note of the same chord may move to another string during its first 35 ms.
 - **Piano and harpsichord.** Only the strings that move are solved with the soundboard. Those at rest load it as damping, spread over its modes, instead of being solved place by place.
-  With the pedal, the strings that share partials with a new note start ringing too, one per key. When the
+  The sustain pedal holds the keys that are played and leaves the other dampers down, unlike the offline piano, where it frees all the strings. When the
   computation takes too long, the weakest strings are damped.
 - **Time.** Audio and MIDI are in their own process. A message is placed in the block at its own time plus one block, so
   the delay is constant and there is no jitter of one block. Strings run at their own rate; a windowed-sinc converter goes to the rate of the device.

@@ -24,7 +24,8 @@ namespace vibestrings {
 /// What an exported file says of an instrument, ready for any number of engines. Read only.
 class Instrument {
 public:
-  explicit Instrument(std::shared_ptr<const InstrumentFile> file);
+  /// withMute: with the mute on its bridge, if the file has it.
+  explicit Instrument(std::shared_ptr<const InstrumentFile> file, bool withMute = false);
   /// who: a musician made from this instrument, who must live as long as the voice; none: the instrument as it is in the file.
   std::unique_ptr<Voice> voice(Schedule& schedule, int threads = 2, bool precise = false, const Musician* who = nullptr) const;
   /// Player `rank` of an ensemble, for bowed instruments only.
@@ -35,6 +36,10 @@ public:
   bool has(Control x) const { return std::find(controls.begin(), controls.end(), x) != controls.end(); }
   bool bowed() const { return bow_ != nullptr; }
   bool keyboard() const { return keyboard_ != nullptr; }
+  /// A bowed instrument whose file also has its body with a mute; those exported before 2026-12-29 do not.
+  bool mutes() const { return bow_ != nullptr && file_->has("muted/level"); }
+  /// The same one with the mute on its bridge; none if it has no mute, or already has it on.
+  std::shared_ptr<const Instrument> muted() const { return muted_; }
   /// The sustainer can be held over its strings.
   bool sustained() const { return electric && !board_ && strings_; }
 
@@ -51,6 +56,7 @@ public:
 
 private:
   std::shared_ptr<const InstrumentFile> file_;
+  std::shared_ptr<const Instrument> muted_;
   std::unique_ptr<PluckStyle> pluck_;
   std::unique_ptr<BowStyle> bow_;
   std::unique_ptr<StringBank> strings_, pizzicato_;

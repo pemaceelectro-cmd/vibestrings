@@ -22,7 +22,8 @@ double between(const ArrayView<double>& table, int string, double stop);
 
 /// Coefficients of every stop of every string, as they are in the file under a prefix.
 struct StringBank {
-  StringBank(const InstrumentFile& file, const std::string& prefix);
+  /// bodies: before the name of the body in the file, for the one with a mute.
+  StringBank(const InstrumentFile& file, const std::string& prefix, const std::string& bodies = "");
   int setOf(int string, double stop) const;
   /// Cents that put a stop in tune by ear.
   double offset(int string, double stop) const;

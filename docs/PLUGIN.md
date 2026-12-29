@@ -20,11 +20,12 @@ The session of the host holds the whole instrument (0.3 to 1 MB): it opens on an
 | Pickups, their volumes, tone, knob | | The passive circuit of an electric instrument, computed: the knobs act on each other |
 | Round robin (R. robin) | | How much each note differs from the last one, see below |
 | Sustainer | | Electric guitars and basses: an electromagnet held over one string, see below |
+| Mute | | Bowed instruments: off, or on the bridge (con sordino), see below. No usual controller: a right click assigns one, on from 64 |
 | Players, differences, together | | Bowed instruments: 1 to 16 musicians on the same part, see below |
 | Room, its level, microphones, seat | | See below |
 | Bend range | Pitch wheel | Two semitones at most. The keyboards do not bend |
 | Volume | 7 | Of the output |
-| | 64, 66, 67 | Sustain; sostenuto and soft for the piano |
+| | 64, 66, 67 | Sustain: holds the keys that are played, and frees no other string; sostenuto and soft for the piano |
 | | 120, 123 to 127; 121 | Everything stops; wheel and sustain at rest |
 
 A click on the value of a knob types it; a double click gives back the default. Every control but the pedals is a parameter of the host.
@@ -75,6 +76,15 @@ sound is left. Any of it can change while notes sound: the new place fades in ov
 
 The travel time from the stage, common to all the players, is taken off, so that the room adds no delay under the fingers. A room lowers the level by about 5 dB, to leave space for its peaks. With *Off* and one player the sound is exactly that of the instrument.
 There is no spot microphone, see `PATENTS.md` 6.17.
+
+### Mute
+
+The concert mute of the scores: a mass on top of the bridge (6.44 g on the violin, 8, 22 and 44 g on the others), and notes 8 dB softer. It acts on the bow and on the pizzicato, and on all the players.
+
+- The muted body is computed at the export and is in the `.vsinst` file. **Files exported before 2026-12-29, and the sessions that hold them, have none: the menu does not show.** Export the bowed instruments again and open them again.
+- The strings keep the tuning of the open instrument. Every other stop of the four instruments was measured: half of the muted bowed notes are within 1.5 cents, 90 % within 4.5, the worst is 8 away.
+  For the pizzicato, 1.3, 6.4 and 22 cents; the worst are on the double bass, which is up to 17 cents away without the mute too.
+- Putting it on or taking it off changes the instrument, like a change of the number of players: held notes stop. Do it in a silence, as a player does.
 
 ### Sustainer
 
@@ -146,7 +156,7 @@ Your own exports can be added there: removing VibeStrings leaves them, but a new
 - **Ensembles.** One complete engine for each musician (`engine/Section.h`), shared among up to half of the cores. The helpers sleep between the blocks.
 - **Room.** `engine/Room.h` is the room of Python, to 1e-9 (`tests/test_cpp_room.py`). A new place, or a new number of players, is prepared on the thread of the window or of the timer of the host
   and handed over like an instrument. An offline render prepares it at once, so that two renders are the same.
-- **Sessions.** The state has version 3. Older ones open with the room off, one player and no sustainer: they sound as before. Their window keeps its zoom, not its height.
+- **Sessions.** The state has version 3. Older ones open with the room off, one player, no sustainer and no mute: they sound as before. Their window keeps its zoom, not its height.
 - **Too heavy.** The piano and the harpsichord let go of their weakest strings when the load goes above 65 %, except in an offline render.
 - **Never silent for good.** If the sound stops being a number, the instrument starts again at rest; the window counts it.
 

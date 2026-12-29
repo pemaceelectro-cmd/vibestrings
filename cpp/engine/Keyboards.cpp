@@ -14,7 +14,6 @@ namespace {
 constexpr double kQuiet = 3e-6;              // m/s, waves of a string that is no longer heard: about 90 dB under a soft note
 constexpr double kListen = 0.05;             // s, between two looks for such strings
 constexpr double kRestDrop = 80.0;           // dB, fall of a damped string before it is no longer computed
-constexpr int kSympathy[] = {-12, 12, -19, 19, -24, 24, 7, -7, 28, -28, 31, -31, 5, -5};      // semitones, best first
 constexpr int kMostPiano = 130, kMostHarpsichord = 120;      // strings computed at once
 
 /// m/s: 0.3 at velocity 0, 1.2 at 64, 5 at 127 (grand_piano.py).
@@ -457,7 +456,6 @@ void KeyNoise::run(int n, double* const* out) {
 Keyboard::Keyboard(const KeyboardBank& bank, Schedule& schedule, bool precise)
     : Voice(schedule), bank_(bank), strings_(bank, precise), noise_(bank), held_(bank.keys.size()), kept_(bank.keys.size()), waiting_(bank.keys.size()),
       most_(bank.piano ? kMostPiano : kMostHarpsichord), limit_(most_) {
-  order_.reserve(bank.keys.size());
   levels_.reserve(bank.keys.size());
 }
 
@@ -467,7 +465,6 @@ void Keyboard::clear() {
   std::fill(held_.begin(), held_.end(), 0);
   std::fill(kept_.begin(), kept_.end(), char(0));
   std::fill(waiting_.begin(), waiting_.end(), char(0));
-  order_.clear();
   sustain_ = sostenuto_ = soft_ = false;
   look_ = wait_ = refused = dropped = 0;
   limit_ = most_;
@@ -486,8 +483,6 @@ void Keyboard::noteOn(int note, int velocity) {
   }
   const KeyboardBank::Key& k = key(row);
   held_[static_cast<std::size_t>(row)] = ++press_;
-  order_.erase(std::remove(order_.begin(), order_.end(), row), order_.end());
-  order_.push_back(row);
   waiting_[static_cast<std::size_t>(row)] = 0;
   if (!bank_.piano) {
     // The jacks of a key do not pluck together: the next choirs come a little later.
@@ -505,28 +500,15 @@ void Keyboard::noteOn(int note, int velocity) {
     for (int j = 0; j < k.count; ++j) strings_.wake(k.strings[j]);
   strings_.strike(k.strings, soft_ && k.count == 3 ? 2 : k.count, k, speed, about(kFeltSpread));
   later(bottomDelay(speed), Bottom, row, 0, speed / bank_.bottomSpeed);
-  if (sustain_) sympathy(row);
 }
 
 /// One quill plucks its string. It does not hold it quite alike each time.
 void Keyboard::quill(int s, double speed) { strings_.pluck(s, bank_.jacks[static_cast<std::size_t>(s)], speed, about(kQuillSpread)); }
 
-/// The pedal frees all the strings. Those that share partials with this key ring with it, one per key.
-void Keyboard::sympathy(int row) {
-  for (const int x : kSympathy) {
-    const int number = key(row).number + x;
-    const int other = number >= 0 && number < static_cast<int>(bank_.rowOf.size()) ? bank_.rowOf[static_cast<std::size_t>(number)] : -1;
-    if (other < 0 || down(other) || !strings_.resting(key(other).strings[0])) continue;
-    if (strings_.sounding() >= limit_ - 12) return;
-    strings_.wake(key(other).strings[0]);
-  }
-}
-
 void Keyboard::noteOff(int note) {
   const int row = rowOf(note);
   if (row < 0 || !down(row)) return;
   held_[static_cast<std::size_t>(row)] = 0;
-  order_.erase(std::remove(order_.begin(), order_.end(), row), order_.end());
   later(0.015, Return, row, 0, 0.5);                   // the damper lands, then the key comes back on its rest
   later(0.075, Return, row, 0, 0.9);
   if (bank_.piano) {
@@ -574,6 +556,7 @@ void Keyboard::lay(int row, bool forced) {
   }
 }
 
+/// The pedal holds the keys that are played. The dampers of the others stay on their strings, unlike those of a real piano: asked by Pierre.
 void Keyboard::sustain(bool on) {
   if (sustain_ == on) return;
   sustain_ = on;
@@ -585,15 +568,7 @@ void Keyboard::sustain(bool on) {
       }
     return;
   }
-  if (on) {
-    int left = 6;                                      // the last keys that still sound
-    std::size_t from = order_.size();
-    while (from > 0 && left > 0)
-      if (!strings_.resting(key(order_[--from]).strings[0])) --left;
-    for (; from < order_.size(); ++from)
-      if (!strings_.resting(key(order_[from]).strings[0])) sympathy(order_[from]);
-    return;
-  }
+  if (on) return;
   for (std::size_t k = 0; k < bank_.keys.size(); ++k)
     if (!held_[k] && !kept_[k]) lay(static_cast<int>(k), false);
 }
@@ -618,7 +593,6 @@ void Keyboard::panic() {
   std::fill(held_.begin(), held_.end(), 0);
   std::fill(kept_.begin(), kept_.end(), char(0));
   std::fill(waiting_.begin(), waiting_.end(), char(0));
-  order_.clear();
   sustain_ = sostenuto_ = soft_ = false;
   for (std::size_t k = 0; k < bank_.keys.size(); ++k) lay(static_cast<int>(k), true);
 }
