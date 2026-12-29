@@ -248,7 +248,7 @@ On such a computer an ensemble needs blocks of 512, and about six players are th
 ## Before any distribution
 
 The engine is the one that `docs/PATENTS.md` describes: the review asked for there (VS-P06 first) also holds for the plug-in. The installer is not signed: Windows warns before it runs.
-The GPL v3 gives those who receive the installer a right to the source code of that version, build scripts included: the repository, private today, must then be opened to them, or the source given with the installer.
+The GPL v3 gives those who receive the installer a right to the source code of that version, build scripts included: the repository is public, and each release has a tag on the commit it was built from.
 
 ## Licenses
 
