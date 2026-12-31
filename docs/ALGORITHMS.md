@@ -511,6 +511,31 @@ vibration of their string.
   usual gestures, harmonics were 20 to 60 cents flat. Natural harmonics are now within 6 cents, artificial ones 10 to 20 cents flat before the
   correction by ear.
 
+## Slurs
+
+`performance/slur.py`, `Bowed::slur` in the plug-in. Two notes of one bow used to be joined by a finger that moved in a straight line in 8 ms, always the same, under a
+bow that did not notice, and the vibrato stopped, waited and grew again on each note. That last point was the largest difference with a real player.
+
+Set on "Expressive Solo Violin" (one professional violinist, normal and exaggerated takes of nine excerpts, close microphone). The note changes heard there (pitch from the
+period, every 2.5 ms) were compared with the same notes, at the same times, played by the plug-in with "Arco legato". Medians over the steps of one or two semitones, unless said:
+
+| Violin | Recorded | Before | Now |
+|---|---|---|---|
+| Vibrato before the change, cents each way | 8 to 10 | 7 to 8 | 7 to 8 |
+| Vibrato from 30 to 210 ms after it | 8 to 11 | 1.3 | 6 to 6.5 |
+| Share of the interval done 10 and 5 ms before the middle, 5 and 10 ms after | 0.07, 0.17, 0.73, 0.86 | 0.01, 0.07, 0.83, 0.95 | 0.06, 0.16, 0.79, 0.93 |
+| Level at the change | -1.5 dB | -0.2 to -1 dB | -2.6 dB |
+| Above 3 kHz | -3.0 dB | +0.4 dB | -3.0 dB |
+
+- **Recorded levels** are those of the changes with a dip under 4 dB: the recording does not say where the bow turns, and all the changes together dip by 4.6 dB, bow changes included. The room of the recording also fills the holes.
+- **Finger.** To a stop one or two semitones away the pitch goes in 22 ms, with a gentle start and end; farther away a finger falls on the string or leaves it, in 10 ms (the recorded leaps are as quick as the measurement can tell).
+- **Bow.** It gives up about 30 % of its speed and 35 % of its force for a moment and is back after 50 ms. A soft finger between two notes also takes from the high partials: a resistance of 0.2 of the impedance of the string during 12 ms.
+- **Vibrato.** The hand keeps 50 to 100 % of its movement, and the rest is back in about 0.3 s, also when the next note is on another string. In a written part, a note under 0.1 s has no vibrato and one over 0.3 s all of it; a key does not say how long it will last.
+- **Change of string.** The bow stays about 20 ms on the string that it leaves, while it lands on the next one.
+- **No two alike.** Times vary by 40 % and the shares of the bow by 50 % (standard deviations of their logarithms, assumed), with a generator for each player.
+- **Written parts** ("Score", MIDI files, ensembles) use half of the shares of the bow and of the finger, because their notes already end a little lighter. The bow and the finger can move before the change there; under the keys, everything starts with the key.
+- **Other instruments.** The viola, the cello and the double bass use the values of the violin. Checked on the same lines transposed: no new jump to the octave. The cello, checked with more players, scratches a little less in the first 60 ms of the notes (15 % of that time instead of 17) and a little more after (1.5 % instead of 1.1). They were not compared with recordings.
+
 ## Vibrato
 
 `performance/vibrato.py`. No cycle has quite the rate or the depth of the one before. Each instrument has its own habits, set on recorded
@@ -1021,6 +1046,7 @@ Six repeated notes at 50 %, standard deviation of the level: classical guitar 0.
 
 ## Sources
 
+- Expressive Solo Violin, https://zenodo.org/records/5765676, CC BY 4.0: note changes of a real player, "Slurs". Nothing of it is in the program.
 - Decca tree, usual sizes and places: https://en.wikipedia.org/wiki/Decca_tree, which quotes Schoeps (2 m wide, 1.5 m deep) and Pellowe.
 - J. Braasch, N. Peters, D. L. Valente, "A loudspeaker-based projection technique for spatial music applications using virtual microphone control", Computer Music Journal 32(3), 2008: virtual microphones with patterns, distances and image sources.
 

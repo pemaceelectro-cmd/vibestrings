@@ -676,6 +676,15 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
   read through a summary, needs note modules per hammer with speed detectors. No claim on two polarizations was seen. A screening, not an exhaustive search.
 - VS-P01, VS-P02 and VS-P06 remain open: this changes nothing in how the strings and the board are coupled for them. No frequency or decay of a partial is computed in advance.
 
+### 6.24 Slurs of the bowed instruments (2026-12-31)
+
+- **Method:** at a slurred note the simulated finger moves in 10 to 22 ms, the bow gives up some speed and force for 50 ms, a soft resistance lies on the string for 12 ms, and the vibrato goes on with part of its depth. Each value varies from one slur to the next.
+- **Origin:** ordinary technique of the instruments, applied to the gestures of the existing string simulation. D. Jaffe and J. O. Smith, [Performance expression in commuted waveguide synthesis of bowed strings](https://ccrma.stanford.edu/%7ejos/pdf/JaffeSmith95.pdf), 1995, came up in the search. The values come from our own measurements of a recording, see ALGORITHMS.md, "Slurs".
+- **Searched** (web, three queries on legato, slur, vibrato and pitch transition in bowed string synthesis):
+  - [US7271331B2](https://patents.google.com/patent/US7271331B2/en) (expressive portamento, filed in 2006): "Expired - Fee Related" on Google Patents. Its claim 1 shapes a portamento from the pitch wheel, which is not used here.
+  - US5216189 (slur effect), US5781461 (legato with a multitap delay line and a cross-fade), US5315058 (bowed string sound source) and US5286916 (excitation of a closed loop): from the 1990s by their numbers, seen by their titles only.
+- A screening, not an exhaustive search, and not a legal opinion.
+
 ## 7. Required pre-implementation/pre-release workflow
 
 For each P1 feature:

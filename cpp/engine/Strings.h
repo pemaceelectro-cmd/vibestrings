@@ -122,6 +122,8 @@ public:
   bool canTouch(int s, double semitones, int partial, double nearest) const override;
   void stop(int s, double semitones, double seconds = kLandingTime) override;
   void jump(int s, double semitones) override;
+  /// The finger of a slur: the pitch leaves gently and arrives gently.
+  void slide(int s, double semitones, double seconds);
   void pushEnd(int s, double seconds, double across, double along, double lifted) override;
   void pluck(int s, double force, double angle, const PluckProfile& profile) override;
   void damp(int s, double resistance) override { state(s).damperTarget = resistance; }
@@ -139,6 +141,7 @@ public:
   void startHair(int s, double metres) { state(s).travel = metres; }
   bool quiet(int s) const { return state(s).squareSum < 1e-6 && state(s).stage == Stage::Idle; }
   double place(int s, double metres) const { return bank_.place(s, used_[s], metres); }
+  double impedance(int s) const { return bank_.set(used_[s], s).impedance; }
   void settleHair();                                  // back to the usual place of the bow
   /// Of the bow for the next block, [string] rows of n samples; `placed`: the place of this string is given too.
   Table bowSpeed, bowForce, bowPlace;
@@ -155,6 +158,7 @@ private:
   const StringBank& bank_;
   StringKernel kernel_;
   int used_[kMostStrings] = {};
+  double slid_[kMostStrings] = {}, slides_[kMostStrings] = {}, slideFrom_[kMostStrings] = {};     // samples done and in all (0: no slide); cents at its start
   bool hairMoved_ = false;
   std::vector<Controls> controls_;
   Table bend_, end_, coilOut_;

@@ -214,3 +214,11 @@ two as expired; the first was not opened. None of this is a legal opinion.
 - **As in VibeBrass, a player alone is never late.** For attacks that move, the Score and Ensemble tabs work on known scores.
 - **VibeBrass goes to 300 %**; not followed, because the bow leaves its playable range before that. Assumed, from the spreads of force, speed and place.
 - **Renderings of scores made again are not those of before**, since each staff now has its own violinist.
+
+### Slurs that sound less like a synthesizer (2026-12-31)
+
+- **Asked by Pierre**, for the violin, then for the other bowed instruments. Measured against a recorded violinist: ALGORITHMS.md, "Slurs".
+- **The vibrato goes on** from one slurred note to the next. It used to start again on each, so a slurred line of short notes had almost none.
+- **No setting for it.** The variations between slurs are always there, like those of the vibrato, also with "Variation" at zero.
+- **Scores and older sessions change:** slurred bowed notes sound different, separate notes do not. The files of the instruments need no new export.
+- **Not measured:** recordings of the viola, the cello and the double bass; slides of the hand between positions, which stay as short as the other leaps.

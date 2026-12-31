@@ -5,6 +5,7 @@ import math
 
 import numpy as np
 
+from ..performance import slur
 from ..performance.vibrato import DRIFT_STEP, NOTE_SPREAD, Habit
 
 
@@ -22,11 +23,29 @@ class Sway:
         """A new note: the hand waits, then the movement grows."""
         draw = self.rng.uniform
         self.time, self.phase, self.memory = 0.0, 0.0, self.rng.standard_normal()
+        self.began, self.kept = 0.0, 0.0
         self.delay, self.rise = delay * draw(1 - 0.4 * self.life, 1 + 0.5 * self.life), rise * draw(1 - 0.3 * self.life, 1 + 0.5 * self.life)
         self.size = math.exp(self.life * NOTE_SPREAD * self.rng.standard_normal())
         self.turn = draw(0, 2 * math.pi)
         self.drift = 0.0, 0.0
         self.before = self.now = self._cycle()
+
+    @property
+    def share(self):
+        """How much of the movement there is, 0 to 1."""
+        return self.kept + (1 - self.kept) * min(1.0, max(0.0, (self.time - self.began - self.delay) / self.rise))
+
+    def follow(self, other):
+        """The next note of a slur: the hand goes on, a little less for a moment. other: the hand on the string of the note before, maybe
+        this one."""
+        draw = self.rng.uniform
+        self.kept = other.share * draw(*slur.KEPT)
+        for name in ("time", "phase", "turn", "pace", "memory", "drift", "before", "now"):
+            setattr(self, name, getattr(other, name))
+        self.began = self.time
+        self.size = math.exp(self.life * NOTE_SPREAD * self.rng.standard_normal())
+        self.delay = slur.DELAY * draw(1 - 0.4 * self.life, 1 + 0.5 * self.life)
+        self.rise = slur.RISE * draw(1 - 0.3 * self.life, 1 + 0.5 * self.life)
 
     def _cycle(self):
         h, x = self.habit, self.rng.standard_normal()
@@ -47,7 +66,7 @@ class Sway:
         size = self.size * (self.before + (self.now - self.before) * self.phase)
         x = 2 * math.pi * self.phase
         shape = math.sin(x) + self.life * h.second * math.sin(2 * x + self.turn)
-        share = min(1.0, max(0.0, (self.time - self.delay) / self.rise))
+        share = self.share
         depth = self.depth * amount
         if self.upward:
             return share * depth * size * max(0.0, 1.0 + shape)

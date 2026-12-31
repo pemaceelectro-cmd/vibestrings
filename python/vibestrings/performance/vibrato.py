@@ -9,6 +9,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from . import slur
+
 STEP = 0.008               # s, between two points of the pitch curve
 DRIFT_STEP = 0.35          # s, between the turning points of the slow wandering
 NOTE_SPREAD = 0.15         # of the mean depth from note to note, assumed
@@ -83,3 +85,28 @@ def curve(times, depth, rate, rng, habit=VIOLIN, life=1.0, below=0.35, upward=Fa
     if upward:
         return share * depth * size * np.maximum(0.0, 1.0 + shape)
     return share * (drift - depth * (below + size * shape))
+
+
+def line(spans, depths, rate, rng, habit=VIOLIN, life=1.0, below=0.35, delay=0.12, rise=0.3):
+    """[(times, cents)] for the notes of a slur, whose hand goes on from one to the next: only a part of the movement is lost at each change.
+
+    spans: [(start, end)] of the notes, in s, that follow each other. depths: cents each way, one per note. A note under 0.1 s has no
+    vibrato, one over 0.3 s all of it.
+    """
+    first, out, share = spans[0][0], [], 0.0
+    times = np.arange(0.0, spans[-1][1] - first + STEP, STEP)
+    size, shape, drift = _swing(times, rate, rng, habit, life)
+    for k, ((start, end), depth) in enumerate(zip(spans, depths)):
+        if k:
+            delay, rise = slur.DELAY, slur.RISE
+            share *= rng.uniform(*slur.KEPT)
+        here = (times >= start - first) & (times < end - first)
+        t = times[here]
+        if len(t):
+            grown = share + (1 - share) * grow(t - t[0], rng, delay, rise, life)
+            much = grown * np.exp(life * NOTE_SPREAD * rng.standard_normal()) * np.clip((end - start - 0.1) / 0.2, 0, 1)
+            out.append((first + t, much * (drift[here] * min(1.0, depth) - depth * (below + (size * shape)[here]))))
+            share = float(grown[-1])
+        else:
+            out.append((t, t))
+    return out

@@ -251,6 +251,7 @@ class LiveStrings:
         self.fs, self.count = bank.fs, count
         self.stop_at = np.zeros(count)               # semitones, where each finger is
         self.target, self.pitch, self.pace = bank.cents[:, 0].copy(), bank.cents[:, 0].copy(), np.zeros(count)
+        self.slides = [None] * count
         self.sway = np.zeros(count)                  # cents of vibrato and pitch wheel, at the end of the block
         self.swayed = np.zeros(count)                # the same, reached
         self.pushes = []                             # ends that move: (string, samples left, across, along)
@@ -282,6 +283,15 @@ class LiveStrings:
         self.stop_at[i] = semitones
         self.target[i] = 100.0 * semitones + self.bank.offset(i, semitones)
         self.pace[i] = abs(self.target[i] - self.pitch[i]) / max(1.0, seconds * self.fs)
+        self.slides[i] = None
+
+    def slide(self, i, semitones, seconds):
+        """The finger of a slur: the pitch leaves gently and arrives gently."""
+        self.stop(i, semitones)
+        self.slides[i] = [self.pitch[i], 0.0, max(1.0, seconds * self.fs)]       # cents at the start; samples done, and in all
+
+    def impedance(self, i):
+        return float(self.p.z0[i])
 
     def jump(self, i, semitones):
         """The same on a string about to be plucked: at once."""
@@ -375,9 +385,16 @@ class LiveStrings:
                 out[i] = self.bank.delay(i, a + sway)
                 continue
             x = np.linspace(0, n, 2 + n // 64)
-            way = np.minimum(self.pace[i] * x, abs(b - a))
-            cents = a + np.sign(b - a) * way
-            self.pitch[i], self.swayed[i] = (b if way[-1] >= abs(b - a) else cents[-1]), new
+            if self.slides[i]:
+                start, done, whole = self.slides[i]
+                share = np.minimum(1.0, (done + x) / whole)
+                cents = start + (b - start) * share * share * (3 - 2 * share)
+                self.slides[i] = [start, done + n, whole] if share[-1] < 1 else None
+                there = share[-1] >= 1
+            else:
+                way = np.minimum(self.pace[i] * x, abs(b - a))
+                cents, there = a + np.sign(b - a) * way, way[-1] >= abs(b - a)
+            self.pitch[i], self.swayed[i] = (b if there else cents[-1]), new
             out[i] = np.interp(np.arange(n), x, self.bank.delay(i, cents + sway + (new - sway) * x / n))
         return out
 
