@@ -5,7 +5,7 @@ import pytest
 from test_cpp_engine import built, files, in_cpp  # noqa: F401
 
 HALL, ROOM_LEVEL, ARRAY, BACK, HEIGHT, ANGLE, DISTANCE, PLAYERS, DIFFERENCES, TOGETHER = range(14, 24)          # adapters/Assignments.h
-VARIATION = 25
+VARIATION, PERSON = 25, 27
 STILL = [(0, "controller", 77, 0)]
 
 
@@ -64,6 +64,33 @@ def test_players_differ_but_play_together(built, files, tmp_path):  # noqa: F811
 
     (middle, width), (centre, spread) = tune(one[48000:, 0]), tune(left + right)
     assert abs(centre - middle) < 8 and width + 1 < spread < 12
+
+
+def test_each_track_has_its_own_player(built, files, tmp_path):  # noqa: F811
+    """One violin alone: the seed gives the same person again, another seed somebody else, on time and in tune all the same."""
+    def play(seed, amount=1.0, players=1):
+        return scene(built, files("bowed"), [*STILL, (0, "set", PLAYERS, players), (0, "set", DIFFERENCES, amount), (0, "set", PERSON, seed), (0, "on", 73, 90)], 72000, tmp_path)[:, 0]
+
+    plain, one, again, other = play(0), play(1), play(1), play(9999)
+    np.testing.assert_array_equal(one, again)
+    np.testing.assert_array_equal(plain, play(0, 2.0))                   # nobody in particular has nothing to exaggerate
+    for x in (one, other, play(7, 2.0)):
+        assert abs(start(x) - start(plain)) < 480 and abs(level(x) - level(plain)) < 12          # a mode of the body moves away from this note, or nearer
+        f = np.abs(np.fft.rfft(x[24000:] * np.hanning(48000)))
+        near = slice(500, 600)                       # Hz: C#5 is 554.4
+        assert abs(1200 * np.log2((500 + np.argmax(f[near])) / 554.37)) < 35
+    alike = [abs(a[4800:] @ b[4800:]) / np.sqrt((a[4800:] @ a[4800:]) * (b[4800:] @ b[4800:])) for a, b in ((one, other), (one, plain), (play(1, players=3), play(2, players=3)))]
+    assert max(alike) < 0.98, alike
+
+
+@pytest.mark.parametrize("kind, note", [("electric", 45), ("piano", 60)])
+def test_two_guitars_or_two_pianos_do_not_have_the_same_chances(built, files, tmp_path, kind, note):  # noqa: F811
+    def play(seed, share):
+        return scene(built, files(kind), [(0, "set", VARIATION, share), (0, "set", PERSON, seed), (0, "on", note, 90)], 24000, tmp_path)
+
+    np.testing.assert_array_equal(play(3, 1), play(3, 1))
+    assert not np.array_equal(play(3, 1), play(4, 1))
+    np.testing.assert_array_equal(play(3, 0), play(0, 0))                # without round robin, the instrument of the file
 
 
 def test_the_room_surrounds_the_sound(built, files, tmp_path):  # noqa: F811

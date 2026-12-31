@@ -26,9 +26,13 @@ private:
   bool begun_ = false;
 };
 
-/// One player: a style and strings of their own, made from those of the file. rank: from 0; a player is the same whatever the number of others.
+/// Where the random numbers of a player begin. rank: from 0, in a section. seed: the number of the person or of the section; 0 gives the players of the
+/// sessions made before there was a choice.
+std::uint64_t seedOf(int rank, int seed);
+
+/// One player: a style and strings of their own, made from those of the file. A player is the same whatever the number of others.
 struct Musician {
-  Musician(const BowStyle& style, const StringBank& strings, const StringBank& pizzicato, int rank, double amount);
+  Musician(const BowStyle& style, const StringBank& strings, const StringBank& pizzicato, std::uint64_t seed, double amount);
   Musician(const Musician&) = delete;
   Musician& operator=(const Musician&) = delete;
 

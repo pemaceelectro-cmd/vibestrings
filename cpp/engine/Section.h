@@ -18,8 +18,11 @@ class Section {
 public:
   static constexpr int kMost = 16;
 
-  /// To be made where one may wait. players: more than one for bowed instruments only. amount: how different they are, 0 to 1.
-  Section(std::shared_ptr<const Instrument> instrument, double rate, int longest, int players = 1, double amount = 1.0, bool threads = true);
+  static constexpr double kMostAmount = 2.0;
+
+  /// To be made where one may wait. players: more than one for bowed instruments only. amount: how human they are, 0 to 2, 1 being usual.
+  /// seed: another number is another player, or other players. With 0, one player alone has exactly the instrument of the file.
+  Section(std::shared_ptr<const Instrument> instrument, double rate, int longest, int players = 1, double amount = 1.0, int seed = 0, bool threads = true);
 
   /// offset: samples of the host from the start of the next block. The players receive it one after the other.
   void send(int offset, const Event& event);

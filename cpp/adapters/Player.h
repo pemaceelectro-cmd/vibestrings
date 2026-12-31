@@ -94,11 +94,12 @@ public:
 private:
   /// An engine and what is only read by the audio thread while it plays.
   struct Seat {
-    Seat(std::shared_ptr<const Instrument> i, double rate, int longest, int players, double amount, const Scene& scene);
+    Seat(std::shared_ptr<const Instrument> i, double rate, int longest, int players, double amount, int person, const Scene& scene);
     std::shared_ptr<const Instrument> instrument;
     MidiMap map;
     int players;
-    double amount;                                                   // how different they are
+    double amount;                                                   // how human they are
+    int person;                                                      // their seed
     Section section;
     Placement placement;
     std::vector<double> left, right;                                 // to add to what fades out

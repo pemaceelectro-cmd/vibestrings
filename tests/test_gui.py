@@ -809,7 +809,7 @@ def test_score_tab_writes_a_24_bit_file(app, score, monkeypatch, tmp_path):
     assert asked[0]["initialfile"] == "two_01_cello.wav" and score.wav.instate(["disabled"])
     reading = score.worker.requests[0].reading
     assert (reading.first, reading.last, reading.transpose, reading.pace) == ("1", None, None, 0.905)
-    assert (reading.technique, reading.mute, reading.human) == ("col legno", True, 0.8)
+    assert (reading.technique, reading.mute, reading.human, reading.seed) == ("col legno", True, 0.8, 1)
     score.worker.result = Result(np.zeros(4800, np.float32), 1), None
     settle(app)
     with wave.open(str(path)) as f:

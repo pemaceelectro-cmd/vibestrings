@@ -409,7 +409,7 @@ void KeyboardStrings::brush(int s, const KeyboardBank::Jack& jack) {
 
 // --- noise
 
-KeyNoise::KeyNoise(const KeyboardBank& bank) : bank_(bank), modes_(static_cast<std::size_t>(bank.noiseModes)) {
+KeyNoise::KeyNoise(const KeyboardBank& bank, std::uint64_t seed) : bank_(bank), modes_(static_cast<std::size_t>(bank.noiseModes)), random_(seed + 88u) {
   const double fs = bank.layout.fs;
   when_[1] = static_cast<int>(kNoiseLast * fs);
   when_[0] = static_cast<int>(kNoiseFadeFrom * kNoiseLast * fs);
@@ -516,8 +516,8 @@ void KeyNoise::run(int n, double* const* out) {
 
 // --- keys
 
-Keyboard::Keyboard(const KeyboardBank& bank, Schedule& schedule, bool precise)
-    : Voice(schedule), bank_(bank), strings_(bank, precise), noise_(bank), held_(bank.keys.size()), kept_(bank.keys.size()), waiting_(bank.keys.size()),
+Keyboard::Keyboard(const KeyboardBank& bank, Schedule& schedule, bool precise, std::uint64_t seed)
+    : Voice(schedule), bank_(bank), strings_(bank, precise), noise_(bank, seed), chance_(seed + 61u), held_(bank.keys.size()), kept_(bank.keys.size()), waiting_(bank.keys.size()),
       most_(bank.piano ? kMostPiano : kMostHarpsichord), limit_(most_) {
   levels_.reserve(bank.keys.size());
 }

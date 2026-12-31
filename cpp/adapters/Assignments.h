@@ -14,7 +14,7 @@ namespace vibestrings {
 
 /// What a controller can move. Saved in the sessions by their number, which is also that of the parameter of the plug-in: add at the end only.
 enum class Setting { Volume, Articulation, Dynamics, Vibrato, VibratoRate, BowPlace, Tone, Knob, Switch, Level1, Level2, Level3, Level4, BendRange,
-                     Hall, RoomLevel, Array, ArrayBack, ArrayHeight, SeatAngle, SeatDistance, Players, Differences, Together, Sustainer, Variation, Mute, Count };
+                     Hall, RoomLevel, Array, ArrayBack, ArrayHeight, SeatAngle, SeatDistance, Players, Differences, Together, Sustainer, Variation, Mute, Person, Count };
 constexpr int kSettings = static_cast<int>(Setting::Count);
 
 /// The settings from Hall on are plain numbers that the audio thread or the main one looks at: where they go, and where they start.
@@ -23,6 +23,7 @@ struct Range {
   bool whole;                                          // a choice in a list, or a count
 };
 constexpr int kFirstNumber = static_cast<int>(Setting::Hall), kNumbers = kSettings - kFirstNumber;
+constexpr int kPersons = 9999;
 constexpr double kNoRoom = -40.0;                      // dB, level of the room: silence
 inline constexpr Range kRanges[kNumbers] = {
     {0, static_cast<double>(static_cast<int>(vibestrings::Hall::Count) - 1), 0, true},      // Hall
@@ -33,11 +34,12 @@ inline constexpr Range kRanges[kNumbers] = {
     {-90, 90, 0, false},                                                                    // SeatAngle, degrees
     {1, 10, 3, false},                                                                      // SeatDistance, m from the conductor
     {1, Section::kMost, 1, true},                                                           // Players
-    {0, 1, 1, false},                                                                       // Differences
+    {0, Section::kMostAmount, 1, false},                                                    // Differences: how human the players are
     {0, 1, 0.5, false},                                                                     // Together
     {0, 2, 0, true},                                                                        // Sustainer: off, on the note, on its harmonic
     {0, 1, 0.5, false},                                                                     // Variation: the round robin
-    {0, 1, 0, true}};                                                                       // Mute, on the bridge
+    {0, 1, 0, true},                                                                        // Mute, on the bridge
+    {0, kPersons, 0, true}};                                                                // Person: the seed of the player; 0: nobody in particular
 inline const Range& rangeOf(Setting x) { return kRanges[static_cast<int>(x) - kFirstNumber]; }
 
 /// True if the setting is a control of the strings, and which.
@@ -58,6 +60,7 @@ inline bool has(const Instrument& instrument, Setting x) {
   switch (x) {
     case Setting::Volume:
     case Setting::Variation:
+    case Setting::Person:
     case Setting::Hall:
     case Setting::RoomLevel:
     case Setting::Array:

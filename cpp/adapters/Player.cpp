@@ -26,8 +26,8 @@ Setting settingOf(Control x) {
 }
 }  // namespace
 
-Player::Seat::Seat(std::shared_ptr<const Instrument> i, double rate, int longest, int count, double different, const Scene& scene)
-    : instrument(i), map(*i), players(count), amount(different), section(i, rate, longest, count, different),
+Player::Seat::Seat(std::shared_ptr<const Instrument> i, double rate, int longest, int count, double human, int seed, const Scene& scene)
+    : instrument(i), map(*i), players(count), amount(human), person(seed), section(i, rate, longest, count, human, seed),
       placement(section.sources(), section.wide(), rate, longest), left(static_cast<std::size_t>(longest)), right(static_cast<std::size_t>(longest)) {
   given.fill(kNotYet);
   placement.set(scene, true);
@@ -74,15 +74,17 @@ std::shared_ptr<const Instrument> Player::wanted(const std::shared_ptr<const Ins
 }
 
 std::unique_ptr<Player::Seat> Player::make(const std::shared_ptr<const Instrument>& instrument) const {
-  return std::make_unique<Seat>(wanted(instrument), rate_, longest_, instrument->bowed() ? static_cast<int>(get(Setting::Players)) : 1, get(Setting::Differences), scene());
+  return std::make_unique<Seat>(wanted(instrument), rate_, longest_, instrument->bowed() ? static_cast<int>(get(Setting::Players)) : 1, get(Setting::Differences),
+                                static_cast<int>(get(Setting::Person)), scene());
 }
 
 void Player::refresh() {
   tidy();
   const std::lock_guard<std::mutex> turn(main_);
   if (!newest_) return;
-  const bool several = instrument_->bowed() && get(Setting::Players) > 1.0;
-  if (newest_->instrument != wanted(instrument_) || newest_->players != (several ? static_cast<int>(get(Setting::Players)) : 1) || (several && newest_->amount != get(Setting::Differences))) replace(make(instrument_));
+  const int players = instrument_->bowed() ? static_cast<int>(get(Setting::Players)) : 1, person = static_cast<int>(get(Setting::Person));
+  const bool human = instrument_->bowed() && (players > 1 || person > 0);
+  if (newest_->instrument != wanted(instrument_) || newest_->players != players || newest_->person != person || (human && newest_->amount != get(Setting::Differences))) replace(make(instrument_));
   else newest_->placement.set(scene());
   newest_->placement.tidy();
 }

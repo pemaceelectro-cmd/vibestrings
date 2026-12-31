@@ -976,7 +976,7 @@ the middle of a section is 3 to 7 cents rms off the written pitch.
 Cost, 46 players, 4 cores in a container: 370 s for the 38 s of ten bars, about ten times the length of the piece, on processors shared with others. The time is proportional to the length.
 
 **In the plug-in** (`cpp/engine/Person`, `Section`): one bowed section of 1 to 16 players, with the same differences of instrument, pitch, level and gesture. The attacks come after the key instead of around the beat,
-and all the players take all the notes. Load in `PLUGIN.md`.
+and all the players take all the notes. Load in `PLUGIN.md`. One player alone is such a musician too, on time, unless the seed is 0. The random numbers start at `0x5EC7104E + 7919 x rank + 1000003 x seed`.
 
 ## Round robin of the plug-in
 
@@ -1132,10 +1132,10 @@ what the player does, `notation/render.py` plays it with the engine. These are p
   over their dashes, else two bars, or up to the next sign with "poco a poco". A repeated bar has the tempo of the first time. `notation/tempi.py` has the words. Also fermatas (1.8 times longer), and a last bar that slows down when the score says nothing there.
 - **Loudness:** each dynamic has a level, from pp 32 to ff 108 around mf 76 on the scale of MIDI velocities. A hairpin, or cresc. and dim., goes to the next dynamic, or changes by 16 without one. Accents add to it.
 - **Expression**, which can be set from 0 to 200 %: the first beat of a bar a little louder, slurs that grow and fade, higher notes slightly louder. These follow the general idea of the KTH performance rules, with our own values, set by judgement and not yet by listening.
-- **Humanization**, from 0 to 200 %, 50 by default (`notation/human.py`): the small deviations of a musician of an ensemble ("Ensembles"), without another instrument or habits. At 100 %, standard deviations of about 15 ms for the attacks, 1.2 dB, and 5 cents for bowed notes,
+- **Humanization**, from 0 to 200 %, 50 by default (`notation/human.py`): each staff has its own musician of an ensemble ("Ensembles"), with habits (always a little early or late, sharp or flat) and, for the bow, an instrument, a vibrato and gestures of their own. At 100 %, standard deviations of about 15 ms for the attacks, 1.2 dB, and 5 cents for bowed notes,
   with 18 % on the depth of the vibrato; at 50 %, half of it. Part of each deviation lasts a few seconds, the rest changes at each note. The delay is around the time of the score and never adds up, so staves still stay together; a chord moves as one,
-  its keys up to 13 ms apart on a keyboard. Pitch and vibrato are left alone on open strings, frets and keyboards. A bowed note is tuned to the pitch it means, not to the exact one. The draw depends on the number of the staff only: the same rendering twice, but
-  another one for each staff. A plucked note takes one of three strengths and the length of the score, so that notes alike are still computed once. The values are set by judgement, not by listening. 0 gives exactly the previous sound.
+  its keys up to 13 ms apart on a keyboard. Pitch and vibrato are left alone on open strings, frets and keyboards. A bowed note is tuned to the pitch it means, not to the exact one. The draw depends on the seed ("Player", 1 by default) and on the number of the staff: the same rendering twice, but
+  another one for each staff, and for each seed when two players share a staff. Even at 0, the vibrato and the small gestures of the bow are those of the player. A plucked note takes one of three strengths and the length of the score, so that notes alike are still computed once. The values are set by judgement, not by listening. 0 moves no note.
 - **Bow:** a slur is one bow, notes without slur have their own. Hairpins change speed and force inside a note. Staccato, spiccato, tremolo, sul ponticello, sul tasto, pizzicato, natural and
   artificial harmonics, trills, mordents, turns and slides are played. A string cannot be prepared for a harmonic and for high stops at once: a harmonic is a part computed apart, and is pressed as an ordinary note where that fails.
 - **Pizzicato, bow and wood** follow the words of the staff, with their usual spellings, abbreviations and mistakes ("pizzicatto", "con legno", "c.l.b.", "arco", "senza legno"), also when a program cut them in pieces. Without words: the playback signs

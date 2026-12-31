@@ -13,13 +13,15 @@ constexpr double kMostLoad = 0.5;                      // share of the time that
 constexpr double kForget = 20.0;                       // s, time constant after which a player who was too much may try again
 }  // namespace
 
-Section::Section(std::shared_ptr<const Instrument> instrument, double rate, int longest, int players, double amount, bool threads)
-    : rate_(rate), amount_(std::min(1.0, std::max(0.0, amount))), playing_(players) {
+Section::Section(std::shared_ptr<const Instrument> instrument, double rate, int longest, int players, double amount, int seed, bool threads)
+    : rate_(rate), amount_(std::min(kMostAmount, std::max(0.0, amount))), playing_(players) {
   if (players < 1 || players > kMost) throw std::runtime_error("an ensemble has 1 to 16 players");
-  if (players == 1) engines_.push_back(std::make_unique<Engine>(instrument, rate, longest, threads ? 2 : 1));
-  else
+  if (players == 1) {                                  // on time: nobody else gives the beat
+    const std::uint64_t own = seed ? seedOf(0, seed) : 0;
+    engines_.push_back(std::make_unique<Engine>(instrument, rate, longest, threads ? 2 : 1, false, seed && instrument->bowed() ? instrument->musician(own, amount_) : nullptr, own));
+  } else
     for (int k = 0; k < players; ++k) {
-      auto who = instrument->musician(k, amount_);
+      auto who = instrument->musician(seedOf(k, seed), amount_);
       people_.push_back({Timing(*who)});
       engines_.push_back(std::make_unique<Engine>(instrument, rate, longest, 1, false, std::move(who)));
     }

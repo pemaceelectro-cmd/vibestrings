@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <random>
 #include <utility>
 
 #include "IPlug_include_in_plug_src.h"
@@ -87,11 +88,14 @@ VibeStrings::VibeStrings(const InstanceInfo& info) : iplug::Plugin(info, MakeCon
   number(kSeatAngle, "Seat angle", 1.0, "deg");
   number(kSeatDistance, "Seat distance", 0.1, "m");
   GetParam(kPlayers)->InitInt("Players", 1, 1, vs::Section::kMost);
-  number(kDifferences, "Differences", 1.0, "%");
+  number(kDifferences, "Humanize", 1.0, "%");
   number(kTogether, "Together", 1.0, "%");
   number(kVariation, "Round robin", 1.0, "%");
   GetParam(kSustainer)->InitEnum("Sustainer", 0, {"Off", "On the note", "On a harmonic"});
   GetParam(kMute)->InitEnum("Mute", 0, {"Off", "On"});
+  GetParam(kPerson)->InitInt("Player", 0, 0, vs::kPersons);
+  GetParam(kPerson)->SetDisplayText(0, "as in the file");
+  GetParam(kPerson)->Set(Someone());                   // two tracks are two players; the session keeps them
   for (int k = 0; k < kNumParams; ++k) OnParamChange(k);
 
 #if IPLUG_EDITOR
@@ -99,6 +103,8 @@ VibeStrings::VibeStrings(const InstanceInfo& info) : iplug::Plugin(info, MakeCon
   mLayoutFunc = [&](IGraphics* graphics) { Layout(graphics); };
 #endif
 }
+
+int VibeStrings::Someone() { return 1 + static_cast<int>(std::random_device{}() % static_cast<unsigned>(vs::kPersons)); }
 
 /// Called from any thread, the audio one too: the player only notes the value.
 void VibeStrings::OnParamChange(int index) {
@@ -264,6 +270,7 @@ int VibeStrings::UnserializeState(const IByteChunk& chunk, int start) {
   }
   for (int k = count; k < NParams(); ++k) GetParam(k)->SetToDefault();
   if (count <= kVariation) GetParam(kVariation)->Set(0.0);        // a session from before the round robin keeps its sound
+  // Nobody in particular in a session from before the players had a seed: that is the default, 0.
   OnParamReset(kPresetRecall);
   player_.assignments().clear();
   for (int k = 0; version >= 2 && k < count; ++k) {
@@ -492,6 +499,13 @@ void VibeStrings::Layout(IGraphics* graphics) {
   };
   put(choice(kHall, "Room", "Off: the instrument alone, as before. Else the players sit in a room, in front of the microphones."));
   put(choice(kArray, "Microphones", "The usual pairs, the Decca tree and Mid-Side, in front of the stage"));
+  put(graphics->AttachControl(new Menu(anywhere, "Player", "Who plays: another number is another person, with other habits and other chances. Each new track has its own.",
+      [this] {
+        const int k = GetParam(kPerson)->Int();
+        return k ? "No. " + std::to_string(k) : std::string("As in the file");
+      },
+      [] { return std::vector<std::string>{"Someone else", "As in the file"}; },
+      [this](int k) { Set(kPerson, k ? 0 : Someone()); }, this, kPerson)));
   right.ReduceFromTop(10.f);
   second_ = right;
   around_.clear();
@@ -499,7 +513,7 @@ void VibeStrings::Layout(IGraphics* graphics) {
     around_.emplace_back(graphics->AttachControl(new Knob(anywhere, param, label, help, *this)), param);
   };
   beside(kPlayers, "Players", "Musicians who play the same notes, each with an instrument of their own. Fewer play if the computer cannot follow; an offline render has them all.");
-  beside(kDifferences, "Differences", "How unlike the players are: body, bow, vibrato, tuning, level.");
+  beside(kDifferences, "Humanize", "How far each player departs from the part, in their own way: body, bow, vibrato, tuning, level, and the attacks when there are several. 100 % is usual.");
   beside(kTogether, "Together", "At the right, they all start at the same time.");
   beside(kRoomLevel, "Room level", "Reflections and reverberation. 0 dB: the balance of the real room.");
   beside(kArrayBack, "Mic. dist.", "From the conductor towards the hall");

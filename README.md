@@ -43,7 +43,7 @@ More in [`samples/`](samples). They were rendered as the project grew, so some a
 
 - **Expression that is continuous.** Bow place, dynamics, vibrato and its rate are quantities of the simulation. There are no layers to cross-fade.
 - **No two notes alike.** The round robin does not alternate recordings: each attack is made again, a little differently.
-- **Sections of real individuals.** Up to 16 bowed players in the plug-in, each with their own instrument, bow, vibrato and tuning. No chorus effect, no copies.
+- **Sections of real individuals.** Up to 16 bowed players in the plug-in, each with their own instrument, bow, vibrato and tuning, and another player on each track. No chorus effect, no copies.
 - **Instruments that you can open.** Change the gauge of a string, the thickness of a top plate or the mass of a bridge, and hear what it does.
 - **Strings that behave like strings.** Stiff ones have stretched partials, checked against published measurements. Hard plucks start a little sharp, and glide down.
 

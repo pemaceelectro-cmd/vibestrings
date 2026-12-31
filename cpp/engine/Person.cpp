@@ -41,6 +41,9 @@ void invert(std::vector<double>& a, int n) {
 
 }  // namespace
 
+/// Far enough from one another: a player also uses the few numbers after its own.
+std::uint64_t seedOf(int rank, int seed) { return 0x5EC7104Eull + 7919ull * static_cast<std::uint64_t>(rank) + 1000003ull * static_cast<std::uint64_t>(seed); }
+
 double someone(Random& random) { return std::min(kLimit, std::max(-kLimit, random.normal())); }
 
 double Wander::step(double seconds, Random& random) {
@@ -55,8 +58,8 @@ double Timing::attack(double seconds, double amount) {
   return amount * kOnset * std::min(kLimit, std::max(-kLimit, x));
 }
 
-Musician::Musician(const BowStyle& s, const StringBank& bowed, const StringBank& plucked, int rank, double x)
-    : amount(x), seed(0x5EC7104Eull + 7919ull * static_cast<std::uint64_t>(rank)), style(s), strings(bowed), pizzicato(plucked) {
+Musician::Musician(const BowStyle& s, const StringBank& bowed, const StringBank& plucked, std::uint64_t start, double x)
+    : amount(x), seed(start), style(s), strings(bowed), pizzicato(plucked) {
   Random random(seed);
   double draw[9];
   for (double& d : draw) d = someone(random);

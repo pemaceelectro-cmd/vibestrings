@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from .definition import PROFILES
+from .definition import PROFILES, Profile
 
 # Standard deviations between players, for an amount of 1. docs/ALGORITHMS.md, "Ensembles", says what they rest on.
 ONSET = 0.018                    # s, of an attack around the beat of the ensemble
@@ -48,14 +48,22 @@ class Traits:
 
 def make(style, ensemble, section, rank, seed):
     """(style of this player on this instrument, `Traits`)."""
-    who, x = section.musician(rank), ensemble.amount
-    profile, key = PROFILES[who.profile], (seed, zlib.crc32(section.id.encode()), rank)
-    traits = Traits(key, x, x * (1 - ensemble.synchronization) * profile.timing * ONSET, x * profile.tuning, 1.0, 0.0, 0.0)
-    rng = traits.stream("traits")
-    late, sharp, level, force, speed, place, depth, rate, size = _normal(rng, 9)
-    traits = replace(traits, late=HABIT * late, sharp=traits.tuning * PITCH_HABIT * sharp,
-                     level=profile.level * (1 + x * LEVEL_HABIT * level) * 10 ** (who.level_db / 20))
-    p, rng = style.player, traits.stream("instrument")
+    who = section.musician(rank)
+    traits, gesture = born((seed, zlib.crc32(section.id.encode()), rank), ensemble.amount, ensemble.synchronization, PROFILES[who.profile])
+    return equip(style, traits, gesture, PROFILES[who.profile]), replace(traits, level=traits.level * 10 ** (who.level_db / 20))
+
+
+def born(key, x, synchronization=0.0, profile=Profile()):
+    """(`Traits`, what `equip` needs) of the player that this key names. x: 0 to 2, 1 is usual."""
+    traits = Traits(key, x, x * (1 - synchronization) * profile.timing * ONSET, x * profile.tuning, 1.0, 0.0, 0.0)
+    late, sharp, level, *gesture = _normal(traits.stream("traits"), 9)
+    return replace(traits, late=HABIT * late, sharp=traits.tuning * PITCH_HABIT * sharp, level=profile.level * (1 + x * LEVEL_HABIT * level)), gesture
+
+
+def equip(style, traits, gesture, profile=Profile()):
+    """The style of this player, with an instrument of their own."""
+    force, speed, place, depth, rate, size = gesture
+    x, p, rng = traits.amount, style.player, traits.stream("instrument")
     detuned = 2 ** (x * OPEN_STRING * _normal(rng, len(p.strings)) / 1200)
     count = len(p.body.freq)
     freq = p.body.freq * np.exp(x * (MODES * size + MODE * _normal(rng, count)))
@@ -68,7 +76,7 @@ def make(style, ensemble, section, rank, seed):
         force=tuple(f * (1 + x * FORCE * force) for f in p.force), distance=tuple(distance.tolist()),
         speed=p.speed * (1 + x * SPEED * speed), vibrato_cents=p.vibrato_cents * profile.vibrato * np.exp(x * VIBRATO_DEPTH * depth),
         vibrato_rate=p.vibrato_rate * profile.vibrato_rate * (1 + x * VIBRATO_RATE * rate))
-    return replace(style, player=player), traits
+    return replace(style, player=player)
 
 
 def wander(rng, times, memory):
