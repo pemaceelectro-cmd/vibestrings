@@ -48,6 +48,7 @@ class Reading:
     technique: str = ""          # how a bowed instrument starts, until the staff says something else: "" is the bow, or see TECHNIQUES
     mute: bool | None = None     # on the bridge of a bowed instrument; None: where the staff asks for it
     human: float = 0.0           # small deviations, see `human.humanize`: 1 is a musician of an ensemble
+    seed: int = 1                # another number is another player, on every staff
 
     def __post_init__(self):
         if self.technique not in TECHNIQUES:

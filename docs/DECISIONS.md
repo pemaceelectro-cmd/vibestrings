@@ -205,3 +205,12 @@ two as expired; the first was not opened. None of this is a legal opinion.
 - **Same release in the Play tab, the plug-in and the renderings** (asked by Pierre): each noise of a key now fades on its own live too, on the piano as well, and the strings at rest load the
   soundboard of the harpsichord less. The extract chosen by Pierre, played by the engine of the plug-in, is within 1 dB of the rendered one after each note. Only the engine changed, not the files.
 - **Corrected on the way:** `tools/render_harpsichord.py prelude` stopped on an error since the change of the dampers of 2026-12-28.
+
+### Each player has a seed (2026-12-31)
+
+- **Asked by Pierre:** a humanization like that of VibeBrass, with a different seed for each musician. Ensembles rendered offline already had it. The plug-in did not: all its tracks held the same musicians, and a single player was the bare instrument.
+  In scores, staves had their own times and strengths, but the same instrument, and vibratos and strokes drawn from the same numbers.
+- **In the plug-in**, a new track draws its player; "Differences" is now called "Humanize" and goes to 200 %, as in the ensembles of the desktop program. A host that automated it has the same curve over twice the range. Older sessions open with the seed 0, which is their sound.
+- **As in VibeBrass, a player alone is never late.** For attacks that move, the Score and Ensemble tabs work on known scores.
+- **VibeBrass goes to 300 %**; not followed, because the bow leaves its playable range before that. Assumed, from the spreads of force, speed and place.
+- **Renderings of scores made again are not those of before**, since each staff now has its own violinist.

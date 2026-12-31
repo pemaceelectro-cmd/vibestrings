@@ -41,7 +41,7 @@ Plucked::Plucked(const PluckStyle& style, std::unique_ptr<PluckedStrings> string
     : Voice(schedule), style_(style), strings_(std::move(strings)), hand_(limited(style.neck, *strings_)), slapped_(slapped),
       electric_(circuit != nullptr), count_(style.neck.strings()), chance_(seed + 0x9A17u) {
   for (int s = 0; s < count_; ++s)
-    sways_.emplace_back(style.fretted ? kFrettedHabit : kViolinHabit, kFingerRate, kFingerCents, 1.0, style.fretted, static_cast<std::uint64_t>(s));
+    sways_.emplace_back(style.fretted ? kFrettedHabit : kViolinHabit, kFingerRate, kFingerCents, 1.0, style.fretted, seed + static_cast<std::uint64_t>(s));
   if (circuit) {
     electronics_.prepare(*circuit, strings_->fs());
     emf_.resize(circuit->pickups, kLongest);

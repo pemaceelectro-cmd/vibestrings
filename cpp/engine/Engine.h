@@ -27,9 +27,10 @@ public:
   /// withMute: with the mute on its bridge, if the file has it.
   explicit Instrument(std::shared_ptr<const InstrumentFile> file, bool withMute = false);
   /// who: a musician made from this instrument, who must live as long as the voice; none: the instrument as it is in the file.
-  std::unique_ptr<Voice> voice(Schedule& schedule, int threads = 2, bool precise = false, const Musician* who = nullptr) const;
-  /// Player `rank` of an ensemble, for bowed instruments only.
-  std::unique_ptr<Musician> musician(int rank, double amount) const;
+  /// seed: of the chances of a player who is not such a musician.
+  std::unique_ptr<Voice> voice(Schedule& schedule, int threads = 2, bool precise = false, const Musician* who = nullptr, std::uint64_t seed = 0) const;
+  /// A player with an instrument and habits of their own, for bowed instruments only. seed: see `seedOf`.
+  std::unique_ptr<Musician> musician(std::uint64_t seed, double amount) const;
 
   const InstrumentFile& file() const { return *file_; }
   bool has(Articulation x) const { return std::find(articulations.begin(), articulations.end(), x) != articulations.end(); }
@@ -100,7 +101,7 @@ public:
   /// threads: 2 lets the strings that are computed point by point share two cores. The sound is the same with 1.
   /// precise: bodies and soundboards in double precision, to compare with Python. It is slower and sounds the same.
   Engine(std::shared_ptr<const Instrument> instrument, double rate, int longest, int threads = 2, bool precise = false,
-         std::unique_ptr<const Musician> who = nullptr);
+         std::unique_ptr<const Musician> who = nullptr, std::uint64_t seed = 0);
   /// offset: samples of the host from the start of the next block.
   void send(int offset, Event event);
   /// Any number of frames up to `longest`. The outputs are replaced.

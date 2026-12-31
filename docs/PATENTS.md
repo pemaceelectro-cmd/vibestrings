@@ -651,7 +651,7 @@ VS-P01, VS-P02 and VS-P06 remain open. A screening, not an exhaustive search.
 - **Not used:** US6911591 (rendition style found from the lengths and gaps of the notes), seen in summary, dates not seen. Here the score states the articulations.
 - **Pedals** (one web query, 2026-12-29, on pedal data made from a score): signs are read as up or down, and "con pedale" follows plain rules on the notes written. The query gave US12437737 (performance analysis) and US6703549 (generation of performance data), seen by their
   titles only, claims **not read**. No half pedal, for VS-P07.
-- **Humanization of a score:** the independent, bounded random deviations of the ensembles (6.16) applied to one staff, drawn from a seed. No new search was made: US7342166 (randomized variation of musical data), seen for 6.20, is given as expired.
+- **Humanization of a score:** the independent, bounded random deviations of the ensembles (6.16) applied to one staff, drawn from a seed. Since 2026-12-31 the staff also has the habits and the instrument of such a musician, and so has a track of the plug-in (6.19): the same method, for one player. No new search was made: US7342166 (randomized variation of musical data), seen for 6.20, is given as expired.
 - **Col legno and mute** (one web query): the struck string, the bow and the mass on the bridge are those of the engine, with other values. The query gave US5359146 (smoothly varying parameters, priority 1991-02-19: expired according to Google Patents)
   and US4449438 and US4667560, which are mutes to put on an instrument, not sound synthesis; claims not read. Nothing on synthesis of either was seen.
   The mute of the plug-in (2026-12-29) is the same body, chosen by a setting; no new search was made for it.

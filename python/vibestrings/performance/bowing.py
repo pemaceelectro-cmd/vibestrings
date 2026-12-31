@@ -343,13 +343,13 @@ def scouts(parts):
     return out
 
 
-def perform(groups, seconds, bar, style, pool, workers, told=lambda done, count, share: None):
-    """(sound, its first instant in s, notes of each part, their tuning errors) of notes that have a schedule."""
+def perform(groups, seconds, bar, style, pool, workers, told=lambda done, count, share: None, seed=0):
+    """(sound, its first instant in s, notes of each part, their tuning errors) of notes that have a schedule. seed: of the gestures."""
     for g in groups:
         for n in g:
             n.bends = [(seconds(t), x) for t, x in n.bends]
             n.swell = tuple((seconds(t), x) for t, x in n.swell)
-    jobs = [(style, part, min(n.start for n in part) - 0.05, k) for k, part in enumerate(cut(groups, bar, workers))]
+    jobs = [(style, part, min(n.start for n in part) - 0.05, seed + k) for k, part in enumerate(cut(groups, bar, workers))]
     first = jobs[0][2]
     out, errors = np.zeros(int((max(n.end for g in groups for n in g) + RING - first) * FS_OUT) + 2), [None] * len(jobs)
     before = scouts([j[1] for j in jobs])

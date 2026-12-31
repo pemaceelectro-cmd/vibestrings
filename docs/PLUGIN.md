@@ -21,7 +21,8 @@ The session of the host holds the whole instrument (0.3 to 1 MB): it opens on an
 | Round robin (R. robin) | | How much each note differs from the last one, see below |
 | Sustainer | | Electric guitars and basses: an electromagnet held over one string, see below |
 | Mute | | Bowed instruments: off, or on the bridge (con sordino), see below. No usual controller: a right click assigns one, on from 64 |
-| Players, differences, together | | Bowed instruments: 1 to 16 musicians on the same part, see below |
+| Player | | Who plays: the seed of the musician, see below. Another one for each new track |
+| Players, humanize, together | | Bowed instruments: 1 to 16 musicians on the same part, and how freely they play, see below |
 | Room, its level, microphones, seat | | See below |
 | Bend range | Pitch wheel | Two semitones at most. The keyboards do not bend |
 | Volume | 7 | Of the output |
@@ -61,8 +62,17 @@ The pitch of the others does not move, or by less than one cent, and no note com
 
 ### Players
 
-Each musician of a bowed ensemble is computed: an instrument of their own (body and bridge a little different), their own bow, vibrato, tuning and level. *Differences* says how unlike
-they are, *Together* how close their attacks are: at the far right they all start at once. The first one starts as the key is pressed, since nobody can play before it, and the others after.
+Each track has its own player: *Player* is a number, drawn when the plug-in is put on a track and kept by the session. "Someone else" draws another one, and the host can set it, from 1 to 9999.
+
+- **Bowed instruments**, alone or in a section: the number decides the instrument of the musician (body and open strings a little different), the bow, the vibrato, the tuning, the level, and how all of it wanders from note to note.
+  Four tracks of one player each make a quartet of four people. *Humanize* scales all of it: 0 is exact, 100 % usual, 200 % the most. At 100 %, one note of a violin changes by 2 dB and 5 cents (standard deviations over 6 players and 12 notes; 7 dB and 14 cents at most).
+- **The others**: the number decides the chances of the round robin and of the noise of the keys, so that two guitars never repeat the same accidents.
+- **"As in the file"** (0) is the instrument itself, without any person. Sessions made before the players had a number open with it, and sound as they did.
+- A copy of a track is the same player: choose "Someone else" on it.
+
+One player alone always starts with the key: moving the attacks of a track would delay what is played by hand.
+
+Each musician of a bowed ensemble is computed: nothing is copied from one to the next. *Humanize* also sets how apart their attacks are, and *Together* how close their attacks are: at the far right they all start at once. The first one starts as the key is pressed, since nobody can play before it, and the others after.
 They all play every note: there is no divisi. The level stays about that of one player.
 
 When the ensemble takes more than half of the time that the computer has, fewer musicians play, and the bottom line says how many ("Players 5 of 8"). They come back in a silence. An offline
@@ -74,7 +84,7 @@ render of the host always has them all.
 drag the instrument (gold) or the microphones (white), or type the distances. The walls and the ceiling stop them. *Room level* at 0 dB is the balance of the real room; at the far left only the direct
 sound is left. Any of it can change while notes sound: the new place fades in over 50 ms, and the old reverberation ends by itself.
 
-The travel time from the stage, common to all the players, is taken off, so that the room adds no delay under the fingers. A room lowers the level by about 5 dB, to leave space for its peaks. With *Off* and one player the sound is exactly that of the instrument.
+The travel time from the stage, common to all the players, is taken off, so that the room adds no delay under the fingers. A room lowers the level by about 5 dB, to leave space for its peaks. With *Off* and the player "As in the file" the sound is exactly that of the instrument.
 There is no spot microphone, see `PATENTS.md` 6.17.
 
 ### Mute

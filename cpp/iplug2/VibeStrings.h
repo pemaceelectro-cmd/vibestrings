@@ -46,10 +46,11 @@ enum Parameters {
   kSustainer,
   kVariation,
   kMute,
+  kPerson,           // seed of the player; 0: nobody in particular
   kNumParams
 };
 static_assert(kNumParams == vibestrings::kSettings && kBendRange == static_cast<int>(vibestrings::Setting::BendRange) &&
-              kMute == static_cast<int>(vibestrings::Setting::Mute));
+              kPerson == static_cast<int>(vibestrings::Setting::Person));
 
 enum ControlTags { kTagKeyboard = 0 };
 
@@ -84,6 +85,8 @@ private:
   void Settle(const vibestrings::Instrument& now, bool sameFamily);
   void Set(int index, double value);
   double Heard(int index) const;
+  /// Seed of a player that nobody has met.
+  static int Someone();
 #if IPLUG_EDITOR
   void Layout(IGraphics* graphics);
   void Arrange();

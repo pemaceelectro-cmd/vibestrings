@@ -1,13 +1,13 @@
 """A light humanization of a staff: small deviations of time, strength, pitch and vibrato around what `interpret` decided.
 
-The deviations are those of the musicians of an ensemble (`ensemble.musician`), without their other instrument and habits. They are drawn at
-random but always the same for a staff, so a rendering can be made again; two staves deviate each in their own way.
+Each staff has its own player, who is a musician of an ensemble (`ensemble.musician`): habits, deviations, and for the bow an instrument and gestures.
+They are drawn from a seed and the number of the staff, so a rendering can be made again; another seed is another player.
 """
 from __future__ import annotations
 
 import numpy as np
 
-from ..ensemble.musician import DRIFT_TIME, LIMIT, ONSET, PITCH_DRIFT, PITCH_NOTE, Traits, offsets, wander
+from ..ensemble.musician import DRIFT_TIME, LIMIT, PITCH_DRIFT, PITCH_NOTE, born, equip, offsets, wander
 from .interpret import Time
 
 # Standard deviations, for an amount of 1.
@@ -27,11 +27,21 @@ def _own_time(time, ticks, late):
     return Time(every, np.interp(every, time.ticks, time.at) + np.interp(every, ticks, late), time.swing)
 
 
-def humanize(played, amount, kind, staves):
+def _key(staves, seed):
+    return 61, seed, *staves
+
+
+def bowing_of(style, amount, staves, seed=1):
+    """(style of the player of these staves, with a violin of their own; the seed of their gestures). The gestures are their own even at 0."""
+    traits, gesture = born(_key(staves, seed), amount)
+    return equip(style, traits, gesture) if amount > 0 else style, int(traits.stream("gestures").integers(2**31))
+
+
+def humanize(played, amount, kind, staves, seed=1):
     """Moves the notes of a `Played`. amount: 1 is a musician of an ensemble, 0 changes nothing. kind: bowed, plucked or keys."""
     if amount <= 0 or not played.notes:
         return
-    traits = Traits((61, *staves), amount, amount * ONSET, amount, 1.0, 0.0, 0.0)
+    traits, _ = born(_key(staves, seed), amount)
     ticks = np.array(sorted({n.on for n in played.notes}))
     at = np.array([played.strict(t) for t in ticks])
     # The notes of a chord stay together, and a note still ends where the next one starts.
@@ -52,10 +62,10 @@ def humanize(played, amount, kind, staves):
         if n.strength is not None:
             n.strength *= _db(db)
         if kind == "bowed":
-            n.cents = float(amount * (PITCH_DRIFT * sharper[k] + PITCH_NOTE * finger[i]))
+            n.cents = float(traits.sharp + amount * (PITCH_DRIFT * sharper[k] + PITCH_NOTE * finger[i]))
             n.vibrato *= float(np.exp(amount * VIBRATO * sway[i]))
         elif kind == "keys" and not n.spread:
             n.late = float(amount * CHORD * abs(key[i]))
 
 
-__all__ = ["humanize"]
+__all__ = ["bowing_of", "humanize"]

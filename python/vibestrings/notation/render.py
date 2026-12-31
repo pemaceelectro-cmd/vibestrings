@@ -32,7 +32,7 @@ from ..performance.one_note import FS as FS_PLUCKED
 from ..performance.score import choose_strings, plan
 from ..progress import Course
 from . import musicxml, pedals, wood
-from .human import humanize
+from .human import bowing_of, humanize
 from .interpret import Reading, interpret
 from .musicxml import QUARTER, ScoreError
 
@@ -169,7 +169,8 @@ def render(request, say=lambda text: None, workers=None):
     kind = "keys" if made.piano or made.harpsichord else "bowed" if made.bowed else "plucked"
     say("Reading the score")
     played = interpret(musicxml.read(request.path), request.staves, request.reading, kind)
-    humanize(played, request.reading.human, kind, request.staves)
+    who = request.reading.human, request.staves, request.reading.seed
+    humanize(played, who[0], kind, *who[1:])
     lowest, highest = _range(made)
     moved = request.reading.transpose
     if moved is None:
@@ -189,7 +190,7 @@ def render(request, say=lambda text: None, workers=None):
         if kind == "keys":
             sound, first, lost = _keys(made, played, pool, course)
         elif kind == "bowed":
-            sound, first, lost, share = _bowed(made, lambda: instruments.build(request.instrument, request.strings, muted_body(request.body)), played, pool, workers, course)
+            sound, first, lost, share = _bowed(made, lambda: instruments.build(request.instrument, request.strings, muted_body(request.body)), played, pool, workers, course, who)
         else:
             sound, first, lost = _plucked(made, played, pool, course)
     if not np.all(np.isfinite(sound)):
@@ -245,14 +246,14 @@ def _harmonics(notes, tuning, remarks):
         n.bends = [] if n.harmonic else n.bends
 
 
-def _bowed(made, muted, played, pool, workers, course):
+def _bowed(made, muted, played, pool, workers, course, who):
     """Notes without the mute, then with it: another bridge is another instrument, and the two sounds are added.
     Also gives how much the mute lowers the peak, so that a staff with the mute from end to end is not brought back to full level."""
     found, lost, levels = [], [], []
     for mute, each in ((False, lambda: made), (True, muted)):
         notes = [n for n in played.notes if n.mute == mute]
         if notes:
-            sounds, out = _with_a_bridge(each(), notes, played, pool, workers, course)
+            sounds, out = _with_a_bridge(each(), notes, played, pool, workers, course, who)
             found += sounds
             levels += [MUTED_LEVEL if mute else 1.0] * len(sounds)
             lost += out
@@ -267,9 +268,9 @@ def _bowed(made, muted, played, pool, workers, course):
     return out, first, lost, np.max(np.abs(out)) / max(np.max(np.abs(full)), 1e-30)
 
 
-def _with_a_bridge(made, notes, played, pool, workers, course):
+def _with_a_bridge(made, notes, played, pool, workers, course, who):
     """[(sound, its first instant)] and the notes left out. The bow plays its notes in passages; those that are plucked or played with the wood take one computation each."""
-    style, seconds = made.bowed, played.seconds
+    (style, seed), seconds = bowing_of(made.bowed, *who), played.seconds
     p = style.player
     plucked = [n for n in notes if n.technique == "pizzicato"]
     struck = [n for n in notes if n.technique in wood.TECHNIQUES]
@@ -286,7 +287,7 @@ def _with_a_bridge(made, notes, played, pool, workers, course):
             bowing.schedule(groups, seconds, QUARTER, style)
             say = course.stage(sum(map(len, groups)))
             say(f"{sum(map(len, groups))} notes for the bow")
-            x, first, *_ = bowing.perform(groups, seconds, played.bar, style, pool, workers, lambda k, n, share: say(f"Passage {k} of {n} played", share))
+            x, first, *_ = bowing.perform(groups, seconds, played.bar, style, pool, workers, lambda k, n, share: say(f"Passage {k} of {n} played", share), seed)
             found.append((x, first))
     for some, play in ((plucked, partial(_one_by_one, made.plucked)), (struck, partial(_with_the_wood, made))):
         for n in some:

@@ -103,7 +103,7 @@ private:
     modes: half of the blow as it was, and two quarters a little higher and a little lower. Two more banks are enough, however many blows ring. */
 class KeyNoise {
 public:
-  explicit KeyNoise(const KeyboardBank& bank);
+  explicit KeyNoise(const KeyboardBank& bank, std::uint64_t seed = 0);
   void clear();
   void blow(int kind, int row, double size);
   void run(int n, double* const* out);
@@ -119,12 +119,13 @@ private:
   Buffer start_;                             // [blow, microphone, mode], in a ring
   std::vector<long long> at_;                // sample of each blow
   long long now_ = 0, blows_ = 0, full_ = 0, fading_ = 0;      // blows given; first one still full; first one still heard
-  Random random_{88};
+  Random random_;
 };
 
 class Keyboard final : public Voice {
 public:
-  Keyboard(const KeyboardBank& bank, Schedule& schedule, bool precise = false);
+  /// seed: of its chances, those of the noise of the keys and of the round robin.
+  Keyboard(const KeyboardBank& bank, Schedule& schedule, bool precise = false, std::uint64_t seed = 0);
   void noteOn(int note, int velocity) override;
   void noteOff(int note) override;
   void control(Control what, double value) override;
@@ -153,7 +154,7 @@ private:
   const KeyboardBank& bank_;
   KeyboardStrings strings_;
   KeyNoise noise_;
-  Random chance_{61};                        // for the round robin
+  Random chance_;                            // for the round robin
   std::vector<int> held_;                    // number of the press, 0: up
   std::vector<char> kept_, waiting_;         // by the sostenuto pedal; harpsichord: keys up, held by the pedal
   int press_ = 0, most_, limit_, look_ = 0, wait_ = 0;

@@ -10,11 +10,12 @@ import pytest
 from vibestrings.calibration.pitch import period_cents
 from vibestrings.notation import interpret as reading
 from vibestrings.notation import musicxml, pedals, render, wood
-from vibestrings.notation.human import humanize
+from vibestrings.notation.human import bowing_of, humanize
 from vibestrings.notation.interpret import Reading, interpret
 from vibestrings.notation.musicxml import QUARTER, Bar, ScoreError, unfold
 from vibestrings.performance import bowing
 from vibestrings.performance.bowed import Note
+from vibestrings.presets import instruments
 from vibestrings.presets.library import Library
 
 Q = 4                                                    # divisions of the files written here
@@ -537,9 +538,9 @@ def test_scouts_have_the_notes_that_come_back():
 
 # --- humanization
 
-def human(tmp_path, amount, kind="bowed", staves=(1,), bars=4):
+def human(tmp_path, amount, kind="bowed", staves=(1,), bars=4, seed=1):
     out = played(tmp_path, *[n("G4", 2) * 6 + n("B4", 4) + n("D5", 4, head="<chord/>")] * bars, kind=kind)
-    humanize(out, amount, kind, staves)
+    humanize(out, amount, kind, staves, seed)
     return out
 
 
@@ -567,6 +568,21 @@ def test_a_humanized_staff_is_always_the_same_and_unlike_another(tmp_path):
     assert a.notes == b.notes and a.notes != other.notes
     tick = a.notes[4].on
     assert a.seconds(tick) == b.seconds(tick) != other.seconds(tick)
+
+
+def test_another_seed_is_another_player(tmp_path):
+    """On the same staff, for two violins that play the same notes: their times, their instruments and their gestures."""
+    a, b = human(tmp_path, 1.0), human(tmp_path, 1.0, seed=2)
+    assert a.notes != b.notes and a.seconds(a.notes[4].on) != b.seconds(b.notes[4].on)
+    library = Library(user=tmp_path / "none")
+    doc = library.load("instrument", "violin")
+    usual = instruments.build(doc, *library.parts(doc)).bowed
+    players = [bowing_of(usual, 1.0, staves, seed) for staves, seed in (((1,), 1), ((1,), 1), ((1,), 2), ((2,), 1))]
+    vibratos = [style.player.vibrato_rate for style, _ in players]
+    assert vibratos[0] == vibratos[1] and players[0][1] == players[1][1]
+    assert len(set(vibratos)) == len({gestures for _, gestures in players}) == 3
+    exact, gestures = bowing_of(usual, 0.0, (1,), 2)
+    assert exact is usual and gestures == players[2][1]                  # exact notes, but nobody has the hand of the next one
 
 
 def test_only_bows_leave_the_pitch_and_only_keys_split_a_chord(tmp_path):
