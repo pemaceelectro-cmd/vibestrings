@@ -970,3 +970,21 @@ def test_no_family_runs_the_files_that_are_not_its_own(name, monkeypatch):
     ran = {Path(f).relative_to(rig.PACKAGE).with_suffix("").as_posix() for f in ran if f.startswith(str(rig.PACKAGE))}
     assert "live/rig" in ran
     assert not [f for f in ran if f.split("/")[0] in rig.CHANGES and not rig.concerns(f, rig.family(doc))]
+
+
+def test_the_hand_carries_its_vibrato_across_a_slur(violin):
+    clock = rig.Clock(violin)
+    voice = clock.voice
+    voice.note_on(71, 80)
+    clock.run(0.8)
+    s, = voice.under
+    assert voice.sways[s].share == 1
+    voice.note_on(73, 80)
+    assert voice.sways[s].share >= 0.5
+    clock.run(0.4)
+    assert voice.sways[s].share == 1
+    voice.note_off(71)
+    voice.note_off(73)
+    clock.run(0.3)
+    voice.note_on(71, 80)                            # a new bow: the hand waits, then begins
+    assert voice.sways[next(iter(voice.under))].share == 0

@@ -19,7 +19,7 @@ from ..calibration.pitch import cents, partial_frequency, period_cents
 from ..exciters.bow import BowStroke
 from ..exciters.finger import PitchCurve, Touch
 from ..exciters.pluck import Damp
-from . import vibrato
+from . import slur as slurs, vibrato
 from .bowed import FS_OUT, GRIP_RELEASE
 from .left_hand import beside_open, node
 from .score import Sound
@@ -105,6 +105,32 @@ def beside(player, notes, s):
     return out
 
 
+def lines(player, notes, strokes, seed):
+    """({id: `Slur`}, {id: (times, cents)}) of the notes slurred to the one before, and of the vibrato of all the notes of a slur.
+
+    strokes: {id: (first, last)} numbers of the strokes of each note."""
+    ways, sways, chain = {}, {}, []
+
+    def vibrate():
+        if len(chain) > 1:
+            own = np.random.default_rng((seed, chain[0].on, chain[0].pitch))
+            depths = [player.vibrato_cents * n.vibrato for n in chain]
+            sway = vibrato.line([(n.start, n.end) for n in chain], depths, own.normal(player.vibrato_rate, 0.2), own, player.vibrato_habit,
+                                player.vibrato_life)
+            sways.update((id(n), x) for n, x in zip(chain, sway))
+
+    for n in sorted((n for n in notes if id(n) in strokes and not n.technique), key=lambda n: (n.start, n.pitch)):
+        last = chain[-1] if chain else None
+        if last and abs(n.start - last.end) < 0.002 and strokes[id(last)][1] == strokes[id(n)][0]:
+            ways[id(n)] = slurs.draw(np.random.default_rng((seed, n.on, n.pitch, 1)), n.pitch - last.pitch if n.string == last.string else 0)
+            chain.append(n)
+        elif last is None or n.start >= last.end - 0.002:            # else a second voice, with its own vibrato
+            vibrate()
+            chain = [n]
+    vibrate()
+    return ways, sways
+
+
 def swelling(n, time):
     """Loudness during a note, relative to its start."""
     return float(np.interp(time, *zip(*n.swell))) if n.swell else 1.0
@@ -139,6 +165,13 @@ def gestures(style, notes, fixes, seed=0):
     changes = [(t, k) for k, t in changes]
     fix = {id(n): c for n, c in zip(notes, fixes)}
     travels = any(player.closer(n.pitch - player.open[n.string]) < 1 or n.place != 1 or n.harmonic for n in notes)
+    strokes = {}
+    for _, _, n, k in pieces([n for n in notes if n.end - n.start > 0.03], changes, style.stroke):
+        strokes[id(n)] = strokes.get(id(n), (k,))[0], k
+    ways, sways = lines(player, notes, strokes, seed)
+    # {(end, stroke) of a note whose bow rolls over to the next string: s that it stays}
+    rolls = {(m.end, strokes[id(m)][1]): min(ways[id(n)].overlap, 0.25 * (n.end - n.start)) for n in notes if id(n) in ways
+             for m in notes if id(m) in strokes and m.string != n.string and abs(m.end - n.start) < 0.002}
     for s in range(len(player.open)):
         mine = sorted((n for n in notes if n.string == s and n.end - n.start > 0.03),
                       key=lambda n: n.start)
@@ -147,7 +180,11 @@ def gestures(style, notes, fixes, seed=0):
 
         def close():
             if points:
-                t, v = points[-1][:2]
+                t, v, f = points[-1][:3]
+                stays = rolls.get(before, 0.0)
+                if stays:
+                    t = before[0] + stays
+                    points.append((t, v, 0.9 * f, *points[-1][3:]))
                 points.append((t + 0.03, player.lift * v, 0.0, *points[-1][3:]))
                 events.append(BowStroke(s, tuple(points)))
                 points.clear()
@@ -157,7 +194,7 @@ def gestures(style, notes, fixes, seed=0):
             if before is None or a - before[0] >= 0.002:
                 close()
                 if before is not None:
-                    a = max(a, before[0] + 0.035)
+                    a = max(a, before[0] + 0.035 + rolls.get(before, 0.0))
             v = player.speed * n.level**0.7 * (-1) ** k
             x = n.pitch - player.open[s]
             f = player.weight(s, x, n.level)
@@ -178,7 +215,13 @@ def gestures(style, notes, fixes, seed=0):
                 new.append((a, moving * v, weight * f))
             elif not slur:
                 new.append((max(a, points[-1][0] + 1e-3) + 0.3 * fast, 0.0, 0.6 * f))
-            new.append((a + fast, 0.9 * v, (bite + grip) * f))
+            if slur and id(n) in ways:
+                new += slurs.lighten(ways[id(n)], a, b - a, v, f)
+                fast = new[-1][0] - a
+                flesh = slurs.WRITTEN * ways[id(n)].flesh * player.strings[s].impedance
+                events += [Damp(max(0.0, a - 0.5 * slurs.LEAVING), s, flesh), Damp(a + 0.5 * slurs.LEAVING, s, 0.0)]
+            else:
+                new.append((a + fast, 0.9 * v, (bite + grip) * f))
             if grip:
                 new.append((a + fast + GRIP_RELEASE, 0.9 * v, bite * f))
             new.append((a + max(fast + (GRIP_RELEASE if grip else 0.0) + 0.01, 0.45 * (b - a)), v, 1.05 * f))
@@ -197,17 +240,26 @@ def gestures(style, notes, fixes, seed=0):
                 quiet = max(n.end + 0.05, n.release if n.roll else 0.0)
                 if quiet < (after.start - 0.05 if after else np.inf):
                     events.append(Damp(quiet, s, player.damping))
-        curve, left = [], -1.0
+        curve, left, last = [], -1.0, None
         for n in mine:
             # On a silent string the finger is there before the bow.
             early = 0.04 if n.start - left > 0.1 else 0.004
             left = n.end
             base = 100.0 * (n.pitch - player.open[s]) + fix[id(n)] + n.cents * (n.pitch != player.open[s]) + rng.normal(0, 1.5)
-            while curve and curve[-1][0] >= n.start - early - 0.008:
-                curve.pop()
-            curve.append((n.start - early - 0.004, curve[-1][1]) if curve else (0.0, base))
-            curve.append((n.start - early + 0.004, base))
-            length = n.end - n.start
+            length, way, (steps, sway) = n.end - n.start, ways.get(id(n)), sways.get(id(n), ((), ()))
+            swayed = n.pitch > player.open[s] and n.vibrato and len(steps) and not n.bends
+            if way and last and last.string == s and abs(last.end - n.start) < 0.002:
+                begin, takes = n.start - 0.5 * way.glide, min(way.glide, 0.5 * length)
+                while len(curve) > 1 and curve[-1][0] >= begin - 0.001:
+                    curve.pop()
+                to = base + (float(np.interp(begin + takes, steps, sway)) if swayed else 0.0)
+                curve += slurs.glide(max(begin, curve[-1][0] + 0.001), takes, curve[-1][1], to)
+            else:
+                while curve and curve[-1][0] >= n.start - early - 0.008:
+                    curve.pop()
+                curve.append((n.start - early - 0.004, curve[-1][1]) if curve else (0.0, base))
+                curve.append((n.start - early + 0.004, base))
+            last = n
             if n.bends:
                 # The finger strikes and leaves in 8 ms.
                 level = base
@@ -215,6 +267,8 @@ def gestures(style, notes, fixes, seed=0):
                     if n.start + 0.02 < t < n.end - 0.01:
                         curve += [(t - 0.004, level), (t + 0.004, base + 100.0 * up)]
                         level = base + 100.0 * up
+            elif swayed:
+                curve += [(t, base + x) for t, x in zip(steps.tolist(), sway.tolist()) if curve[-1][0] + 0.002 < t < n.end - 0.002]
             elif length > 0.45 and n.pitch > player.open[s] and n.vibrato:
                 steps = np.arange(0.012, length - 0.012, vibrato.STEP)
                 own = np.random.default_rng((seed, n.on, n.pitch))

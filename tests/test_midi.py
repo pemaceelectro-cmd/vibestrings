@@ -160,4 +160,5 @@ def test_the_finger_beside_an_open_string_leaves_in_time_for_the_next_note():
     times, cents_ = np.array(curve.points).T
     assert np.all(np.diff(times) > 0)
     assert abs(np.interp(1.0, times, cents_) - 700) < 60               # it vibrates at the pitch of the open string
-    assert np.allclose(np.interp(np.linspace(1.41, 1.68, 9), times, cents_), 500, atol=8)
+    # Its own vibrato, which goes on in the slur, moves it by less than 30 cents; the glide came from 200 above.
+    assert np.allclose(np.interp(np.linspace(1.41, 1.68, 9), times, cents_), 500, atol=30)

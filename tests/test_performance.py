@@ -436,3 +436,25 @@ def test_a_pizzicato_is_not_dull():
         return 10 * np.log10(power[1000:4000].sum() / power.sum())        # 1 Hz per bin
 
     assert treble("pizzicato") > treble("finger") + 8
+
+
+def test_a_slur_is_one_gesture():
+    """The finger glides, the bow gives a little and goes on, the vibrato does not start again, and each slur has its own way."""
+    tune = [Note(p, 0.6, slur=k > 0, string=2) for k, p in enumerate([71, 73] * 4)]
+    events, _ = FIDDLER.bow_phrase(tune, 1.0)
+    times, cents_ = np.array(next(e for e in events if isinstance(e, PitchCurve) and e.string == 2).points).T
+    assert np.all(np.diff(times) > 0)
+    fine = np.arange(0.05, 4.8, 0.001)
+    curve = np.interp(fine, times, cents_)
+    glides = []
+    for k in range(1, 8):
+        at, low, high = 0.05 + 0.6 * k, 200.0, 400.0
+        near = curve[np.abs(fine - at) < 0.06]
+        glides.append(np.sum((near > low + 40) & (near < high - 40)))
+        after = curve[(fine > at + 0.04) & (fine < at + 0.2)]
+        assert np.ptp(after) > 5, k                    # cents: the hand still moves
+    assert min(glides) >= 1 and len(set(glides)) > 2, glides          # ms
+    strokes = [e for e in events if isinstance(e, BowStroke)]
+    assert len(strokes) == 1
+    speed = np.abs(np.array(strokes[0].points)[:, 1])
+    assert 0.3 * speed.max() < speed[2:-1].min() < 0.95 * speed.max()

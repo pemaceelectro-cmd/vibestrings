@@ -17,7 +17,7 @@ from ..exciters.hammer import Hammer, Strike
 from ..exciters.pluck import PIZZICATO, Damp, Pluck
 from ..instruments.simulator import PreparedStrings, StringSimulator
 from ..resonators.modal_body import ModalBody
-from . import vibrato
+from . import slur as slurs, vibrato
 from .fingering import Hand, Neck, Request, choose
 from .left_hand import beside_open, highest_stops, node, touch_range
 
@@ -169,8 +169,8 @@ class Player:
         """The bow leaves its usual place, or the string is also plucked elsewhere."""
         return any(n.spot != 1.0 or not n.bowed or self.closer(n.stopped - self.open[self.choose_string(n)]) < 1 for n in notes if n.pitch is not None)
 
-    def stroke(self, n, points, start, end, speed, force, fast):
-        """(time, speed, force) of the bow for one note. points: the stroke it goes on with, if any."""
+    def stroke(self, n, points, start, end, speed, force, fast, way=None):
+        """(time, speed, force) of the bow for one note. points: the stroke it goes on with, if any. way: the `Slur` that leads to it."""
         # Near the bridge a string answers only to a slower bow with more force; with the usual one it
         # jumps to the octave.
         force = force * n.place ** (-0.5 if n.place < 1 else -1.2)
@@ -196,12 +196,28 @@ class Player:
         elif not n.slur:
             out.append((start + 0.3 * fast, 0.0, 0.6 * force))
         # Lighter while the note forms: heavy attacks scratch longer.
-        out.append((start + fast, 0.9 * speed, (1.0 if n.slur else self.bite) * force))
+        if way and points:
+            out += slurs.lighten(way, start, end - start, speed, force)
+            fast = out[-1][0] - start
+        else:
+            out.append((start + fast, 0.9 * speed, (1.0 if n.slur else self.bite) * force))
         out.append((start + max(fast + 0.01, 0.45 * (end - start)), speed, 1.05 * force))
         out.append((end - 0.25 * fast, 0.85 * speed, 0.9 * force))
         if n.gap:
             out.append((end, 0.0, 0.7 * force))
         return out
+
+    def chains(self, notes, beat):
+        """[[(number, start, end)]] of the notes of each slur, in s from the start of the phrase."""
+        out, t = [], 0.05
+        for k, n in enumerate(notes):
+            end = t + n.beats * beat
+            if n.slur and n.bowed and not n.technique and out and out[-1][-1][0] == k - 1 and not notes[k - 1].gap:
+                out[-1].append((k, t, end))
+            elif n.bowed and not n.technique:
+                out.append([(k, t, end)])
+            t = end
+        return [x for x in out if len(x) > 1]
 
     def bow_phrase(self, notes, beat, seed=0, corrections=None):
         """Events for a list of notes: bow strokes and pitch curves, and the duration.
@@ -214,12 +230,23 @@ class Player:
         points, last = [], None                      # stroke being built, and its string
         touched, plucked = {}, {}                    # light finger; plucked notes, by string
         usual = np.broadcast_to(self.distance, (4,))
-        travels = self.travels(notes)
+        travels, ways, sways = self.travels(notes), {}, {}
+        for chain in self.chains(notes, beat):       # [(number, start, end)] of the notes of one slur
+            own = np.random.default_rng((seed, chain[0][0]))
+            depths = [self.vibrato_cents * notes[k].vibrato * notes[k].bowed for k, _, _ in chain]
+            line = vibrato.line([x[1:] for x in chain], depths, own.normal(self.vibrato_rate, 0.20), own, self.vibrato_habit, self.vibrato_life)
+            sways.update((k, x) for (k, _, _), x in zip(chain, line))
+            for (j, _, _), (k, _, _) in zip(chain, chain[1:]):
+                same = self.choose_string(notes[j]) == self.choose_string(notes[k])
+                ways[k] = slurs.draw(np.random.default_rng((seed, k, 1)), notes[k].stopped - notes[j].stopped if same else 0)
 
-        def close(lift):
+        def close(lift, stays=0.0):
             nonlocal points
             if points:
-                time, speed = points[-1][:2]
+                time, speed, force = points[-1][:3]
+                if stays:                            # the bow rolls over to the next string
+                    time += stays
+                    points.append((time, speed, 0.9 * force, *points[-1][3:]))
                 points.append((time + 0.03, lift * speed, 0.0, *points[-1][3:]))
                 events.append(BowStroke(last, tuple(points)))
             points = []
@@ -252,9 +279,10 @@ class Player:
                                             and follower.technique == n.technique):
                     events.append(Damp(t + length * (1 - n.gap), s, self.pluck_damping))
             elif s != last:
-                close(self.lift)
+                stays = ways[k].overlap if k in ways else 0.0
+                close(self.lift, stays)
                 if self.damping and last is not None:
-                    events.append(Damp(t + 0.03, last, self.damping))
+                    events.append(Damp(t + stays + 0.03, last, self.damping))
             if not n.slur and n.bowed:
                 direction = -direction
             speed = self.speed * n.level**0.7 * direction
@@ -262,14 +290,25 @@ class Player:
             fast = min(self.attack_on(s), 0.2 * length)
             end = t + length * (1 - n.gap)
             start = max(t, points[-1][0] + 1e-3) if points else t
-            for time, v, f in self.stroke(n, points, start, end, speed, force, fast) if n.bowed else ():
+            for time, v, f in self.stroke(n, points, start, end, speed, force, fast, ways.get(k)) if n.bowed else ():
                 points.append((time, v, f, usual[s] * n.spot * self.closer(semitones)) if travels else (time, v, f))
             # Left hand: lands in 8 ms, then vibrato grows, mostly below the note.
             base = 100.0 * semitones + rng.normal(0, 2.0) + corrections[k]
-            c, landing = curves[s], 0.004
-            if c and c[-1][0] >= t - 0.008:
+            c, landing, (when, swing) = curves[s], 0.004, sways.get(k, ((), ()))
+            if k in ways and s == last and not n.slide:
+                takes = min(ways[k].glide, 0.5 * length)
+                while len(c) > 1 and c[-1][0] >= t - 0.5 * takes - 0.001:
+                    c.pop()
+                landing = 0.5 * takes
+                there = base + (float(np.interp(t + landing, when, swing)) if semitones > 0 and len(when) else 0.0)
+                c += slurs.glide(max(t - landing, c[-1][0] + 0.001), takes, c[-1][1], there)
+                middle, flesh = t, slurs.WRITTEN * ways[k].flesh * self.strings[s].impedance
+                events += [Damp(middle - 0.5 * slurs.LEAVING, s, flesh), Damp(middle + 0.5 * slurs.LEAVING, s, 0.0)]
+            elif c and c[-1][0] >= t - 0.008:
                 c.pop()
-            if c and n.slide:
+            if k in ways and s == last and not n.slide:
+                pass
+            elif c and n.slide:
                 landing = min(n.slide, 0.8 * length)
                 c.append((t, c[-1][1]))
                 c += [(t + x * landing, c[-1][1] + (base - c[-1][1]) * 0.5 * (1 - np.cos(np.pi * x)))
@@ -278,11 +317,15 @@ class Player:
                 c.append((t - 0.004, c[-1][1]))
             else:
                 c.append((0.0, base))
-            c.append((t + landing, base))
+            if c[-1][0] < t + landing - 1e-6:
+                c.append((t + landing, base))
             depth = self.vibrato_cents * n.vibrato * (semitones > 0) * n.bowed * min(1.0, length / 0.5)
             rate = rng.normal(self.vibrato_rate, 0.20)
             steps = np.arange(landing + 0.008, length - 0.012, 0.008)
-            if depth > 0:
+            if k in sways:
+                there = c[-1][0] + 0.002
+                c.extend((x, base + (y if semitones > 0 else 0.0)) for x, y in zip(when.tolist(), swing.tolist()) if there < x < t + length - 0.002)
+            elif depth > 0:
                 # A generator of its own: the rest of the phrase does not depend on it.
                 own = np.random.default_rng((seed, k))
                 sway = vibrato.curve(steps, depth, rate, own, self.vibrato_habit, self.vibrato_life,

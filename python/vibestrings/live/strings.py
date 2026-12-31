@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 
-from ..performance import slap, vibrato
+from ..performance import slap, slur, vibrato
 from ..performance.bowed import BOUNCE, GRIP_RELEASE
 from ..performance.fingering import Neck
 from ..performance.left_hand import FRET_HEIGHT, PULL, beside_open, node
@@ -239,6 +239,7 @@ class LiveBowed:
         self.moved = False                           # the dynamics control has been used
         self.pedal, self.wheel, self.depth, self.faster, self.place = False, 0.0, 1.0, 1.0, 1.0
         self.sways = [Sway(p.vibrato_habit, p.vibrato_rate, p.vibrato_cents, p.vibrato_life, seed=i) for i in range(4)]
+        self.slurs = np.random.default_rng(0x51F)    # no two slurs alike
         self.at_place = self.usual.copy()            # m, where the bow is on each string
         self.touched, self.harmonics = [False] * 4, [0] * 4
         self.left = [-math.inf] * 4                  # when the bow last left each string
@@ -281,16 +282,17 @@ class LiveBowed:
         t = self.now()
         self.tracks[s] = [(t, *self._value(s, t)), *(p for p in points if p[0] > t)]
 
-    def _leave(self, s):
-        """The bow leaves the string, which rings on."""
+    def _leave(self, s, slurred=False):
+        """The bow leaves the string, which rings on. slurred: it rolls over to the next one."""
         t = self.now()
-        speed, _ = self._value(s, t)
+        speed, force = self._value(s, t)
+        stays = slur.draw(self.slurs, 0).overlap if slurred else 0.0
         self.under.pop(s, None)
         self.left[s] = t
         self._alone(s)
-        self._set(s, [(t + 0.03, self.player.lift * speed, 0.0)])
+        self._set(s, [(t + stays, speed, 0.8 * force)] * slurred + [(t + stays + 0.03, self.player.lift * speed, 0.0)])
         if self.player.damping:
-            self.later(0.03, lambda: s in self.under or self.strings.damp(s, self.player.damping))
+            self.later(stays + 0.03, lambda: s in self.under or self.strings.damp(s, self.player.damping))
 
     def _attack(self, s, stop, velocity, kind, slurred):
         """The bow takes string s, or turns on it."""
@@ -352,22 +354,38 @@ class LiveBowed:
         self._set(s, [(t + 0.35 * fast, 0.0, 0.7 * w), (t + fast, 0.9 * v, w), (t + fast + 0.1, v, 1.05 * w)])
 
     # --- notes
-    def _finger(self, s, stop, seconds=0.008):
-        """The left hand goes to a stop, before the sound on a silent string."""
+    def _finger(self, s, stop, start=None):
+        """The left hand goes to a stop, before the sound on a silent string. start: the string of the note before in a slur, whose hand
+        goes on. Returns what this slur is like."""
+        way = slur.draw(self.slurs, stop - self.strings.stop_at[s]) if start is not None else None
+        self.strings.damp(s, 0.0)
         if self.touched[s] and self.under.get(s) != "harmonic":
             self.strings.touch(s, 0.0, 0.0)
             self.touched[s] = False
         if self.strings.quiet(s):
             self.strings.jump(s, stop)
+        elif start == s:
+            self.strings.slide(s, stop, way.glide)
         else:
-            self.strings.stop(s, stop, seconds)
-        self.sways[s].start()
+            self.strings.stop(s, stop)
+        if start is None:
+            self.sways[s].start()
+        else:
+            self.sways[s].follow(self.sways[start])
         self._alone(s)
         self.beside[s] = None
         self.fingered[s] += 1
         if stop == 0:
             serial = self.fingered[s]
             self.later(self.BESIDE, lambda: self.fingered[s] == serial and self._beside(s))
+        return way
+
+    def _slur(self, s, stop, kind, way):
+        """The next note of a slur on the same string: the bow gives a little while the finger moves."""
+        t, v, w, serial = self.now(), self.direction * self._pace(s, kind), self._weight(s, stop, kind), self.fingered[s]
+        self._set(s, [(t + slur.EASED, way.speed * v, way.force * w), (t + slur.BACK_AGAIN, v, 1.05 * w)])
+        self.strings.damp(s, way.flesh * self.strings.impedance(s))          # the finger that leaves, or comes, is soft
+        self.later(slur.LEAVING, lambda: self.fingered[s] == serial and self.strings.damp(s, 0.0))
 
     def _alone(self, s):
         """No finger vibrates any more for string s."""
@@ -451,7 +469,7 @@ class LiveBowed:
             return
         self.latest = t
         for other in [x for x in self.under if x != s]:
-            self._leave(other)
+            self._leave(other, slurred)
         turns = slurred and legato and t - self.since > self.PHRASE * self.style.stroke      # better with a note than inside the next one
         if turns:
             self.direction, self.since = -self.direction, t
@@ -463,7 +481,7 @@ class LiveBowed:
             self.goal = max(0.25, velocity / 90)
             if not self.under:
                 self.level = self.goal
-        self._finger(s, stop)
+        way = self._finger(s, stop, before if slurred else None)
         if kind == "harmonic":
             length = self.strings.length(s, stop)
             self.touched[s] = self.strings.touch(s, node(length, self.harmonics[s], self.usual[s] * self._spot(s, kind) + 0.01), 0.5)
@@ -474,8 +492,7 @@ class LiveBowed:
         if turns and self.under.get(s) == kind:
             self._reverse(s)
         elif slurred and self.under.get(s) == kind:
-            w, v = self._weight(s, stop, kind), self.direction * self._pace(s, kind)
-            self._set(s, [(t + 0.03, v, 1.05 * w)])
+            self._slur(s, stop, kind, way)
         else:
             self._attack(s, stop, velocity, kind, slurred)
         gone = self.kept | {lifted} - {note}         # their keys are up: no slur goes back to them
@@ -570,12 +587,11 @@ class LiveBowed:
                 stop = note - self.player.open[t]
                 self.harmonics[t] = 0
                 if t != s:
-                    self._leave(s)
-                    self._finger(t, stop)
+                    self._leave(s, True)
+                    self._finger(t, stop, s)
                     self._attack(t, stop, velocity, kind, True)
                 else:
-                    self._finger(s, stop)
-                    self._set(s, [(self.now() + 0.03, self.direction * self._pace(s, kind), 1.05 * self._weight(s, stop, kind))])
+                    self._slur(s, stop, kind, self._finger(s, stop, s))
                 return
         self.hand.leave(s)
         self._leave(s)
@@ -615,6 +631,7 @@ class LiveBowed:
             self._leave(s)
         for s in range(4):
             self.strings.damp(s, 5.0)
+            self.fingered[s] += 1                    # no slur ends any more
         self.pizz.panic()
 
     @property
