@@ -29,7 +29,7 @@ VIOLA = Player(
                   for k in ("viola_c3", "viola_g3", "viola_d4", "viola_a4")),
     open=(48, 55, 62, 69), body=viola_like_body(4), force=(1.30, 0.68, 0.54, 0.54),
     distance=(0.058, 0.048, 0.041, 0.035), speed=0.30, attack=0.03, high_relief=0.8, lift=0.0,
-    vibrato_cents=13.0, vibrato_rate=5.5, vibrato_habit=vibrato.VIOLA, ear_partial=0, rehearsals=6, top_reach=24)
+    vibrato_cents=13.0, vibrato_rate=5.5, vibrato_habit=vibrato.VIOLA, ear_partial=0, rehearsals=6, top_reach=24, hair_roughness=0.09)
 
 
 # In the quartet everyone tunes the whole note by ear, vibrato included.

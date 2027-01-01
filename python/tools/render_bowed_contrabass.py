@@ -25,7 +25,7 @@ PLAYER = Player(strings=CONTRABASS, open=(28, 33, 38, 43), body=contrabass_like_
                 force=(3.0, 3.6, 3.2, 1.9), distance=(0.14, 0.17, 0.17, 0.17), speed=0.22,
                 attack=0.05, vibrato_cents=10.0, vibrato_rate=5.3, vibrato_habit=vibrato.BASS,
                 ear_partial=0, rehearsals=4,
-                lift=0.0, damping=3.0, landing=(0.6, 0.2), bite=0.7, high_force=0.5, reach=17, top_reach=24)
+                lift=0.0, damping=3.0, landing=(0.6, 0.2), bite=0.7, high_force=0.5, reach=17, top_reach=24, hair_roughness=0.06)
 E, A, D, G = range(4)
 
 

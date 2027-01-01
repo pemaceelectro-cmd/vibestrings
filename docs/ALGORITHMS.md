@@ -143,7 +143,7 @@ A damper is a resistance at the contact point.
 - **Hair.** Each group is held by a spring and a damper in parallel, as in the published
   finite-width models. The values follow from the hair: wave impedance 10 N s/m, wave speed
   2300 m/s, 0.30 m of hair on each side (assumed, bow near its middle). Friction varies by 3 %
-  (standard deviation) every 0.2 mm along the hair: assumed, it gives the bow noise.
+  (standard deviation) every 0.2 mm along the hair: assumed, it gives the bow noise. The violin has 10 %, the viola and the cello 9 %, the double bass 6 % (`hair_roughness`), set on recorded notes, see the noise of the bow below.
 - **Gestures.** A `BowStroke` is a list of (time, speed, force) points; the sign of the speed is the
   direction. A `PitchCurve` moves the finger: vibrato, slurs and slides change the delay
   while the string keeps vibrating, from 200 cents below to 1500 above the prepared note.
@@ -795,6 +795,33 @@ Mean share of the energy of a note in each band, in dB, same pitches, real notes
   The gain is a compromise between strings: a higher one, right for the low strings, made the A string of the cello up to 20 dB too bright above 7.5 kHz.
 
   The load of the engine grows by 10 to 25 %. The other tables of this section date from before.
+- **Cello, body and bow noise** (2026-12-31). Asked by Pierre: deeper, less metallic. Compared with notes of several cellos and players: TinySOL, Good-sounds (two cellists, Neumann and AKG microphones; one of them also on a
+  phone) and MUSERC (two groups, professional and amateur), all CC BY 4.0. Only levels were measured. The level of each partial was compared with that of a sawtooth, and the curves of the recordings were averaged with weights. Three gaps were
+  found. The notes had a hollow from 500 to 1000 Hz; the A string was too strong from 2.5 to 5 kHz; and there was 10 to 15 dB too little sound between the partials above 1 kHz.
+  The radiation was set again (`radiation_trim`, more points, and the areas of the six low modes), then the low modes were raised by hand by 3.5 dB. The first version was 3 dB darker above 1.9 kHz;
+  Pierre found it a little too dark. The friction of the hair varies by 9 % instead of 3 %. The strings, the bowing and the bridge did not change.
+  Share of the energy of a note in each band, in dB, median over the notes of a string, TinySOL at mf / Good-sounds, Neumann, two cellists / model before / now:
+
+  | String | 500-1000 Hz | 2500-5000 Hz | above 5000 Hz |
+  |---|---|---|---|
+  | C | -12 / -13, -11 / -20 / -14 | -31 / -41, -28 / -29 / -30 | -42 / -49, -46 / -48 / -47 |
+  | G | -12 / -11, -9 / -17 / -13 | -26 / -38, -26 / -28 / -27 | -37 / -48, -44 / -44 / -43 |
+  | D | -11 / -12, -10 / -15 / -10 | -21 / -32, -25 / -29 / -32 | -31 / -38, -39 / -43 / -43 |
+  | A | -11 / -8, -7 / -9 / -7 | -14 / -22, -15 / -12 / -17 | -23 / -30, -30 / -26 / -24 |
+
+  On 72 notes without vibrato (three levels, six stops per string), 9 % of roughness gave no more irregular attacks, octave jumps or pitch error than 3 %. The levels of single partials still
+  scatter more from note to note than on TinySOL (5 to 7 dB against 3 to 4 from 400 to 1200 Hz). The tables above date from before.
+- **Noise of the bow** (2027-01-01). Level between the partials against the partials next to them, in dB, median of the same notes, recorded (TinySOL, mf) and played by the model, both with vibrato; 3 % is the former roughness of the hair, the last column the value kept:
+
+  | | Recorded, 1-2 / 2-3.5 kHz | 3 % | Kept |
+  |---|---|---|---|
+  | Violin | -27 / -24 | -42 / -38 | 10 %: about -32 / -29 |
+  | Viola | -30 / -23 | -42 / -34 | 9 %: -32 / -24 |
+  | Cello | -23 / -16 | -35 / -28 | 9 %: -27 / -19 |
+  | Double bass | -19 / -15 | -28 / -18 | 6 %: -24 / -15 |
+
+  A second violin (Good-sounds) is quieter than that of TinySOL and asks for 6 to 9 %; 10 % is between the two. A second double bass is within 2 dB of the first from 500 Hz to 8 kHz. The viola has one recording only.
+  The recordings include the noise of the room. Sixty notes per instrument (three levels) showed no more irregular time, octave jumps or pitch error than with 3 %, tried with 12 and 14 % on the violin.
 - **Not reproduced:** a real instrument gets brighter when played louder, by 1 to 5 dB above 3 kHz from mf to ff in the same recordings, the double bass
   most. In the model the velocity changes the level only, and moving the bow nearer the bridge brings that change on the double bass alone.
 - The recordings include their room and microphone, so the balance is no finer than a few dB. The
@@ -1078,6 +1105,7 @@ Six repeated notes at 50 %, standard deviation of the level: classical guitar 0.
 - K. Guettler, [paper on bowed attacks](https://viennatalk.mdw.ac.at/papers/Pap_01_20_Guettler.pdf): accepted durations of attack noise, 50 to 90 ms.
 - [Bimanual coordination of bowing and fingering in violinists](https://core.ac.uk/download/20649867.pdf): fingers land 26 to 41 ms before the bow turns, on average. Not used yet.
 - C. E. Cella et al., [TinySOL](https://zenodo.org/records/3685367), CC BY 4.0: recorded notes used to set the radiated balance. They also set the irregularity of the vibrato.
+- O. Romaní Picas et al., [Good-sounds](https://zenodo.org/records/4588740), and [MUSERC](https://zenodo.org/records/1560651), CC BY 4.0: recorded notes of cello (both), violin and double bass (Good-sounds), for the balance of the cello body and the noise of the bow.
 - H. E. Pedroza Villalobos et al., [Guitar-TECHS](https://zenodo.org/records/14963133), CC BY 4.0: recorded notes used to set the vibrato of the electric guitar.
 - Knut's Acoustics, [Typical string properties](https://knutsacoustics.com/files/Typical-string-properties.pdf), and Larsen, [Aurora viola strings](https://larsenstrings.com/wp-content/uploads/2025/09/larsen-aurora-viola-44-2025.pdf): viola string tensions.
 - H. Johannsson, [Acoustics](https://www.hansjohannsson.com/rapidweaver%20export/rapidweaver%20export/ac.html): main resonances of violas.

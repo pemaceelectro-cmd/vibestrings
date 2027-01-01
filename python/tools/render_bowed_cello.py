@@ -25,7 +25,7 @@ PLAYER = Player(strings=CELLO, open=(36, 43, 50, 57), body=cello_like_body(4),
                 speed=0.19, attack=0.04,
                 vibrato_cents=14.0, vibrato_rate=5.2, vibrato_habit=vibrato.CELLO,
                 ear_partial=0, rehearsals=4,
-                lift=0.0, damping=1.5, high_force=0.5)
+                lift=0.0, damping=1.5, high_force=0.5, hair_roughness=0.09)
 C, G, D, A = range(4)
 
 
