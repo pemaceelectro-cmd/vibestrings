@@ -90,7 +90,8 @@
       "vibrato_cents": 10.0,
       "vibrato_rate_hz": 5.3,
       "vibrato_habit": "bass",
-      "vibrato_life": 1.0
+      "vibrato_life": 1.0,
+      "hair_roughness": 0.06
     }
   }
 }

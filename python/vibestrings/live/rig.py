@@ -103,7 +103,7 @@ def _plucked_bank(p, fs, work, told):
 def _bowed_bank(player, work, told):
     usual = tuple(float(x) for x in np.broadcast_to(np.asarray(player.distance, float), (4,)))
     neck = Neck(tuple(player.strings), bowed.FS, player.body, usual, (player.reach,) * 3 + (player.top_reach,), "finger", 1,
-                bow=Bow(width=0.010), bow_range=tuple((LiveBowed.NEAREST * x, LiveBowed.FARTHEST * x) for x in usual))
+                bow=Bow(width=0.010, roughness=player.hair_roughness), bow_range=tuple((LiveBowed.NEAREST * x, LiveBowed.FARTHEST * x) for x in usual))
     return StringBank(neck, work, told)
 
 

@@ -12,6 +12,7 @@ from pathlib import Path
 from play_midi import STYLES
 from pluck_midi import INSTRUMENTS
 
+from vibestrings.exciters.bow import Bow
 from vibestrings.instruments.grand_piano import PianoSettings
 from vibestrings.instruments.harpsichord import HarpsichordSettings
 from vibestrings.ensemble.layout import seats
@@ -23,7 +24,7 @@ from vibestrings.resonators import modal_body as mb
 BODIES = {
     "violin": ("Violin", mb.VIOLIN, "Signature frequencies: Bissinger 2008, averages. Plates and bridge: Woodhouse 2005. Masses and damping follow the bridge mobility of three violins; participations assumed; radiation set on recorded notes (TinySOL, CC BY 4.0)"),
     "viola": ("Viola", mb.VIOLA, "Main resonances: Johannsson. The rest is the violin enlarged or assumed; modes and radiation set on recorded notes (TinySOL, CC BY 4.0)"),
-    "cello": ("Cello", mb.CELLO, "Mode frequencies: Bynum and Rossing, Zhang and Woodhouse. Bridge: Zhang and Woodhouse. Main mode: Fleischer 2010. Other values assumed; radiation set on recorded notes (TinySOL, CC BY 4.0)"),
+    "cello": ("Cello", mb.CELLO, "Mode frequencies: Bynum and Rossing, Zhang and Woodhouse. Bridge: Zhang and Woodhouse. Main mode: Fleischer 2010. Other values assumed; radiation set on recorded notes of several cellos (TinySOL, Good-sounds and MUSERC, CC BY 4.0)"),
     "contrabass": ("Double bass", mb.CONTRABASS, "Modes: Askenfelt 1982, Brown 2004, then set on recorded notes with the radiation (TinySOL, CC BY 4.0). Other values assumed"),
     "classical_guitar": ("Classical guitar", mb.GUITAR_BODY, "Low modes: medians of about 40 guitars (Mores 2021). Plate assumed, checked against the band averages of the same guitars"),
     "folk_guitar": ("Folk guitar", mb.FOLK_GUITAR_BODY, "Mode frequencies: Russell, one large flat-top guitar. Main peak after Gore; other values assumed"),
@@ -167,6 +168,8 @@ def instrument_parameters(p, names, style):
             vibrato_life=q.vibrato_life)
         if q.attack_growth:
             out["bow"]["attack_growth"] = q.attack_growth
+        if q.hair_roughness != Bow.roughness:
+            out["bow"]["hair_roughness"] = q.hair_roughness
     if p.electric:
         c, b = p.electric.circuit, p.electric.board
         if b:

@@ -86,7 +86,8 @@
       "vibrato_rate_hz": 5.7,
       "vibrato_habit": "violin",
       "vibrato_life": 1.0,
-      "attack_growth": 0.85
+      "attack_growth": 0.85,
+      "hair_roughness": 0.1
     }
   }
 }

@@ -87,7 +87,8 @@
       "vibrato_cents": 14.0,
       "vibrato_rate_hz": 5.2,
       "vibrato_habit": "cello",
-      "vibrato_life": 1.0
+      "vibrato_life": 1.0,
+      "hair_roughness": 0.09
     }
   }
 }

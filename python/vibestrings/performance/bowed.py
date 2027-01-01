@@ -102,6 +102,7 @@ class Player:
     attack_growth: float = 0.0     # the attack grows as (pitch of the highest string over that of the string)^this
     least_attack: tuple = ()       # s, per string: however loud, the bow does not reach its speed sooner; empty: no limit
     grip: tuple = ()               # extra force, as a share of the usual one, per string, at the end of the loudest attacks; empty: no grip
+    hair_roughness: float = Bow.roughness    # friction of the hair, relative spread from grain to grain: the noise of the bow
     tremolo_rate: float = 13.0     # strokes per second, assumed
     harmonic_force: float = 0.4    # share of the usual force when a light finger is on the string
 
@@ -418,7 +419,7 @@ class Player:
         strings, events, extra["highest"] = highest_stops(events, self.strings)
         lengths = np.array([s.length for s in strings])
         prepared = PreparedStrings(strings, FS, self.body, np.minimum(usual / lengths, 0.45),
-                                   tuning_axis=1, bow=Bow(width=width),
+                                   tuning_axis=1, bow=Bow(width=width, roughness=self.hair_roughness),
                                    touch_range=touch_range(events, strings), **extra)
         pressure, _ = StringSimulator(prepared).render(int(seconds * FS), events)
         out = resample_poly(pressure, 1, FS // FS_OUT)

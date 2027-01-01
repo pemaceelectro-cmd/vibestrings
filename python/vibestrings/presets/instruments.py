@@ -8,6 +8,7 @@ from ..electric.circuit import Circuit
 from ..electric.instruments import ElectricInstrument
 from ..electric.pickups import Field as Flux
 from ..electric.pickups import MagneticPickup
+from ..exciters.bow import Bow
 from ..exciters.pluck import BASS_FINGER, FINGER, HARD_PICK, NAIL, PICK, PIZZICATO
 from ..instruments.grand_piano import PianoSettings
 from ..instruments.harpsichord import REGISTRATIONS, HarpsichordSettings
@@ -68,6 +69,8 @@ BOW = ("Bowing", (
     Field(("bow", "lift"), "Speed when the bow leaves", "%", 0.0, 1.0, 100.0),
     Field(("bow", "force_relief"), "Force relief on short strings", "", 0.0, 2.0, help="The force falls as the length of the stopped string to this power."),
     Field(("bow", "high_force"), "Force kept on high notes", "%", 0.05, 1.0, 100.0),
+    Field(("bow", "hair_roughness"), "Roughness of the hair", "%", 0.0, 0.3, 100.0, optional=True,
+          help="Spread of the friction along the hair: the breath of the bow between the partials. 3 % when empty."),
     Field(("bow", "finger_loss"), "Damping by the finger", "× friction", 0.5, 20.0),
     Field(("bow", "damping_n_s_per_m"), "Hand on a left string", "N s/m", 0.0, 50.0),
     Field(("bow", "reach_semitones"), "Highest stop", "semitones", 1, 36, kind="whole"),
@@ -297,6 +300,7 @@ def _with_strings(doc, kind, p, string_docs, body_doc):
         strings=tuple(replace(s, eta_friction=bow["finger_loss"] * s.eta_friction) for s in found), open=tuning, body=built,
         force=tuple(row["bow_force_n"] for row in rows), distance=tuple(row["bow_to_bridge_m"] for row in rows),
         speed=bow["speed_m_per_s"], attack=bow["attack_s"], attack_growth=bow.get("attack_growth", 0.0),
+        hair_roughness=bow.get("hair_roughness", Bow.roughness),
         least_attack=tuple(row.get("least_attack_s", 0.0) for row in rows) if any("least_attack_s" in row for row in rows) else (),
         grip=tuple(row.get("grip", 0.0) for row in rows) if any("grip" in row for row in rows) else (),
         vibrato_cents=bow["vibrato_cents"], vibrato_rate=bow["vibrato_rate_hz"],

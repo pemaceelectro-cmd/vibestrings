@@ -27,9 +27,39 @@ def test_violin_low_range_carries_the_sound():
 
 
 def test_cello_keeps_its_bass_and_its_treble():
+    """The force of a bowed string falls with frequency, so notes keep more bass than these levels show."""
     body = cello_like_body(4)
-    assert band(body, 90, 300) > band(body, 600, 1400) + 3
+    assert band(body, 90, 300) > band(body, 600, 1400) + 1
     assert band(body, 1700, 3000) > band(body, 600, 1400) - 12
+
+
+def test_cello_has_a_body_and_no_metal():
+    """Recorded cellos: as strong from 500 to 1000 Hz as just below, and not lifted from 2500 to 5000 Hz."""
+    body = cello_like_body(4)
+    assert abs(band(body, 500, 1000) - band(body, 350, 500)) < 6
+    assert band(body, 2500, 5000) < band(body, 500, 1000) + 2
+
+
+def test_the_hair_of_the_preset_reaches_the_bow():
+    """Rougher hair puts more sound between the partials, the same amount of note."""
+    from vibestrings.performance.bowed import Note
+    from vibestrings.presets import instruments
+    from vibestrings.presets.library import Library
+
+    library = Library()
+    doc = library.load("instrument", "cello")
+    player = instruments.build(doc, *library.parts(doc)).bowed.player
+    assert player.hair_roughness == doc["parameters"]["bow"]["hair_roughness"] > 0.03
+    between = []
+    for p in (replace(player, hair_roughness=0.03), player):
+        events, end = p.bow_phrase([Note(50, 1.2, vibrato=0.0)], 1.0)
+        x = p.play(events, end)[int(0.5 * FS):int(1.1 * FS)]
+        power = np.abs(np.fft.rfft(x * np.blackman(len(x)))) ** 2
+        order = np.fft.rfftfreq(len(x), 1 / FS) / 146.8
+        away = np.abs(order - np.round(order))
+        middle = (order > 8) & (order < 25)
+        between.append(10 * np.log10(power[middle & (away > 0.35)].sum() / power[middle].sum()))
+    assert between[1] > between[0] + 4
 
 
 def test_contrabass_low_range_carries_the_sound():
