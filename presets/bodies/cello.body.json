@@ -4,7 +4,7 @@
   "id": "cello",
   "name": "Cello",
   "description": "",
-  "provenance": "Mode frequencies: Bynum and Rossing, Zhang and Woodhouse. Bridge: Zhang and Woodhouse. Main mode: Fleischer 2010. Other values assumed; radiation set on recorded notes of several cellos (TinySOL, Good-sounds and MUSERC, CC BY 4.0)",
+  "provenance": "Mode frequencies: Bynum and Rossing, Zhang and Woodhouse. Bridge: Zhang and Woodhouse. Main mode: Fleischer 2010. Other values assumed; radiation set on recorded notes of several cellos (TinySOL, Good-sounds and MUSERC, CC BY 4.0; University of Iowa)",
   "parameters": {
     "kind": "bowed",
     "length_m": 0.69,
@@ -32,7 +32,8 @@
       "waist_m": 0.049,
       "rocking_q": 2.5,
       "bouncing_q": 15.0,
-      "mute_kg": 0.0
+      "mute_kg": 0.0,
+      "slope_share": 0.3
     },
     "feet": {
       "along_m": 0.258,
@@ -48,106 +49,107 @@
     "damping_from_hz": 200.0,
     "max_frequency_hz": 6000.0,
     "air_to_hz": 14000.0,
+    "loss_factor_per_khz": 0.005,
     "radiation_trim": [
       [
         320,
-        10
+        6.7
       ],
       [
         360,
-        3
+        3.2
       ],
       [
         400,
-        -3
+        0.5
       ],
       [
         450,
-        -9
+        0.3
       ],
       [
         500,
-        6
+        1.7
       ],
       [
         560,
-        10
+        2.6
       ],
       [
         630,
-        3
+        0.4
       ],
       [
         710,
-        -10
+        -5.4
       ],
       [
         800,
-        -8
+        -6.7
       ],
       [
         900,
-        -8
+        -2.6
       ],
       [
         1000,
-        1
+        -0.1
       ],
       [
         1130,
-        -5
+        -1.2
       ],
       [
         1300,
-        -6
+        -0.9
       ],
       [
         1500,
-        7
+        5
       ],
       [
         1700,
-        16
+        13.7
       ],
       [
         1900,
-        19
+        20.3
       ],
       [
         2150,
-        22
+        21.4
       ],
       [
         2400,
-        11
+        21.3
       ],
       [
         2700,
-        9
+        22.9
       ],
       [
         3000,
-        11
+        19.6
       ],
       [
         3400,
-        13
+        14.6
       ],
       [
         3800,
-        13
+        17.2
       ],
       [
         4300,
-        17
+        20
       ],
       [
         5000,
-        10
+        16.4
       ],
       [
         6000,
-        21
+        25
       ],
       [
         7000,
@@ -155,15 +157,15 @@
       ],
       [
         8500,
-        28
+        33
       ],
       [
         10500,
-        32
+        33
       ],
       [
         14000,
-        19
+        33
       ]
     ],
     "modes": [
@@ -173,7 +175,7 @@
         "mass_kg": 0.5,
         "bass_foot": 0.55,
         "treble_foot": 0.1,
-        "radiation_m2": -0.1235
+        "radiation_m2": -0.1116
       },
       {
         "frequency_hz": 144.0,
@@ -181,7 +183,7 @@
         "mass_kg": 0.6,
         "bass_foot": 0.35,
         "treble_foot": 0.05,
-        "radiation_m2": -0.0435
+        "radiation_m2": -0.0371
       },
       {
         "frequency_hz": 172.0,
@@ -189,7 +191,7 @@
         "mass_kg": 0.25,
         "bass_foot": 0.85,
         "treble_foot": 0.0,
-        "radiation_m2": -0.0163
+        "radiation_m2": -0.0126
       },
       {
         "frequency_hz": 203.0,
@@ -197,7 +199,7 @@
         "mass_kg": 0.5,
         "bass_foot": 0.5,
         "treble_foot": 0.1,
-        "radiation_m2": 0.1423
+        "radiation_m2": 0.1374
       },
       {
         "frequency_hz": 219.0,
@@ -205,7 +207,7 @@
         "mass_kg": 0.5,
         "bass_foot": 0.55,
         "treble_foot": -0.1,
-        "radiation_m2": 0.0599
+        "radiation_m2": 0.0694
       },
       {
         "frequency_hz": 281.0,
@@ -213,7 +215,7 @@
         "mass_kg": 0.22,
         "bass_foot": 0.6,
         "treble_foot": -0.1,
-        "radiation_m2": 0.0143
+        "radiation_m2": 0.0218
       }
     ],
     "edited_modes": []

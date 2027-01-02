@@ -111,3 +111,30 @@ def test_the_air_of_the_bowed_bodies_is_sparse_and_edited_modes_stay():
         assert removed or spec is mb.VIOLIN
         for key, row in removed:
             assert key in mb.bowed_plate_modes(replace(spec, edits=((key, tuple(row)),)))[0]
+
+
+@pytest.mark.parametrize("make", [violin_like_body, viola_like_body, cello_like_body, contrabass_like_body])
+def test_high_modes_are_damped_like_wood(make):
+    """Left to grow, the Q of the plates reaches 80 to 140 near 5 kHz: narrow peaks that ring like metal."""
+    body = make(4)
+    high = (body.freq > 4500) & (body.freq < 12000)
+    assert high.sum() > 30
+    assert np.median(body.q_factor[high]) < 30
+
+
+@pytest.mark.parametrize("make", [viola_like_body, cello_like_body])
+def test_the_lowest_string_is_not_harder_than_the_others(make):
+    """The slope of the bridge gave it up to 10 dB more than the middle strings above 2.5 kHz."""
+    body = make(4)
+    f = np.geomspace(2800, 5600, 2000)
+    level = [10 * np.log10(np.mean(np.abs(radiated(body, f, 2 * s + 1)) ** 2)) for s in range(4)]
+    assert level[0] < np.mean(level[1:]) + 4
+
+
+def test_no_hole_at_the_a_of_the_violin():
+    """The low modes have signs: a wrong set cancels the fundamental of one note, which balances by band do not show."""
+    body = violin_like_body(4)
+    f = 440 * 2 ** (np.arange(-3, 4) / 12)
+    for port in range(6):
+        level = 20 * np.log10(np.abs(radiated(body, f, port)))
+        assert level[3] > np.mean(level) - 6

@@ -22,10 +22,10 @@ from vibestrings.resonators import harpsichord_board as hb
 from vibestrings.resonators import modal_body as mb
 
 BODIES = {
-    "violin": ("Violin", mb.VIOLIN, "Signature frequencies: Bissinger 2008, averages. Plates and bridge: Woodhouse 2005. Masses and damping follow the bridge mobility of three violins; participations assumed; radiation set on recorded notes (TinySOL, CC BY 4.0)"),
-    "viola": ("Viola", mb.VIOLA, "Main resonances: Johannsson. The rest is the violin enlarged or assumed; modes and radiation set on recorded notes (TinySOL, CC BY 4.0)"),
-    "cello": ("Cello", mb.CELLO, "Mode frequencies: Bynum and Rossing, Zhang and Woodhouse. Bridge: Zhang and Woodhouse. Main mode: Fleischer 2010. Other values assumed; radiation set on recorded notes of several cellos (TinySOL, Good-sounds and MUSERC, CC BY 4.0)"),
-    "contrabass": ("Double bass", mb.CONTRABASS, "Modes: Askenfelt 1982, Brown 2004, then set on recorded notes with the radiation (TinySOL, CC BY 4.0). Other values assumed"),
+    "violin": ("Violin", mb.VIOLIN, "Signature frequencies: Bissinger 2008, averages. Plates and bridge: Woodhouse 2005. Masses and damping follow the bridge mobility of three violins; participations assumed; radiation set on recorded notes (TinySOL, CC BY 4.0; University of Iowa)"),
+    "viola": ("Viola", mb.VIOLA, "Main resonances: Johannsson. The rest is the violin enlarged or assumed; modes and radiation set on recorded notes (TinySOL, CC BY 4.0; University of Iowa)"),
+    "cello": ("Cello", mb.CELLO, "Mode frequencies: Bynum and Rossing, Zhang and Woodhouse. Bridge: Zhang and Woodhouse. Main mode: Fleischer 2010. Other values assumed; radiation set on recorded notes of several cellos (TinySOL, Good-sounds and MUSERC, CC BY 4.0; University of Iowa)"),
+    "contrabass": ("Double bass", mb.CONTRABASS, "Modes: Askenfelt 1982, Brown 2004, then set on recorded notes with the radiation (TinySOL, CC BY 4.0; University of Iowa). Other values assumed"),
     "classical_guitar": ("Classical guitar", mb.GUITAR_BODY, "Low modes: medians of about 40 guitars (Mores 2021). Plate assumed, checked against the band averages of the same guitars"),
     "folk_guitar": ("Folk guitar", mb.FOLK_GUITAR_BODY, "Mode frequencies: Russell, one large flat-top guitar. Main peak after Gore; other values assumed"),
     "solid_guitar": ("Solid guitar", mb.SOLID["guitar"], "Frequencies after Fleischer 2001, rounded; last mode, size and Q assumed. Bridge: Pate et al."),
@@ -114,11 +114,12 @@ def body_parameters(s):
         return dict(kind="bowed", length_m=s.length, width_m=s.width, **plates,
                     bridge=dict(mass_kg=b.mass, rocking_stiffness_n_m=float(b.rocking_stiffness),
                                 bouncing_stiffness_n_per_m=float(b.bouncing_stiffness), waist_m=b.waist,
-                                rocking_q=b.rocking_q, bouncing_q=b.bouncing_q, mute_kg=b.mute),
+                                rocking_q=b.rocking_q, bouncing_q=b.bouncing_q, mute_kg=b.mute,
+                                **({"slope_share": b.slope_share} if b.slope_share != 1 else {})),
                     feet=dict(along_m=along, bass_m=bass, treble_m=treble), string_height_m=s.string_height,
                     string_span_m=s.string_span, arch_radius_m=s.arch, bass_bar_share=s.bar, post_share=s.post,
                     plate_from_hz=s.plate_from, damping_from_hz=s.damping_from, max_frequency_hz=s.max_freq,
-                    **({"air_to_hz": s.air_to} if s.air_to else {}), radiation_trim=pairs(s.radiation_trim), modes=modes("bowed", s.signature), edited_modes=[])
+                    **({"air_to_hz": s.air_to} if s.air_to else {}), **({"loss_factor_per_khz": s.high_loss} if s.high_loss else {}), radiation_trim=pairs(s.radiation_trim), modes=modes("bowed", s.signature), edited_modes=[])
     if isinstance(s, mb.GuitarBody):
         return dict(kind="guitar", length_m=s.length, width_m=s.width, stiffness_along_n_m=s.stiffness[0],
                     stiffness_across_n_m=s.stiffness[1], stiffness_mixed_n_m=s.stiffness[2],

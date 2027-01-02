@@ -4,7 +4,7 @@
   "id": "viola",
   "name": "Viola",
   "description": "",
-  "provenance": "Main resonances: Johannsson. The rest is the violin enlarged or assumed; modes and radiation set on recorded notes (TinySOL, CC BY 4.0)",
+  "provenance": "Main resonances: Johannsson. The rest is the violin enlarged or assumed; modes and radiation set on recorded notes (TinySOL, CC BY 4.0; University of Iowa)",
   "parameters": {
     "kind": "bowed",
     "length_m": 0.371,
@@ -32,7 +32,8 @@
       "waist_m": 0.022,
       "rocking_q": 2.0,
       "bouncing_q": 15.0,
-      "mute_kg": 0.0
+      "mute_kg": 0.0,
+      "slope_share": 0.3
     },
     "feet": {
       "along_m": 0.139,
@@ -48,62 +49,59 @@
     "damping_from_hz": 420.0,
     "max_frequency_hz": 9000.0,
     "air_to_hz": 14000.0,
+    "loss_factor_per_khz": 0.005,
     "radiation_trim": [
       [
-        800,
-        -6
+        780,
+        -10.5
       ],
       [
-        1100,
-        -1
+        980,
+        -6.4
       ],
       [
-        1500,
-        2
+        1240,
+        -1.9
       ],
       [
-        1900,
-        4
+        1560,
+        4.5
       ],
       [
-        2300,
-        5
+        1970,
+        10.3
       ],
       [
-        2800,
-        6
+        2480,
+        8.7
       ],
       [
-        3400,
-        18
+        3120,
+        11.2
       ],
       [
-        4200,
-        10
+        3930,
+        13.9
       ],
       [
-        5200,
-        3
+        4950,
+        10.1
       ],
       [
-        6500,
-        12
+        6240,
+        13.3
       ],
       [
-        8000,
-        12
+        7860,
+        14.5
       ],
       [
-        8500,
-        17
+        9910,
+        21.7
       ],
       [
-        10000,
-        16
-      ],
-      [
-        14000,
-        13
+        12500,
+        21.7
       ]
     ],
     "modes": [
@@ -113,7 +111,7 @@
         "mass_kg": 0.2,
         "bass_foot": 0.65,
         "treble_foot": 0.1,
-        "radiation_m2": -0.0463
+        "radiation_m2": -0.0317
       },
       {
         "frequency_hz": 288.0,
@@ -121,7 +119,7 @@
         "mass_kg": 0.3,
         "bass_foot": 0.5,
         "treble_foot": 0.15,
-        "radiation_m2": 0.0276
+        "radiation_m2": 0.0054
       },
       {
         "frequency_hz": 346.0,
@@ -129,7 +127,7 @@
         "mass_kg": 0.135,
         "bass_foot": 0.85,
         "treble_foot": 0.1,
-        "radiation_m2": 0.0315
+        "radiation_m2": 0.0275
       },
       {
         "frequency_hz": 418.0,
@@ -137,7 +135,7 @@
         "mass_kg": 0.115,
         "bass_foot": 0.9,
         "treble_foot": -0.1,
-        "radiation_m2": 0.0096
+        "radiation_m2": 0.0104
       },
       {
         "frequency_hz": 483.0,
@@ -145,7 +143,7 @@
         "mass_kg": 0.25,
         "bass_foot": 0.6,
         "treble_foot": 0.1,
-        "radiation_m2": -0.1131
+        "radiation_m2": -0.0938
       },
       {
         "frequency_hz": 725.0,
@@ -153,7 +151,7 @@
         "mass_kg": 0.18,
         "bass_foot": 0.6,
         "treble_foot": -0.1,
-        "radiation_m2": 0.039
+        "radiation_m2": 0.0505
       }
     ],
     "edited_modes": []
