@@ -117,13 +117,14 @@ def highest_stops(events, strings, above=1200.0, by="finger"):
     """(strings, events, `highest`) so that `PreparedStrings` can follow curves that go high.
 
     A string whose curve passes `above` cents is prepared at the lowest pitch it plays rather than open:
-    its stiffness and losses are then closer to those of the notes.
+    its stiffness and losses are then closer to those of the notes. above: one value or one per string.
     """
+    above = np.broadcast_to(above, (len(strings),))
     strings, out, highest = list(strings), [], np.zeros(len(strings))
     for e in events:
         if isinstance(e, PitchCurve):
             cents = [c for _, c in e.points]
-            if max(cents) > above:
+            if max(cents) > above[e.string]:
                 s, low = e.string, max(0.0, min(cents))
                 if low > 0.0:
                     strings[s] = strings[s].stopped(strings[s].f0 * 2 ** (low / 1200), by=by)

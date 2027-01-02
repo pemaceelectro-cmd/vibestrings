@@ -302,6 +302,18 @@ def test_high_notes_are_in_tune_up_to_the_end_of_the_fingerboard(name, string, s
     assert abs(off) < 8 and repeats > 0.9
 
 
+@pytest.mark.parametrize("name, pitches", [
+    ("VIOLA", (57,)), ("VIOLA", (58,)), ("VIOLA", (59,)), ("VIOLA", (50, 59)), ("VIOLIN", (55, 67)), ("CELLO", (36, 48)), ("CONTRABASS", (28, 40))])
+def test_the_lowest_string_plays_up_to_its_octave(name, pitches):
+    """The stiffness filter of a low string leaves little room in the loop: the notes near the octave need some of their own."""
+    import play_midi
+    player = replace(getattr(play_midi, name), rehearsals=2)
+    x = player.phrase([Note(p, 2.0, string=0) for p in pitches], 0.4)
+    end = 0.8 * len(pitches)
+    off, repeats = period_cents(x[int((end - 0.45) * 48000):int((end - 0.05) * 48000)], 48000, 440 * 2 ** ((pitches[-1] - 69) / 12))
+    assert abs(off) < 25 and repeats > 0.6      # the vibrato, which takes the curve past the note, blurs the period
+
+
 def test_techniques_play_and_stop():
     for technique in ("spiccato", "tremolo", "pizzicato", "col legno"):
         x = sound([Note(74, 1.0, technique=technique), Note(74, 1.0, technique=technique), Note(None, 1.0)])

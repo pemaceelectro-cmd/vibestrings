@@ -368,6 +368,14 @@ class PreparedStrings:
                              "raise fs or prepare a higher note")
         return out
 
+    def has_room(self, i, cents):
+        """Whether the loop of string i is long enough to sound `cents` above f0."""
+        try:
+            self.bend_delay(i, cents)
+        except ValueError:
+            return False
+        return True
+
     def _half_width(self, i, width):
         """Half the width of the hair, in samples of wave travel on string i."""
         s = self.strings[i]
