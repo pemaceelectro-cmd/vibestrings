@@ -87,7 +87,9 @@ GROUPS = {
             Field(("bridge", "bouncing_stiffness_n_per_m"), "Bouncing stiffness", "MN/m", 1e3, 1e10, 1e-6, log=True),
             Field(("bridge", "mute_kg"), "Mute", "g", 0.0, 0.5, 1e3, help="Mass clamped on top of the bridge."),
             Field(("bridge", "waist_m"), "Waist to strings", "mm", 1e-3, 0.5, 1e3),
-            Field(("bridge", "rocking_q"), "Rocking Q", "", 0.5, 200.0), Field(("bridge", "bouncing_q"), "Bouncing Q", "", 0.5, 200.0))),
+            Field(("bridge", "rocking_q"), "Rocking Q", "", 0.5, 200.0), Field(("bridge", "bouncing_q"), "Bouncing Q", "", 0.5, 200.0),
+            Field(("bridge", "slope_share"), "Bouncing under the bow", "%", 0.0, 1.0, 100.0, optional=True,
+                  help="Share of the bouncing that a bow reaches on the outer strings, where the bridge slopes. 100 % when empty."))),
         ("Strings on the bridge", (
             Field(("string_height_m",), "Height above the feet", "mm", 5e-3, 0.5, 1e3),
             Field(("string_span_m",), "Lowest to highest string", "mm", 0.0, 0.3, 1e3),
@@ -100,7 +102,8 @@ GROUPS = {
         ("Computed modes", (
             Field(("plate_from_hz",), "From", "Hz", 50.0, 5000.0), Field(("max_frequency_hz",), "Up to", "Hz", 500.0, 16000.0),
             Field(("air_to_hz",), "A few more up to", "Hz", 500.0, 20000.0, optional=True, help="Sparse modes for the highest frequencies."),
-            Field(("damping_from_hz",), "Q is 32 at", "Hz", 20.0, 5000.0)))),
+            Field(("damping_from_hz",), "Q is 32 at", "Hz", 20.0, 5000.0),
+            Field(("loss_factor_per_khz",), "Loss added per kHz", "%", 0.0, 0.1, 100.0, optional=True, help="Damps the high modes. Without it they ring like metal.")))),
     "guitar": (
         ("Size", (Field(("length_m",), "Plate length", "mm", 0.05, 2.0, 1e3, help="Effective plate, along the grain. Moves the computed modes."),
                   Field(("width_m",), "Plate width", "mm", 0.05, 2.0, 1e3))),
@@ -211,7 +214,8 @@ def _bowed(p, modes, edits, curves):
     if p["string_span_m"] > 1.8 * p["arch_radius_m"]:
         raise PresetError("the strings are too far apart for this arch")
     bridge = mb.Bridge(b["mass_kg"], b["rocking_stiffness_n_m"], b["bouncing_stiffness_n_per_m"], b["waist_m"],
-                       b["rocking_q"], b["bouncing_q"], b["mute_kg"])
+                       b["rocking_q"], b["bouncing_q"], b["mute_kg"],
+                       slope_share=1.0 if b.get("slope_share") is None else b["slope_share"])
     plates = tuple((q["thickness_m"], q["density_kg_per_m3"],
                     (q["stiffness_along_pa"], q["stiffness_poisson_pa"], q["stiffness_across_pa"], q["stiffness_twist_pa"]),
                     name == "top") for name, q in ((name, p[name]) for name in PLATES))
@@ -221,7 +225,8 @@ def _bowed(p, modes, edits, curves):
         string_height=p["string_height_m"], string_span=p["string_span_m"], arch=p["arch_radius_m"], bridge=bridge,
         signature=modes, plates=plates, plate_from=p["plate_from_hz"], damping_from=p["damping_from_hz"],
         radiation_trim=curves["radiation_trim"], bar=p["bass_bar_share"], post=p["post_share"],
-        max_freq=p["max_frequency_hz"], edits=edits, air_to=p.get("air_to_hz") or 0.0)
+        max_freq=p["max_frequency_hz"], edits=edits, air_to=p.get("air_to_hz") or 0.0,
+        high_loss=p.get("loss_factor_per_khz") or 0.0)
 
 
 def _guitar(p, modes, edits, curves):

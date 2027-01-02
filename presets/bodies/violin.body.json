@@ -4,7 +4,7 @@
   "id": "violin",
   "name": "Violin",
   "description": "",
-  "provenance": "Signature frequencies: Bissinger 2008, averages. Plates and bridge: Woodhouse 2005. Masses and damping follow the bridge mobility of three violins; participations assumed; radiation set on recorded notes (TinySOL, CC BY 4.0)",
+  "provenance": "Signature frequencies: Bissinger 2008, averages. Plates and bridge: Woodhouse 2005. Masses and damping follow the bridge mobility of three violins; participations assumed; radiation set on recorded notes (TinySOL, CC BY 4.0; University of Iowa)",
   "parameters": {
     "kind": "bowed",
     "length_m": 0.321,
@@ -48,62 +48,63 @@
     "damping_from_hz": 500.0,
     "max_frequency_hz": 9000.0,
     "air_to_hz": 14000.0,
+    "loss_factor_per_khz": 0.005,
     "radiation_trim": [
       [
         620,
         -3
       ],
       [
-        1000,
-        -12
-      ],
-      [
-        1500,
-        -16
-      ],
-      [
-        2000,
-        -3
-      ],
-      [
-        2500,
-        0
-      ],
-      [
-        3000,
+        780,
         -6
       ],
       [
-        3700,
-        7
+        980,
+        -9
       ],
       [
-        4200,
-        17
+        1240,
+        -11
       ],
       [
-        4700,
-        12
+        1560,
+        -9
       ],
       [
-        5800,
-        -3
+        1970,
+        -2
       ],
       [
-        7500,
+        2480,
+        3.4
+      ],
+      [
+        3120,
+        5.7
+      ],
+      [
+        3940,
+        8
+      ],
+      [
+        4960,
+        7.5
+      ],
+      [
+        6250,
+        1
+      ],
+      [
+        7870,
         4
       ],
       [
-        8500,
-        9
+        9920,
+        14.9
       ],
       [
-        10000,
-        4
-      ],
-      [
-        14000,
-        3
+        12500,
+        14.9
       ]
     ],
     "modes": [
@@ -113,7 +114,7 @@
         "mass_kg": 0.23,
         "bass_foot": 0.65,
         "treble_foot": 0.1,
-        "radiation_m2": -0.026
+        "radiation_m2": -0.0282
       },
       {
         "frequency_hz": 407.0,
@@ -129,7 +130,7 @@
         "mass_kg": 0.1,
         "bass_foot": 0.85,
         "treble_foot": 0.1,
-        "radiation_m2": 0.015
+        "radiation_m2": 0.0138
       },
       {
         "frequency_hz": 541.0,
@@ -137,7 +138,7 @@
         "mass_kg": 0.082,
         "bass_foot": 0.9,
         "treble_foot": -0.1,
-        "radiation_m2": -0.0105
+        "radiation_m2": -0.0097
       },
       {
         "frequency_hz": 1020.0,
@@ -145,7 +146,7 @@
         "mass_kg": 0.11,
         "bass_foot": 0.9,
         "treble_foot": -0.1,
-        "radiation_m2": 0.001
+        "radiation_m2": 0.0024
       }
     ],
     "edited_modes": []

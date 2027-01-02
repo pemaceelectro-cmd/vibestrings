@@ -48,6 +48,7 @@
 | Air of the bowed instruments | Sparse plate modes up to 14 kHz and a new balance above 3 kHz, set on the recorded notes of TinySOL | Direction approved by Pierre on a sketch, 2026-12-29; final sound pending |
 | Deeper, less metallic cello | Body set again on recorded notes of several cellos, then a little brighter | Asked by Pierre, 2026-12-31 and 2027-01-01; tested, listening pending |
 | Noise of the bow | Rougher hair on the violin, viola, cello and double bass, set on recorded notes | Asked by Pierre, 2027-01-01, after the cello; tested, listening pending |
+| Less metal in the bowed instruments | High modes of the body damped more, balance set again string by string on three recorded instruments each, lowest string of the viola and cello less hard | Asked by Pierre, 2027-01-02; tested, listening pending |
 | Slap on the electric basses | A technique of the instrument (fingers or slap), computed on the grid of the fretless bass with frets added; fingers keep the waveguide | Asked by Pierre, 2026-12-27; tested, listening pending |
 | Harpsichord | French double manual after Taskin 1769, equal temperament and A = 440 Hz by default so that it plays with the other instruments; one registration per render | Tested, listening pending |
 | File for the plug-in | Named arrays in one binary file, read by a C++ header without dependency; results of the computations, not Python objects; the plug-in itself is stage 12 | Asked by Pierre, 2026-12-27; tested: the file alone gives the same sound |

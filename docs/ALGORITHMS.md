@@ -674,7 +674,7 @@ left out. The entered body resonances are those with the usual bridge; another b
 | Double bass | 60 g | 900 and 2000 Hz | 90 mm | assumed |
 
 - Each string has its own bow direction, tangent to the top of the bridge (radius 42 to 90 mm, assumed). This is how
-  the bow reaches the bouncing motion, most on the outer strings.
+  the bow reaches the bouncing motion, most on the outer strings. The viola and the cello keep 30 % of it (`slope_share`), set on recorded notes, see the radiation below.
 - Shares of the mass that rock (50 %) and bounce (60 %) are assumed, except the rocking share of the violin, which follows from the
   measured inertia. The Q of the rocking spring is 2 to 2.5, set on the measured hills; the other spring has 15, assumed.
 - Not modelled: forward and backward motion, bending of the legs, contact of the feet with the top.
@@ -822,6 +822,42 @@ Mean share of the energy of a note in each band, in dB, same pitches, real notes
 
   A second violin (Good-sounds) is quieter than that of TinySOL and asks for 6 to 9 %; 10 % is between the two. A second double bass is within 2 dB of the first from 500 Hz to 8 kHz. The viola has one recording only.
   The recordings include the noise of the room. Sixty notes per instrument (three levels) showed no more irregular time, octave jumps or pitch error than with 3 %, tried with 12 and 14 % on the violin.
+- **Less metal in the bowed instruments** (2027-01-02). Asked by Pierre: correct the bowed strings from recordings. Each instrument was compared string by string with three recorded ones at mf:
+  TinySOL and the two sets of the University of Iowa (before 2012, and 2012; anechoic chamber, free of restrictions). TinySOL alone had set the violin, the viola and the double bass; it is the brightest of the three above 3 kHz, by 2 to 6 dB over their mean.
+  The level of each partial was compared with that of a sawtooth, in cells of 1/6 octave. Only levels were measured, no sound is used. Three causes were found:
+  - **The high modes rang too long.** The Q of the plates grew without end (80 near 5 kHz on the violin, 134 on the double bass). A loss factor of 0.005 per kHz is added (`high_loss`), close to the 0.004 of
+    the guitar plate. Step between neighbouring partials from 4 to 8 kHz, in dB rms, the two Iowa sets / before / now: violin 6.0 and 6.7 / 8.7 / 8.7, viola 5.6 and 6.4 / 9.4 / 8.3, cello 3.4 and 4.1 / 9.1 / 7.7,
+    double bass 2.7 and 3.2 / 8.3 / 4.0. The violin does not improve on this measure.
+  - **The balance.** `radiation_trim` and the areas of the low modes were fitted again, string by string, on the mean of the three sets; the former cello, set on other recordings with Pierre,
+    counted as a fourth one. Then the low modes of the cello were raised by hand by 2.5 dB and the top of the double bass lowered.
+    The low modes of the violin keep the signs and nearly the proportions they had: fitted freely, they cancelled the fundamental of its A at 440 Hz by 13 dB, which balances by band do not show.
+  - **The lowest string of the viola and the cello was harder than the others.** The bouncing of the bridge reaches the bow through the slope of its top, so the outer strings had up to 10 dB more than the middle
+    ones above the bridge resonances. They now get 30 % of it (`slope_share`, assumed). It did not help on the violin nor the double bass, which keep 100 %.
+
+  Gap between the model and the mean of the three recorded instruments, in dB, before / now, each string with its own level:
+
+  | String | 700-1400 Hz | 1400-2800 Hz | 2800-5600 Hz | 5600-11000 Hz |
+  |---|---|---|---|---|
+  | Violin G | -2 / 0 | -3 / -3 | 0 / -1 | 9 / 3 |
+  | Violin D | -1 / 0 | -2 / -1 | 1 / -1 | 3 / -3 |
+  | Violin A | -4 / -3 | -3 / -2 | 0 / -4 | -6 / -7 |
+  | Violin E | -3 / -2 | 0 / 0 | 2 / -1 | -6 / -6 |
+  | Viola C | -2 / 0 | -2 / 1 | 6 / 3 | 8 / -4 |
+  | Viola G | -1 / 0 | -3 / 0 | 5 / 2 | 2 / -8 |
+  | Viola D | 1 / 1 | -3 / 0 | 0 / -2 | -9 / -4 |
+  | Viola A | 0 / -1 | -3 / 1 | 0 / -5 | -5 / 4 |
+  | Cello C | -4 / -2 | -2 / -1 | 7 / 2 | -5 / -8 |
+  | Cello G | 0 / 0 | -2 / 0 | 5 / 1 | -7 / -10 |
+  | Cello D | -3 / -3 | 1 / 0 | -3 / 0 | -6 / -1 |
+  | Cello A | 0 / 1 | 0 / -2 | -3 / -1 | 0 / 4 |
+  | Double bass E | -2 / -2 | 0 / 1 | 4 / 2 | -14 / -1 |
+  | Double bass A | 2 / 2 | -4 / -2 | -1 / -3 | -22 / -10 |
+  | Double bass D | 4 / 2 | -5 / -3 | -4 / -4 | -20 / -8 |
+  | Double bass G | 4 / 2 | 0 / 1 | -1 / 1 | -7 / 6 |
+
+  The three recorded instruments are themselves 3 to 3.5 dB rms from their mean, and up to 10 dB above 5.6 kHz, so the remaining gaps are within what separates two instruments, except on the top of some strings.
+  The loudness of the notes is kept within 1 dB (violin, viola, cello) and 2 dB (double bass), and the pitch does not change.
+  **Not reproduced:** the partials of a real held note move by 2 to 4 dB from 2 to 8 kHz, those of the model by about 1 dB. The tables above date from before.
 - **Not reproduced:** a real instrument gets brighter when played louder, by 1 to 5 dB above 3 kHz from mf to ff in the same recordings, the double bass
   most. In the model the velocity changes the level only, and moving the bow nearer the bridge brings that change on the double bass alone.
 - The recordings include their room and microphone, so the balance is no finer than a few dB. The
@@ -1105,6 +1141,7 @@ Six repeated notes at 50 %, standard deviation of the level: classical guitar 0.
 - K. Guettler, [paper on bowed attacks](https://viennatalk.mdw.ac.at/papers/Pap_01_20_Guettler.pdf): accepted durations of attack noise, 50 to 90 ms.
 - [Bimanual coordination of bowing and fingering in violinists](https://core.ac.uk/download/20649867.pdf): fingers land 26 to 41 ms before the bow turns, on average. Not used yet.
 - C. E. Cella et al., [TinySOL](https://zenodo.org/records/3685367), CC BY 4.0: recorded notes used to set the radiated balance. They also set the irregularity of the vibrato.
+- University of Iowa Electronic Music Studios, [Musical Instrument Samples](https://theremin.music.uiowa.edu/MIS.html): recorded notes of violin, viola, cello and double bass, string by string, two sets. Levels measured to set the bodies, no sound is used.
 - O. Romaní Picas et al., [Good-sounds](https://zenodo.org/records/4588740), and [MUSERC](https://zenodo.org/records/1560651), CC BY 4.0: recorded notes of cello (both), violin and double bass (Good-sounds), for the balance of the cello body and the noise of the bow.
 - H. E. Pedroza Villalobos et al., [Guitar-TECHS](https://zenodo.org/records/14963133), CC BY 4.0: recorded notes used to set the vibrato of the electric guitar.
 - Knut's Acoustics, [Typical string properties](https://knutsacoustics.com/files/Typical-string-properties.pdf), and Larsen, [Aurora viola strings](https://larsenstrings.com/wp-content/uploads/2025/09/larsen-aurora-viola-44-2025.pdf): viola string tensions.

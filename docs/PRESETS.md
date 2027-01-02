@@ -24,7 +24,7 @@ number that is not finite is refused with a message. Keys that this version does
 
 | Kind | Used for | Modes in the file |
 |---|---|---|
-| `bowed` | Violin family: two plates, a bridge, ribs | `modes`: the measured low modes. The others are computed from the plates. `air_to_hz`, which may be absent, adds sparse modes above `max_frequency_hz` |
+| `bowed` | Violin family: two plates, a bridge, ribs | `modes`: the measured low modes. The others are computed from the plates. `air_to_hz`, which may be absent, adds sparse modes above `max_frequency_hz`. `loss_factor_per_khz`, 0 when missing, damps the high modes. `bridge.slope_share`, 1 when missing, is the share of the bouncing of the bridge that the bow reaches |
 | `guitar` | Acoustic guitars: one plate and the air | `modes`: the measured low modes. The others are computed; `radiation_trim`, which may be absent, sets their balance |
 | `solid` | Neck and body of the electric instruments | `modes`: all of them |
 | `soundboard` | Piano and harpsichord: `layout` is `piano` (when missing) or `harpsichord` | None: all are computed |
