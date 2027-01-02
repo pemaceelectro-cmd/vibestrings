@@ -128,4 +128,5 @@ def test_the_scene_moves_without_a_click(built, files, tmp_path):  # noqa: F811
              (108500, "set", HEIGHT, 6), (109000, "set", DISTANCE, 7), (109500, "set", ROOM_LEVEL, 3)]
     still, moved = scene(built, files("bowed"), base, 132000, tmp_path), scene(built, files("bowed"), [*base, *moves], 132000, tmp_path)
     assert np.all(np.isfinite(moved)) and np.max(np.abs(moved)) <= 1
-    assert sharp(moved)[48000:].max() < 2.5 * max(sharp(still)[48000:].max(), sharp(moved)[24000:48000].max())
+    dry = scene(built, files("bowed"), [*STILL, (0, "set", HALL, 0), (0, "on", 57, 80)], 132000, tmp_path)      # the sharpest place of the moves: no room
+    assert sharp(moved)[48000:].max() < 1.3 * max(sharp(x)[48000:].max() for x in (still, dry))
