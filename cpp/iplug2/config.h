@@ -1,8 +1,8 @@
 // VibeStrings plug-in configuration (read by iPlug2 and by the resource compiler).
 #define PLUG_NAME "VibeStrings"
 #define PLUG_MFR "VibeOrgan"
-#define PLUG_VERSION_HEX 0x00000400
-#define PLUG_VERSION_STR "0.4.0"
+#define PLUG_VERSION_HEX 0x00000500
+#define PLUG_VERSION_STR "0.5.0"
 #define PLUG_UNIQUE_ID 'VbSt'
 #define PLUG_MFR_ID 'VbOr'
 #define PLUG_URL_STR "https://github.com/pemaceelectro-cmd/vibestrings"
