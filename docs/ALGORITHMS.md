@@ -1083,6 +1083,8 @@ Six repeated notes at 50 %, standard deviation of the level: classical guitar 0.
 - Longitudinal waves (except on the piano) and fret contact are not implemented. A `PitchCurve` keeps the
   stiffness and loss filters of the prepared string: partials of plucked notes far above it are stretched too much. Prepare a new string for those.
   The same fixed filters limit how high a curve can go. Players ask for the room they need (`highest`, `highest_stops`).
+  A bowed player asks for it above the octave, and below it on a string whose filters leave none (the C string of the viola
+  from the ninth semitone).
 - Slurs do not exist in MIDI files (they do in MusicXML): `pluck_midi.py` plucks every note and `play_midi.py` slurs within its bow strokes.
 - A pluck and a hammer act at the contact point only, which is one place per string and render.
 - Tension variation has no ripple at twice the string frequency, so no force on the

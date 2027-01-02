@@ -416,11 +416,19 @@ class Player:
             extra["bow_range"] = min(places), max(places)
         if any(isinstance(e, (Pluck, Strike)) for e in events):
             usual = self.pluck_place
-        strings, events, extra["highest"] = highest_stops(events, self.strings)
-        lengths = np.array([s.length for s in strings])
-        prepared = PreparedStrings(strings, FS, self.body, np.minimum(usual / lengths, 0.45),
-                                   tuning_axis=1, bow=Bow(width=width, roughness=self.hair_roughness),
-                                   touch_range=touch_range(events, strings), **extra)
+        written, above = events, np.full(len(self.strings), 1200.0)
+        while True:
+            strings, events, extra["highest"] = highest_stops(written, self.strings, above)
+            lengths = np.array([s.length for s in strings])
+            prepared = PreparedStrings(strings, FS, self.body, np.minimum(usual / lengths, 0.45),
+                                       tuning_axis=1, bow=Bow(width=width, roughness=self.hair_roughness),
+                                       touch_range=touch_range(events, strings), **extra)
+            # The stiffness filter of a low string may fill the loop: the curves it cannot follow get room of their own.
+            short = {e.string for e in events if isinstance(e, PitchCurve) and above[e.string] > 0.0
+                     and not prepared.has_room(e.string, [c for _, c in e.points])}
+            if not short:
+                break
+            above[list(short)] = 0.0
         pressure, _ = StringSimulator(prepared).render(int(seconds * FS), events)
         out = resample_poly(pressure, 1, FS // FS_OUT)
         n = int(0.15 * FS_OUT)
